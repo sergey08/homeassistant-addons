@@ -35,6 +35,10 @@ https://github.com/sergey08/homeassistant-addons
 
 **Obsidian Client — 0.1.0-dev2 (experimental)** and **Moonraker MCP — v0.1.0** — see folders in this repository.
 
+### Nod for Home Assistant
+
+Install the [Nod integration](https://github.com/sergey08/nod-ha-integration) through Marketplace or HACS. On a new setup, its configuration wizard adds the [Nod app catalog](https://github.com/sergey08/homeassistant-addons/tree/feat/nod-home-assistant) to Supervisor and installs and pairs Server, Browser and Workspace. Open the Server web UI through Home Assistant Ingress.
+
 ### Contributing and security
 
 Use **Issues** and **Pull requests**. Do not publish secrets or private vault contents.
@@ -44,6 +48,10 @@ Use **Issues** and **Pull requests**. Do not publish secrets or private vault co
 **Obsidian MCP for Home Assistant — 0.2.6 (estable)** y **Obsidian MCP for Home Assistant (Beta) — 0.2.7-beta.1 (opcional)** aparecen como **dos aplicaciones distintas** en Home Assistant.
 
 La beta añade MCP remoto autenticado para Grok y no sustituye la estable.
+
+### Nod para Home Assistant
+
+Instala la [integración Nod](https://github.com/sergey08/nod-ha-integration) desde Marketplace o HACS. En una instalación nueva, su asistente añade el [catálogo de aplicaciones de Nod](https://github.com/sergey08/homeassistant-addons/tree/feat/nod-home-assistant) a Supervisor e instala y empareja Server, Browser y Workspace. Abre la interfaz del servidor mediante Ingress de Home Assistant.
 
 ---
 
