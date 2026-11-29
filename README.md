@@ -1,64 +1,99 @@
-# SeRgEY — Home Assistant Apps / Aplicaciones para Home Assistant
+# SeRgEY · Home Assistant Projects
 
-**EN:** Open-source Home Assistant apps, distributed through one repository.  
-**ES:** Aplicaciones de código abierto para Home Assistant, distribuidas desde un único repositorio.
-
-[![Add this repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fsergey08%2Fhomeassistant-addons)
+[English](#english) · [Español](#español)
 
 ## English
 
-### One-click repository setup
+Ask ChatGPT about your Obsidian notes, check a Snapmaker print from the sofa, build an electric vehicle dashboard or see how your basketball team did this weekend. These community projects bring those tools into Home Assistant.
 
-Click the **Add Repository** badge above. Choose your Home Assistant instance and confirm adding this repository.
+### Apps you can install from this repository
 
-If needed, open **Settings → Apps → App Store → ⋮ → Repositories** and paste:
+[![Add this repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fsergey08%2Fhomeassistant-addons)
 
-```text
-https://github.com/sergey08/homeassistant-addons
-```
+On Home Assistant OS, open **Settings → Apps → App Store → ⋮ → Repositories** and add `https://github.com/sergey08/homeassistant-addons`, or use the button above. Then choose the app you want.
 
-### Available apps
+| App | What it does |
+| --- | --- |
+| [Obsidian MCP for Home Assistant](./obsidian_suite/) | Search your notes, look up a checklist or add an entry to your journal from ChatGPT. The app brings together a Markdown MCP server, an optional OpenAI Secure MCP Tunnel and optional synchronization with Obsidian Self-hosted LiveSync. [Setup guide](./obsidian_suite/DOCS.md) |
+| [Obsidian MCP (Beta)](./obsidian_suite_beta/) | Try optional authenticated remote MCP with Grok or other compatible clients. The beta appears as a separate app with its own storage. |
+| [Obsidian Client](./obsidian_client/) · Developer preview | Browse and work with Markdown notes from a Home Assistant panel. This independent app also explores read-only access to notes synced through CouchDB and LiveSync. [Development history](./obsidian_client/CHANGELOG.md) |
+| [Moonraker MCP](./moonraker_mcp/) | Ask whether your Klipper printer is online, how far a print has progressed or what temperature it has reached. It connects directly to Moonraker and uses read-only tools by default. |
 
-**Obsidian MCP for Home Assistant — 0.2.6 (stable)**
+### Nod in Home Assistant
 
-- Local Markdown or Self-hosted LiveSync + optional OpenAI Secure MCP Tunnel for ChatGPT.
+Open [Nod, the original project by n8n](https://nod.n8n.io/), from the Home Assistant sidebar through Ingress. Chat, connect model providers and MCP tools, schedule tasks and download files generated in conversations.
 
-[App source](./obsidian_suite/) · [Documentation](./obsidian_suite/DOCS.md)
+The [Nod integration](https://github.com/sergey08/nod-ha-integration) guides installation and updates for the [three apps in the Nod catalog](https://github.com/sergey08/homeassistant-addons/tree/feat/nod-home-assistant):
 
-**Obsidian MCP for Home Assistant (Beta) — 0.2.7-beta.1 (optional)**
+- **Nod Server** runs the chat interface and stores conversations and settings.
+- **Nod Browser** handles browsing and screenshots in an isolated worker.
+- **Nod Workspace** runs code and creates downloadable documents in an isolated worker.
 
-- Appears **next to** the stable add-on in Home Assistant Applications.
-- Same features as 0.2.6 plus optional authenticated remote MCP for **Grok**.
-- Separate data path (`/app_configs/obsidian_bridge_beta`). Does not auto-replace the stable install.
+Nod for Home Assistant runs on Home Assistant OS on `amd64`. Enable **Start on boot** for all three apps. On an existing installation, use **Update Nod** in the integration's options to upgrade the apps in place and keep your data. [Stable app release 1.0.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.0.0)
 
-[App source](./obsidian_suite_beta/) · Branch: `feature/remote-mcp-auth-grok`
+### Integrations and dashboard cards
 
-**Obsidian Client — 0.1.0-dev2 (experimental)** and **Moonraker MCP — v0.1.0** — see folders in this repository.
+Each project repository has its own installation guide and lists the available Marketplace or HACS options.
 
-### Nod for Home Assistant
+| Project | What it does |
+| --- | --- |
+| [Obsidian MCP Integration](https://github.com/sergey08/obsidian-mcp-integration) | Gives Home Assistant Core users another way to connect a Markdown vault to ChatGPT or another compatible MCP client. It supports local files and Self-hosted LiveSync. |
+| [VE Builder Card](https://github.com/sergey08/ve-builder-card) | Build an EV dashboard with a visual editor. Combine your car's location, charge level, range, charging controls, tyre pressures and costs using entities from your own integrations. |
+| [Snapmaker U1 Card](https://github.com/sergey08/snapmaker-u1-card) | Check a print, open the camera, see what's loaded in the four toolheads and track energy use. It can show filament data from Spoolman when available. |
+| [FBM Card](https://github.com/sergey08/Fbm-card) | Follow teams and competitions from the Madrid Basketball Federation. Browse upcoming games, results, standings, rosters and available player stats. It is an independent community project. |
+| [XPeng 3D Card](https://github.com/sergey08/xpeng-3d-card) · Developer preview | Rotate and recolour a 3D SUV on your dashboard and link its doors, bonnet and boot to Home Assistant entities. The built-in model is a generic SUV prototype. |
+| [HA Card Template](https://github.com/sergey08/ha-card-template) | Start building your own Lovelace card with a visual editor, translations, tests and HACS validation already set up. |
 
-The first stable Nod app set for Home Assistant is Nod Server, Nod Browser and Nod Workspace `1.0.0`, based on [Nod 0.10.3 by n8n](https://nod.n8n.io/). It supports Home Assistant OS on `amd64`.
+### Related projects
 
-Install the [Nod integration](https://github.com/sergey08/nod-ha-integration) through Marketplace or HACS. On a new setup, its configuration wizard adds the [Nod app catalog](https://github.com/sergey08/homeassistant-addons/tree/feat/nod-home-assistant) to Supervisor and installs and pairs Server, Browser and Workspace. Open the Server web UI through Home Assistant Ingress. Enable **Start on boot** for all three apps. For existing installations, use **Update Nod** in the integration to upgrade from Server `0.1.0-dev.35` and Browser and Workspace `0.1.0-dev.7`. Use the existing catalog to retain your data.
+[Ollama HA](https://github.com/peyanski/ollama-ha) runs language models locally in Home Assistant. [PVPC Energy](https://github.com/yinyang17/pvpc_energy) imports electricity usage and cost data into the Energy dashboard. Both links lead to the original projects.
 
-### Contributing and security
-
-Use **Issues** and **Pull requests**. Do not publish secrets or private vault contents.
+Open an [issue](https://github.com/sergey08/homeassistant-addons/issues) for an app in this repository, or use the issue tracker in the relevant project. Remove credentials and private data from logs and screenshots. [Repository license](./LICENSE)
 
 ## Español
 
-**Obsidian MCP for Home Assistant — 0.2.6 (estable)** y **Obsidian MCP for Home Assistant (Beta) — 0.2.7-beta.1 (opcional)** aparecen como **dos aplicaciones distintas** en Home Assistant.
+Consulta tus notas de Obsidian con ChatGPT, comprueba desde el sofá cómo va una impresión de la Snapmaker, monta un panel para tu coche eléctrico o mira cómo le ha ido a tu equipo de baloncesto este fin de semana. Estos proyectos de la comunidad llevan esas tareas a Home Assistant.
 
-La beta añade MCP remoto autenticado para Grok y no sustituye la estable.
+### Aplicaciones que puedes instalar desde este repositorio
 
-### Nod para Home Assistant
+[![Añadir este repositorio a Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fsergey08%2Fhomeassistant-addons)
 
-Nod Server, Nod Browser y Nod Workspace `1.0.0` son las primeras versiones estables de las aplicaciones para Home Assistant. Están basadas en [Nod 0.10.3 de n8n](https://nod.n8n.io/) y son compatibles con Home Assistant OS en `amd64`.
+En Home Assistant OS, ve a **Configuración → Aplicaciones → Tienda de aplicaciones → ⋮ → Repositorios** y añade `https://github.com/sergey08/homeassistant-addons`, o usa el botón de arriba. Después, elige la aplicación que quieras instalar.
 
-Instala la [integración Nod](https://github.com/sergey08/nod-ha-integration) desde Marketplace o HACS. En una instalación nueva, su asistente añade el [catálogo de aplicaciones de Nod](https://github.com/sergey08/homeassistant-addons/tree/feat/nod-home-assistant) a Supervisor e instala y empareja Server, Browser y Workspace. Abre la interfaz del servidor mediante Ingress de Home Assistant. Activa **Iniciar en el arranque** en las tres aplicaciones. Para actualizar desde Server `0.1.0-dev.35` y Browser y Workspace `0.1.0-dev.7`, usa **Actualizar Nod** en la integración. Conserva el catálogo existente para mantener tus datos.
+| Aplicación | Qué hace |
+| --- | --- |
+| [Obsidian MCP para Home Assistant](./obsidian_suite/) | Busca tus notas, recupera una lista de tareas o añade una entrada al diario desde ChatGPT. Reúne un servidor MCP para Markdown, un túnel seguro opcional de OpenAI y sincronización opcional con Obsidian Self-hosted LiveSync. [Guía de configuración](./obsidian_suite/DOCS.md) |
+| [Obsidian MCP (Beta)](./obsidian_suite_beta/) | Prueba el acceso remoto MCP autenticado con Grok u otros clientes compatibles. La beta aparece como aplicación independiente y tiene su propio almacenamiento. |
+| [Obsidian Client](./obsidian_client/) · Vista previa de desarrollo | Consulta y trabaja con notas Markdown desde un panel de Home Assistant. Esta aplicación independiente también explora el acceso en solo lectura a notas sincronizadas con CouchDB y LiveSync. [Historial de desarrollo](./obsidian_client/CHANGELOG.md) |
+| [Moonraker MCP](./moonraker_mcp/) | Pregunta si tu impresora Klipper está conectada, cuánto ha avanzado la impresión o qué temperatura ha alcanzado. Se conecta directamente a Moonraker y usa herramientas de solo lectura de forma predeterminada. |
 
----
+### Nod en Home Assistant
 
-## License / Licencia
+Abre [Nod, el proyecto original de n8n](https://nod.n8n.io/), desde el menú lateral de Home Assistant mediante Ingress. Puedes conversar, conectar proveedores de modelos y herramientas MCP, programar tareas y descargar archivos generados en las conversaciones.
 
-[MIT](./LICENSE).
+La [integración Nod](https://github.com/sergey08/nod-ha-integration) guía la instalación y actualización de las [tres aplicaciones del catálogo de Nod](https://github.com/sergey08/homeassistant-addons/tree/feat/nod-home-assistant):
+
+- **Nod Server** ejecuta la interfaz de chat y guarda las conversaciones y la configuración.
+- **Nod Browser** navega y hace capturas en un proceso aislado.
+- **Nod Workspace** ejecuta código y crea documentos descargables en un proceso aislado.
+
+Nod para Home Assistant funciona en Home Assistant OS sobre `amd64`. Activa **Iniciar en el arranque** en las tres aplicaciones. En una instalación existente, usa **Actualizar Nod** en las opciones de la integración para actualizar las mismas aplicaciones y conservar tus datos. [Versión estable 1.0.0 de las aplicaciones](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.0.0)
+
+### Integraciones y tarjetas para el panel
+
+Cada proyecto tiene su propia guía de instalación y explica las opciones disponibles en Marketplace o HACS.
+
+| Proyecto | Qué hace |
+| --- | --- |
+| [Integración Obsidian MCP](https://github.com/sergey08/obsidian-mcp-integration) | Permite conectar una bóveda Markdown a ChatGPT u otro cliente MCP compatible desde Home Assistant Core. Admite archivos locales y Self-hosted LiveSync. |
+| [VE Builder Card](https://github.com/sergey08/ve-builder-card) | Monta un panel para tu coche eléctrico con un editor visual. Combina ubicación, batería, autonomía, controles de carga, presión de neumáticos y costes usando las entidades de tus integraciones. |
+| [Snapmaker U1 Card](https://github.com/sergey08/snapmaker-u1-card) | Sigue una impresión, abre la cámara, comprueba qué hay cargado en los cuatro cabezales y consulta el consumo eléctrico. Puede mostrar datos de filamento de Spoolman si está disponible. |
+| [FBM Card](https://github.com/sergey08/Fbm-card) | Sigue equipos y competiciones de la Federación de Baloncesto de Madrid. Consulta próximos partidos, resultados, clasificaciones, plantillas y estadísticas disponibles de jugadores. Es un proyecto comunitario independiente. |
+| [XPeng 3D Card](https://github.com/sergey08/xpeng-3d-card) · Vista previa de desarrollo | Gira un SUV en 3D, cambia el color de la carrocería y vincula las puertas, el capó y el maletero a entidades de Home Assistant. El modelo incluido es un prototipo de SUV genérico. |
+| [HA Card Template](https://github.com/sergey08/ha-card-template) | Crea tu propia tarjeta Lovelace a partir de una plantilla que ya incorpora editor visual, idiomas, pruebas y validación para HACS. |
+
+### Proyectos relacionados
+
+[Ollama HA](https://github.com/peyanski/ollama-ha) ejecuta modelos de lenguaje localmente en Home Assistant. [PVPC Energy](https://github.com/yinyang17/pvpc_energy) importa datos de consumo y coste eléctrico al panel de Energía. Los enlaces llevan a los proyectos originales.
+
+Abre una [incidencia](https://github.com/sergey08/homeassistant-addons/issues) para las aplicaciones de este repositorio, o usa el apartado de incidencias del proyecto correspondiente. Borra las credenciales y los datos privados de los registros y las capturas antes de compartirlos. [Licencia del repositorio](./LICENSE)
