@@ -5,15 +5,15 @@
   "ha_upgrade": {
     "schema": 1,
     "target": {
-      "Server": "0.1.0-dev.35",
-      "Browser": "0.1.0-dev.7",
-      "Workspace": "0.1.0-dev.7"
+      "Server": "1.0.0",
+      "Browser": "1.0.0",
+      "Workspace": "1.0.0"
     },
     "supported_from": [
       {
-        "Server": "0.1.0-dev.34",
-        "Browser": "0.1.0-dev.6",
-        "Workspace": "0.1.0-dev.6"
+        "Server": "0.1.0-dev.35",
+        "Browser": "0.1.0-dev.7",
+        "Workspace": "0.1.0-dev.7"
       }
     ]
   }

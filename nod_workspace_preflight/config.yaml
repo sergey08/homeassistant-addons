@@ -1,15 +1,15 @@
-name: "Nod Workspace (experimental)"
-version: "0.1.0-dev.7"
+name: "Nod Workspace"
+version: "1.0.0"
 slug: "nod_workspace_preflight"
 image: "ghcr.io/sergey08/nod-workspace-{arch}"
-description: "Isolated Nod workspace with authenticated internal transport and upstream command runtime"
-url: "https://github.com/sergey08/homeassistant-addons/pull/139"
+description: "Isolated code and document workspace for Nod"
+url: "https://github.com/sergey08/homeassistant-addons/tree/feat/nod-home-assistant/nod_workspace_preflight"
 arch:
   - amd64
 startup: application
 boot: manual
 init: false
-stage: experimental
+stage: stable
 host_network: false
 host_pid: false
 host_ipc: false
