@@ -17,7 +17,7 @@ On Home Assistant OS, open **Settings → Apps → App Store → ⋮ → Reposit
 | [Obsidian MCP for Home Assistant](./obsidian_suite/) | Search your notes, look up a checklist or add an entry to your journal from ChatGPT. The app brings together a Markdown MCP server, an optional OpenAI Secure MCP Tunnel and optional synchronization with Obsidian Self-hosted LiveSync. [Setup guide](./obsidian_suite/DOCS.md) |
 | [Obsidian MCP (Beta)](./obsidian_suite_beta/) | Try optional authenticated remote MCP with Grok or other compatible clients. The beta appears as a separate app with its own storage. |
 | [Obsidian Client](./obsidian_client/) · Developer preview | Browse and work with Markdown notes from a Home Assistant panel. This independent app also explores read-only access to notes synced through CouchDB and LiveSync. [Development history](./obsidian_client/CHANGELOG.md) |
-| [Moonraker MCP](./moonraker_mcp/) | Ask whether your Klipper printer is online, how far a print has progressed or what temperature it has reached. It connects directly to Moonraker and uses read-only tools by default. |
+| [Moonraker MCP](./moonraker_mcp/) | Ask whether your Klipper printer is online and check recent nozzle and bed temperatures. It connects directly to Moonraker and uses read-only tools by default. |
 
 ### Nod in Home Assistant
 
@@ -65,7 +65,7 @@ En Home Assistant OS, ve a **Configuración → Aplicaciones → Tienda de aplic
 | [Obsidian MCP para Home Assistant](./obsidian_suite/) | Busca tus notas, recupera una lista de tareas o añade una entrada al diario desde ChatGPT. Reúne un servidor MCP para Markdown, un túnel seguro opcional de OpenAI y sincronización opcional con Obsidian Self-hosted LiveSync. [Guía de configuración](./obsidian_suite/DOCS.md) |
 | [Obsidian MCP (Beta)](./obsidian_suite_beta/) | Prueba el acceso remoto MCP autenticado con Grok u otros clientes compatibles. La beta aparece como aplicación independiente y tiene su propio almacenamiento. |
 | [Obsidian Client](./obsidian_client/) · Vista previa de desarrollo | Consulta y trabaja con notas Markdown desde un panel de Home Assistant. Esta aplicación independiente también explora el acceso en solo lectura a notas sincronizadas con CouchDB y LiveSync. [Historial de desarrollo](./obsidian_client/CHANGELOG.md) |
-| [Moonraker MCP](./moonraker_mcp/) | Pregunta si tu impresora Klipper está conectada, cuánto ha avanzado la impresión o qué temperatura ha alcanzado. Se conecta directamente a Moonraker y usa herramientas de solo lectura de forma predeterminada. |
+| [Moonraker MCP](./moonraker_mcp/) | Pregunta si tu impresora Klipper está conectada o consulta las últimas temperaturas del extrusor y la cama. Se conecta directamente a Moonraker y usa herramientas de solo lectura de forma predeterminada. |
 
 ### Nod en Home Assistant
 
