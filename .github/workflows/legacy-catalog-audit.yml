@@ -1,0 +1,20 @@
+name: Legacy catalog audit
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/check-legacy-catalog.sh'
+      - '.github/workflows/legacy-catalog-audit.yml'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare published catalog trees
+        run: bash scripts/check-legacy-catalog.sh
