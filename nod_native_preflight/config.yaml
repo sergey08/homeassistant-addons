@@ -3,7 +3,7 @@ version: "1.0.0"
 slug: "nod_native_preflight"
 image: "ghcr.io/sergey08/nod-server-{arch}"
 description: "Nod server for Home Assistant with Ingress and persistent storage"
-url: "https://github.com/sergey08/homeassistant-addons/tree/feat/nod-home-assistant/nod_native_preflight"
+url: "https://github.com/sergey08/homeassistant-addons/tree/main/nod_native_preflight"
 arch:
   - amd64
 startup: application
@@ -27,7 +27,6 @@ map:
   - type: addon_config
     read_only: true
 options:
-  ingress_chat: false
   https_enabled: false
   https_origin: "https://nod.home.arpa:8443"
   lan_cidr: "192.168.1.0/24"
@@ -43,7 +42,6 @@ options:
   workspace_host: ""
   workspace_key: ""
 schema:
-  ingress_chat: bool
   https_enabled: bool
   https_origin: str
   lan_cidr: str
