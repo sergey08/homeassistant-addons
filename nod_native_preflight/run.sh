@@ -14,7 +14,7 @@ diagnostic_pid=
 relay_origin=
 ha_ancestor=
 ingress_origin=
-ingress_chat=false
+ingress_chat=true
 socket=$(mktemp -d /tmp/nod-pg.XXXXXX)
 chown postgres:postgres "$socket"
 cleanup() {
@@ -92,7 +92,6 @@ gosu postgres pg_ctl -D "$root/db" -l "$root/db/server.log" -o "-h 127.0.0.1 -p 
 echo NOD_NATIVE_POSTGRES_OK
 export NODE_ENV=production NOD_ENVIRONMENT=production NOD_HOST=127.0.0.1 PORT=4310 NOD_PUBLIC_URL=http://localhost:4310
 if [ -f /data/options.json ]; then
-    ingress_chat=$(node -p 'JSON.parse(require("node:fs").readFileSync("/data/options.json","utf8")).ingress_chat === true') || exit 1
     relay_origin=$(node /app/relay-config.mjs) || { echo 'FAIL: invalid HTTPS configuration'; exit 1; }
 fi
 if [ -n "$relay_origin" ]; then
