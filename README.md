@@ -18,10 +18,9 @@ On Home Assistant OS, open **Settings → Apps → App Store → ⋮ → Reposit
 | [Obsidian MCP (Beta)](./obsidian_suite_beta/) | Try optional authenticated remote MCP with Grok or other compatible clients. The beta appears as a separate app with its own storage. |
 | [Obsidian Client](./obsidian_client/) · Developer preview | Browse and work with Markdown notes from a Home Assistant panel. This independent app also explores read-only access to notes synced through CouchDB and LiveSync. [Development history](./obsidian_client/CHANGELOG.md) |
 | [Moonraker MCP](./moonraker_mcp/) | Ask whether your Klipper printer is online and check recent nozzle and bed temperatures. It connects directly to Moonraker and uses read-only tools by default. |
-
 | [Moonraker MCP Safe Print BETA](./moonraker_mcp_safeprint_beta/) | Experimental printing controls; opt-in permissions. Do not share an active tunnel with the stable app. |
 
-Existing branch-based installations have separate Supervisor identities and storage. Back up app data and configuration before migrating; do not uninstall the old app until the replacement is verified. Legacy branches are retained for compatibility; do not assume automatic migration.
+Existing branch-based installations have separate Supervisor identities and storage. Back up app data and configuration before migrating; do not uninstall the old app until the replacement is verified. Legacy branches are retained for compatibility; do not assume automatic migration. [Catalog maintenance policy](./CATALOG-MAINTENANCE.md).
 
 ### Nod in Home Assistant
 
@@ -70,10 +69,9 @@ En Home Assistant OS, ve a **Configuración → Aplicaciones → Tienda de aplic
 | [Obsidian MCP (Beta)](./obsidian_suite_beta/) | Prueba el acceso remoto MCP autenticado con Grok u otros clientes compatibles. La beta aparece como aplicación independiente y tiene su propio almacenamiento. |
 | [Obsidian Client](./obsidian_client/) · Vista previa de desarrollo | Consulta y trabaja con notas Markdown desde un panel de Home Assistant. Esta aplicación independiente también explora el acceso en solo lectura a notas sincronizadas con CouchDB y LiveSync. [Historial de desarrollo](./obsidian_client/CHANGELOG.md) |
 | [Moonraker MCP](./moonraker_mcp/) | Pregunta si tu impresora Klipper está conectada o consulta las últimas temperaturas del extrusor y la cama. Se conecta directamente a Moonraker y usa herramientas de solo lectura de forma predeterminada. |
-
 | [Moonraker MCP Safe Print BETA](./moonraker_mcp_safeprint_beta/) | Controles de impresión experimentales con permisos explícitos. No compartir un túnel activo con la versión estable. |
 
-Las instalaciones desde ramas antiguas tienen identidades y almacenamiento independientes en Supervisor. Haz copia de los datos y la configuración antes de migrar; no desinstales la aplicación antigua hasta verificar la nueva. Se conservan las ramas antiguas por compatibilidad; la migración no es automática.
+Las instalaciones desde ramas antiguas tienen identidades y almacenamiento independientes en Supervisor. Haz copia de los datos y la configuración antes de migrar; no desinstales la aplicación antigua hasta verificar la nueva. Se conservan las ramas antiguas por compatibilidad; la migración no es automática. [Política de mantenimiento](./CATALOG-MAINTENANCE.md).
 
 ### Nod en Home Assistant
 
