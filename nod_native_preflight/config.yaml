@@ -40,13 +40,13 @@ options:
   workspace_key: ""
 schema:
   https_enabled: bool
-  https_origin: str
-  lan_cidr: str
-  https_access_token: password
-  ha_embed_origin: str
+  https_origin: str?
+  lan_cidr: str?
+  https_access_token: password?
+  ha_embed_origin: str?
   browser_enabled: bool
-  browser_host: str
-  browser_key: password
+  browser_host: str?
+  browser_key: password?
   workspace_runtime_enabled: bool
-  workspace_host: str
-  workspace_key: password
+  workspace_host: str?
+  workspace_key: password?
