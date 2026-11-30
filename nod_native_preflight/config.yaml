@@ -1,5 +1,5 @@
 name: "Nod Server"
-version: "1.0.0"
+version: "1.0.1-beta.1"
 slug: "nod_native_preflight"
 image: "ghcr.io/sergey08/nod-server-{arch}"
 description: "Nod server for Home Assistant with Ingress and persistent storage"
@@ -9,7 +9,7 @@ arch:
 startup: application
 boot: manual
 init: false
-stage: stable
+stage: experimental
 
 ingress: true
 ingress_stream: true
@@ -26,27 +26,16 @@ ports_description:
 map:
   - type: addon_config
     read_only: true
-options:
-  https_enabled: false
-  https_origin: "https://nod.home.arpa:8443"
-  lan_cidr: "192.168.1.0/24"
-  https_access_token: ""
-  ha_embed_origin: ""
-  browser_enabled: false
-  browser_host: ""
-  browser_key: ""
-  workspace_runtime_enabled: false
-  workspace_host: ""
-  workspace_key: ""
+options: {}
 schema:
-  https_enabled: bool
+  https_enabled: bool?
   https_origin: str?
   lan_cidr: str?
   https_access_token: password?
   ha_embed_origin: str?
-  browser_enabled: bool
+  browser_enabled: bool?
   browser_host: str?
   browser_key: password?
-  workspace_runtime_enabled: bool
+  workspace_runtime_enabled: bool?
   workspace_host: str?
   workspace_key: password?

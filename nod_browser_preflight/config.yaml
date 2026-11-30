@@ -3,7 +3,7 @@ version: "1.0.0"
 slug: "nod_browser_preflight"
 image: "ghcr.io/sergey08/nod-browser-{arch}"
 description: "Isolated browser worker for Nod"
-url: "https://github.com/sergey08/homeassistant-addons/tree/feat/nod-home-assistant/nod_browser_preflight"
+url: "https://github.com/sergey08/homeassistant-addons/tree/main/nod_browser_preflight"
 arch:
   - amd64
 startup: application

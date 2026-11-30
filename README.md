@@ -23,7 +23,7 @@ On Home Assistant OS, open **Settings → Apps → App Store → ⋮ → Reposit
 
 Open [Nod, the original project by n8n](https://nod.n8n.io/), from the Home Assistant sidebar through Ingress. Chat, connect model providers and MCP tools, schedule tasks and download files generated in conversations.
 
-Install Nod Server and any optional apps manually from the [Nod app catalog](https://github.com/sergey08/homeassistant-addons/tree/feat/nod-home-assistant). The [Nod integration](https://github.com/sergey08/nod-ha-integration#requirements-and-setup) adopts an installed Nod Server and shows its version and the versions of any installed workers.
+Install Nod Server and any optional apps manually from the [Nod app catalog](https://github.com/sergey08/homeassistant-addons/tree/main). The [Nod integration](https://github.com/sergey08/nod-ha-integration#requirements-and-setup) adopts an installed Nod Server and shows its version and the versions of any installed workers.
 
 - **Nod Server** runs the chat interface and stores conversations and settings.
 - **Nod Browser** handles browsing and screenshots in an isolated worker.
@@ -71,7 +71,7 @@ En Home Assistant OS, ve a **Configuración → Aplicaciones → Tienda de aplic
 
 Abre [Nod, el proyecto original de n8n](https://nod.n8n.io/), desde el menú lateral de Home Assistant mediante Ingress. Puedes conversar, conectar proveedores de modelos y herramientas MCP, programar tareas y descargar archivos generados en las conversaciones.
 
-Instala Nod Server y las aplicaciones opcionales manualmente desde el [catálogo de aplicaciones de Nod](https://github.com/sergey08/homeassistant-addons/tree/feat/nod-home-assistant). La [integración Nod](https://github.com/sergey08/nod-ha-integration#requisitos-e-instalación) adopta un Nod Server previamente instalado y muestra su versión y las de los componentes que hayas instalado.
+Instala Nod Server y las aplicaciones opcionales manualmente desde el [catálogo de aplicaciones de Nod](https://github.com/sergey08/homeassistant-addons/tree/main). La [integración Nod](https://github.com/sergey08/nod-ha-integration#requisitos-e-instalación) adopta un Nod Server previamente instalado y muestra su versión y las de los componentes que hayas instalado.
 
 - **Nod Server** ejecuta la interfaz de chat y guarda las conversaciones y la configuración.
 - **Nod Browser** navega y hace capturas en un proceso aislado.

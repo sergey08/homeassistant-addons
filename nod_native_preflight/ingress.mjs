@@ -373,21 +373,11 @@ if (!/^[A-Za-z0-9_-]{43,}$/.test(key)) throw Error('Missing internal Nod credent
 const backendCookie = 'nod-access-4310=' + key;
 const upstreamOrigin = new URL(process.env.NOD_UPSTREAM_ORIGIN || 'http://localhost:4310').origin;
 const upstreamHost = new URL(upstreamOrigin).host;
-const nodOrigin = process.env.NOD_INGRESS_NOD_ORIGIN || '';
-const haOrigin = process.env.NOD_INGRESS_HA_ORIGIN || '';
-function validOrigin(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && url.origin === value;
-  } catch { return false; }
-}
-const embed = validOrigin(nodOrigin) && validOrigin(haOrigin) && nodOrigin !== haOrigin;
-if ((nodOrigin || haOrigin) && !embed) throw Error('Invalid embedded panel origins');
 const server = http.createServer((req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'" + (embed ? "; style-src 'unsafe-inline'; frame-src " + nodOrigin : ""));
+  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
   if (req.socket.remoteAddress !== '172.30.32.2') {
     res.writeHead(403).end('Forbidden');
     return;

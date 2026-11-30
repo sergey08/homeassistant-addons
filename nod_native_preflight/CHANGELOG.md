@@ -1,5 +1,17 @@
 # Changelog / Historial de cambios
 
+## 1.0.1-beta.1
+
+### English
+
+- Start the chat through Ingress with default options. Optional HTTPS and worker settings remain compatible with existing installations.
+- Report readiness after the server and Ingress are listening.
+
+### Español
+
+- Abre el chat mediante Ingress con las opciones predeterminadas. HTTPS y los ajustes de los componentes opcionales siguen siendo compatibles con las instalaciones existentes.
+- Informa de que el servicio está listo cuando Server e Ingress están escuchando.
+
 ## 1.0.0
 
 ### English
