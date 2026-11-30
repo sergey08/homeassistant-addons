@@ -15,3 +15,7 @@ Aplicación experimental amd64 para una instancia desechable de Home Assistant O
 [Prueba de GitHub Actions](https://github.com/sergey08/homeassistant-addons/actions/runs/45277927273/job/138054450795): la imagen se compiló y el diagnóstico se ejecutó. Docker en el runner denegó `unshare` con `Operation not permitted`. El resultado corresponde a ese runner y corresponde únicamente al runner.
 
 El Lenovo superó la prueba de espacio de red y cortafuegos IPv4 con la protección del Supervisor activa el 24 de noviembre de 2026. La versión 0.1.0-dev.2 también intenta arrancar un contenedor OCI local sin red mediante Podman sin privilegios. Un resultado correcto solo acredita el arranque básico del contenedor.
+
+This diagnostic is retained for development. Its Supervisor manifest is archived as `preflight.yaml`.
+
+Este diagnóstico se conserva para desarrollo. Su manifiesto de Supervisor queda archivado como `preflight.yaml`.
