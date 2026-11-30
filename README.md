@@ -18,12 +18,15 @@ On Home Assistant OS, open **Settings → Apps → App Store → ⋮ → Reposit
 | [Obsidian MCP (Beta)](./obsidian_suite_beta/) | Try optional authenticated remote MCP with Grok or other compatible clients. The beta appears as a separate app with its own storage. |
 | [Obsidian Client](./obsidian_client/) · Developer preview | Browse and work with Markdown notes from a Home Assistant panel. This independent app also explores read-only access to notes synced through CouchDB and LiveSync. [Development history](./obsidian_client/CHANGELOG.md) |
 | [Moonraker MCP](./moonraker_mcp/) | Ask whether your Klipper printer is online and check recent nozzle and bed temperatures. It connects directly to Moonraker and uses read-only tools by default. |
+| [Moonraker MCP Safe Print BETA](./moonraker_mcp_safeprint_beta/) | Experimental printing controls; opt-in permissions. Do not share an active tunnel with the stable app. |
+
+Existing branch-based installations have separate Supervisor identities and storage. Back up app data and configuration before migrating; do not uninstall the old app until the replacement is verified. Legacy branches are retained for compatibility; do not assume automatic migration. [Catalog maintenance policy](./CATALOG-MAINTENANCE.md).
 
 ### Nod in Home Assistant
 
 Open [Nod, the original project by n8n](https://nod.n8n.io/), from the Home Assistant sidebar through Ingress. Chat, connect model providers and MCP tools, schedule tasks and download files generated in conversations.
 
-Install Nod Server and any optional apps manually from the [Nod app catalog](https://github.com/sergey08/homeassistant-addons/tree/feat/nod-home-assistant). The [Nod integration](https://github.com/sergey08/nod-ha-integration#requirements-and-setup) adopts an installed Nod Server and shows its version and the versions of any installed workers.
+Install Nod Server and any optional apps manually from the [Nod app catalog](https://github.com/sergey08/homeassistant-addons). The [Nod integration](https://github.com/sergey08/nod-ha-integration#requirements-and-setup) adopts an installed Nod Server and shows its version and the versions of any installed workers.
 
 - **Nod Server** runs the chat interface and stores conversations and settings.
 - **Nod Browser** handles browsing and screenshots in an isolated worker.
@@ -66,12 +69,15 @@ En Home Assistant OS, ve a **Configuración → Aplicaciones → Tienda de aplic
 | [Obsidian MCP (Beta)](./obsidian_suite_beta/) | Prueba el acceso remoto MCP autenticado con Grok u otros clientes compatibles. La beta aparece como aplicación independiente y tiene su propio almacenamiento. |
 | [Obsidian Client](./obsidian_client/) · Vista previa de desarrollo | Consulta y trabaja con notas Markdown desde un panel de Home Assistant. Esta aplicación independiente también explora el acceso en solo lectura a notas sincronizadas con CouchDB y LiveSync. [Historial de desarrollo](./obsidian_client/CHANGELOG.md) |
 | [Moonraker MCP](./moonraker_mcp/) | Pregunta si tu impresora Klipper está conectada o consulta las últimas temperaturas del extrusor y la cama. Se conecta directamente a Moonraker y usa herramientas de solo lectura de forma predeterminada. |
+| [Moonraker MCP Safe Print BETA](./moonraker_mcp_safeprint_beta/) | Controles de impresión experimentales con permisos explícitos. No compartir un túnel activo con la versión estable. |
+
+Las instalaciones desde ramas antiguas tienen identidades y almacenamiento independientes en Supervisor. Haz copia de los datos y la configuración antes de migrar; no desinstales la aplicación antigua hasta verificar la nueva. Se conservan las ramas antiguas por compatibilidad; la migración no es automática. [Política de mantenimiento](./CATALOG-MAINTENANCE.md).
 
 ### Nod en Home Assistant
 
 Abre [Nod, el proyecto original de n8n](https://nod.n8n.io/), desde el menú lateral de Home Assistant mediante Ingress. Puedes conversar, conectar proveedores de modelos y herramientas MCP, programar tareas y descargar archivos generados en las conversaciones.
 
-Instala Nod Server y las aplicaciones opcionales manualmente desde el [catálogo de aplicaciones de Nod](https://github.com/sergey08/homeassistant-addons/tree/feat/nod-home-assistant). La [integración Nod](https://github.com/sergey08/nod-ha-integration#requisitos-e-instalación) adopta un Nod Server previamente instalado y muestra su versión y las de los componentes que hayas instalado.
+Instala Nod Server y las aplicaciones opcionales manualmente desde el [catálogo de aplicaciones de Nod](https://github.com/sergey08/homeassistant-addons). La [integración Nod](https://github.com/sergey08/nod-ha-integration#requisitos-e-instalación) adopta un Nod Server previamente instalado y muestra su versión y las de los componentes que hayas instalado.
 
 - **Nod Server** ejecuta la interfaz de chat y guarda las conversaciones y la configuración.
 - **Nod Browser** navega y hace capturas en un proceso aislado.
