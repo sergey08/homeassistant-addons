@@ -35,10 +35,7 @@ options:
   browser_enabled: false
   browser_host: ""
   browser_key: ""
-  workspace_command_probe_enabled: false
   workspace_runtime_enabled: false
-  workspace_runtime_probe_enabled: false
-  workspace_probe_enabled: false
   workspace_host: ""
   workspace_key: ""
 schema:
@@ -50,9 +47,6 @@ schema:
   browser_enabled: bool
   browser_host: str
   browser_key: password
-  workspace_command_probe_enabled: bool
   workspace_runtime_enabled: bool
-  workspace_runtime_probe_enabled: bool
-  workspace_probe_enabled: bool
   workspace_host: str
   workspace_key: password
