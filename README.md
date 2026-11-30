@@ -39,7 +39,7 @@ https://github.com/sergey08/homeassistant-addons
 
 Nod Server, Nod Browser and Nod Workspace `1.0.0` are the first stable Home Assistant app releases, based on [Nod 0.10.3 by n8n](https://nod.n8n.io/). They are available for Home Assistant OS on `amd64`.
 
-Install the [Nod integration](https://github.com/sergey08/nod-ha-integration) through Marketplace or HACS. On a new setup, its configuration wizard adds the [Nod app catalog](https://github.com/sergey08/homeassistant-addons/tree/feat/nod-home-assistant) to Supervisor and installs and pairs Server, Browser and Workspace. Open the Server web UI through Home Assistant Ingress. Enable **Start on boot** for all three apps. For existing installations, use **Update Nod** in the integration to upgrade from Server `0.1.0-dev.35` and Browser and Workspace `0.1.0-dev.7`. Use the existing catalog to retain your data.
+Install Nod Server in **Settings → Apps** and enable `ingress_chat` to open chat through Home Assistant Ingress. Add Browser for web browsing and screenshots, or Workspace for code execution and file generation. Use the [Nod setup guide](https://github.com/sergey08/nod-ha-integration#requirements-and-setup) for the catalog link and worker configuration. The integration adopts an installed server and shows app versions. Manage the apps and their updates in **Settings → Apps**.
 
 ### Contributing and security
 
@@ -55,7 +55,7 @@ La beta añade MCP remoto autenticado para Grok y no sustituye la estable.
 
 Nod Server, Nod Browser y Nod Workspace `1.0.0` son las primeras versiones estables de las aplicaciones para Home Assistant. Están basadas en [Nod 0.10.3 de n8n](https://nod.n8n.io/) y disponibles para Home Assistant OS en `amd64`.
 
-Instala la [integración Nod](https://github.com/sergey08/nod-ha-integration) desde Marketplace o HACS. En una instalación nueva, su asistente añade el [catálogo de aplicaciones de Nod](https://github.com/sergey08/homeassistant-addons/tree/feat/nod-home-assistant) a Supervisor e instala y empareja Server, Browser y Workspace. Abre la interfaz del servidor mediante Ingress de Home Assistant. Activa **Iniciar en el arranque** en las tres aplicaciones. Para actualizar desde Server `0.1.0-dev.35` y Browser y Workspace `0.1.0-dev.7`, usa **Actualizar Nod** en la integración. Conserva el catálogo existente para mantener tus datos.
+Instala Nod Server en **Configuración → Aplicaciones** y activa `ingress_chat` para abrir el chat mediante Ingress. Añade Browser para navegar y hacer capturas, o Workspace para ejecutar código y generar archivos. La [guía de Nod](https://github.com/sergey08/nod-ha-integration#requisitos-e-instalación) incluye el enlace al catálogo y la configuración de los componentes. La integración adopta un servidor instalado y muestra las versiones. Gestiona las aplicaciones y sus actualizaciones desde **Configuración → Aplicaciones**.
 
 ---
 
