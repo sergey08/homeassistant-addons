@@ -6,15 +6,23 @@ on:
       - '.github/workflows/nod-simplified-setup.yml'
 permissions:
   contents: read
+concurrency:
+  group: nod-server-candidate-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
 jobs:
   server:
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       BASELINE: ghcr.io/sergey08/nod-server-amd64@sha256:0bde9a073351867dae83a24358e15d5790658707ddf56d1077c392ad850676d5
     steps:
       - uses: actions/checkout@v4
-      - run: docker build --tag nod-server:candidate nod_native_preflight
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: docker build --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" --tag nod-server:candidate nod_native_preflight
       - name: Test empty settings and upgrade from 1.0.0
         shell: bash
         run: |
@@ -76,3 +84,31 @@ jobs:
           check_ingress
           docker exec -i nod-ci-server node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
           stop_server
+
+      - name: Publish only the validated beta image
+        if: >-
+          github.repository == 'sergey08/homeassistant-addons' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.head.ref == 'feat/nod-simplified-setup' &&
+          github.event.pull_request.number == 157
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version=$(python -c 'import yaml; print(yaml.safe_load(open("nod_native_preflight/config.yaml"))["version"])')
+          [[ "$version" =~ ^1\.0\.1-beta\.[1-9][0-9]*$ ]]
+          image="ghcr.io/sergey08/nod-server-amd64:$version"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if output=$(docker manifest inspect "$image" 2>&1); then
+            docker pull "$image"
+            revision=$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")
+            test "$revision" = "$(git rev-parse HEAD)"
+          elif printf '%s\n' "$output" | grep -Eiq 'manifest unknown|no such manifest|: not found'; then
+            docker tag nod-server:candidate "$image"
+            docker push "$image"
+          else
+            printf '%s\n' "$output" >&2
+            exit 1
+          fi
+          docker logout ghcr.io
+          docker pull "$image"
