@@ -1,5 +1,5 @@
 name: "Nod Server"
-version: "1.0.1-beta.3"
+version: "1.0.1-beta.4"
 slug: "nod_native_preflight"
 image: "ghcr.io/sergey08/nod-server-{arch}"
 description: "Nod server for Home Assistant with Ingress and persistent storage"
@@ -20,10 +20,4 @@ panel_icon: mdi:robot-outline
 panel_admin: true
 
 options: {}
-schema:
-  browser_enabled: bool?
-  browser_host: str?
-  browser_key: password?
-  workspace_runtime_enabled: bool?
-  workspace_host: str?
-  workspace_key: password?
+schema: {}

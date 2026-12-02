@@ -65,7 +65,9 @@ printf '%s\n%s\n' "$password" "$token" | grep -Eq '^[0-9a-f]{64}$'
 [ "${#password}" -eq 64 ] && [ "${#token}" -eq 64 ]
 case "$password$token" in *[!0-9a-f]*) echo 'FAIL: malformed persistent credentials'; exit 1;; esac
 printf '%s\n' "$vault" | grep -Eq '^[A-Za-z0-9+/]{43}=$'
+installation_state=existing
 if [ ! -e "$root/db" ]; then
+    installation_state=new
     newdb=$(mktemp -d "$root/db-init.XXXXXX")
     chown postgres:postgres "$newdb"
     gosu postgres initdb -D "$newdb" --auth-local=peer --auth-host=scram-sha-256 -U postgres >/dev/null
@@ -91,7 +93,7 @@ export NOD_DATA_ROOT="$root/nod" NOD_AUTH_TOKEN="$token" NOD_VAULT_KEY="$vault"
 export DATABASE_URL="postgresql://nod:$password@127.0.0.1:5432/nod"
 export DOCKER_HOST=tcp://127.0.0.1:2375 WORKSPACE_CONTAINER=nod-workspace-unavailable BROWSER_CONTAINER=nod-browser-unavailable
 export HOME=/home/node
-node /app/pairing-state.mjs || true
+node /app/pairing-state.mjs "$installation_state" || { echo "FAIL: pairing migration requires beta.3"; exit 1; }
 rm -rf /run/nod-browser-client
 NOD_HA_BROWSER_REMOTE=
 if browser_flag=$(node /app/browser-config.mjs) && [ "$browser_flag" = 1 ]; then

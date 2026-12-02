@@ -1,4 +1,5 @@
 import { pathToFileURL } from 'node:url';
+import { readFileSync, lstatSync } from 'node:fs';
 import { validateManagedPairing, writePairingState } from './pairing-state.mjs';
 
 const MAX_FRAME = 2048;
@@ -28,6 +29,22 @@ function handleFrame(frame, destination, report) {
     const message = JSON.parse(frame);
     if (!/^[a-f0-9]{32}$/.test(message.id) || typeof message.id !== 'string') return;
     id = message.id;
+    if (message.version === 2) {
+      if (Object.keys(message).sort().join(',') !== 'id,pairings,version') throw Error();
+      const roles = Object.keys(message.pairings ?? {});
+      if (roles.length !== 1) throw Error();
+      let previous = {};
+      try {
+        const stat = lstatSync(destination);
+        if (!stat.isFile() || stat.nlink !== 1) throw Error();
+        const saved = JSON.parse(readFileSync(destination, 'utf8'));
+        previous = validateManagedPairing(saved);
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+      message.version = 1;
+      message.pairings = { ...previous, ...message.pairings };
+    }
     validateManagedPairing(message);
     writePairingState(destination, message);
     report(`NOD_PAIRING_COMMITTED ${id}`);
