@@ -6,6 +6,7 @@ mkdir -p "$root"
 chmod 0711 "$root"
 server_pid=
 ingress_pid=
+pairing_pid=
 bridge_pid=
 runtime_diagnostic_pid=
 workspace_diagnostic_pid=
@@ -13,6 +14,10 @@ diagnostic_pid=
 socket=$(mktemp -d /tmp/nod-pg.XXXXXX)
 chown postgres:postgres "$socket"
 cleanup() {
+    if [ -n "$pairing_pid" ]; then
+        kill "$pairing_pid" 2>/dev/null || true
+        wait "$pairing_pid" 2>/dev/null || true
+    fi
     if [ -n "$runtime_diagnostic_pid" ]; then
         kill "$runtime_diagnostic_pid" 2>/dev/null || true
         wait "$runtime_diagnostic_pid" 2>/dev/null || true
@@ -127,6 +132,10 @@ for attempt in $(seq 1 90); do
             sleep 1
         done
         node -e 'fetch("http://127.0.0.1:8099/").then(r=>{process.exit(r.status===403?0:1)}).catch(()=>process.exit(1))' || { echo 'FAIL: ingress access restriction'; exit 1; }
+        {
+            env -i PATH=/usr/local/bin:/usr/bin:/bin node /app/pairing-receiver.mjs <&3 3<&- &
+            pairing_pid=$!
+        } 3<&0
         echo NOD_NATIVE_INGRESS_DIRECT_DENIED
         echo 'PASS: native Nod and PostgreSQL running persistently on loopback'
         # Public browser startup probing is retired; keep diagnostics synthetic.

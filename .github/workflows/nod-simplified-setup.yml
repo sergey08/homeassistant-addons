@@ -37,7 +37,7 @@ jobs:
 
           start_server() {
             local image="$1" volume="$2" marker="$3"
-            docker run -d --name nod-ci-server --network nod-ci --ip 172.30.32.3 -v "$volume:/data" "$image"
+            docker run -di --name nod-ci-server --network nod-ci --ip 172.30.32.3 -v "$volume:/data" "$image"
             for attempt in {1..125}; do
               docker logs nod-ci-server > "$RUNNER_TEMP/nod.log" 2>&1
               if grep -q '^FAIL:' "$RUNNER_TEMP/nod.log"; then return 1; fi
@@ -75,6 +75,25 @@ jobs:
           write_options nod-fresh '{}'
           start_server nod-server:candidate nod-fresh NOD_NATIVE_STORAGE_CREATED
           check_ingress
+          pairing_id=000000000000000000000000000000aa
+          printf '{"version":1,"id":"%s","pairings":{}}\n' "$pairing_id" |
+            timeout 10 docker attach --sig-proxy=false nod-ci-server > /dev/null ||
+            test "$?" -eq 124
+          for attempt in {1..15}; do
+            docker logs nod-ci-server > "$RUNNER_TEMP/nod.log" 2>&1
+            if grep -Fq "NOD_PAIRING_COMMITTED $pairing_id" "$RUNNER_TEMP/nod.log"; then break; fi
+            sleep 1
+          done
+          grep -Fq "NOD_PAIRING_COMMITTED $pairing_id" "$RUNNER_TEMP/nod.log"
+          stop_server
+          start_server nod-server:candidate nod-fresh NOD_NATIVE_STORAGE_REUSED
+          docker exec nod-ci-server node -e '
+            const fs = require("node:fs");
+            const assert = require("node:assert/strict");
+            const path = "/data/nod-native-v1/pairing-managed.json";
+            assert.equal(JSON.parse(fs.readFileSync(path)).id, process.argv[1]);
+            assert.equal(fs.statSync(path).mode & 0o777, 0o600);
+          ' "$pairing_id"
           stop_server
 
           # Simulate the prior Supervisor options, including the retired switch.

@@ -9,6 +9,7 @@ arch:
 startup: application
 boot: manual
 init: false
+stdin: true
 stage: experimental
 
 ingress: true
