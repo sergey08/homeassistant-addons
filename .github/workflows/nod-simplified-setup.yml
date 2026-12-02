@@ -1,0 +1,114 @@
+name: Verify Nod Server installation and upgrade
+on:
+  pull_request:
+    paths:
+      - 'nod_native_preflight/**'
+      - '.github/workflows/nod-simplified-setup.yml'
+permissions:
+  contents: read
+concurrency:
+  group: nod-server-candidate-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  server:
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BASELINE: ghcr.io/sergey08/nod-server-amd64@sha256:0bde9a073351867dae83a24358e15d5790658707ddf56d1077c392ad850676d5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: docker build --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" --tag nod-server:candidate nod_native_preflight
+      - name: Test empty settings and upgrade from 1.0.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull "$BASELINE"
+          docker volume create nod-fresh
+          docker volume create nod-upgrade
+          docker network create --subnet 172.30.32.0/24 nod-ci
+          trap 'docker logs nod-ci-server 2>&1 || true; docker rm -f nod-ci-server 2>/dev/null || true' EXIT
+
+          start_server() {
+            local image="$1" volume="$2" marker="$3"
+            docker run -d --name nod-ci-server --network nod-ci --ip 172.30.32.3 -v "$volume:/data" "$image"
+            for attempt in {1..125}; do
+              docker logs nod-ci-server > "$RUNNER_TEMP/nod.log" 2>&1
+              if grep -q '^FAIL:' "$RUNNER_TEMP/nod.log"; then return 1; fi
+              if grep -q '^PASS:' "$RUNNER_TEMP/nod.log"; then
+                grep -q "^$marker" "$RUNNER_TEMP/nod.log"
+                return
+              fi
+              sleep 2
+            done
+            return 1
+          }
+          stop_server() {
+            docker stop -t 30 nod-ci-server
+            test "$(docker inspect -f '{{.State.ExitCode}}' nod-ci-server)" = 0
+            docker rm nod-ci-server
+          }
+          write_options() {
+            docker run --rm --network none -v "$1:/data" --entrypoint node nod-server:candidate \
+              -e 'require("node:fs").writeFileSync("/data/options.json", process.argv[1], {mode: 0o600})' "$2"
+          }
+          check_ingress() {
+            docker run --rm --network nod-ci --ip 172.30.32.2 --entrypoint node nod-server:candidate -e '
+              const assert = require("node:assert/strict");
+              const url = "http://nod-ci-server:8099/";
+              (async () => {
+                assert.equal((await fetch(url)).status, 403);
+                const page = await fetch(url, {headers: {
+                  "x-remote-user-id": "ci-admin", "x-remote-user-groups": "system-admin"
+                }});
+                assert.equal(page.status, 200);
+                assert.match(await page.text(), /<script[^>]+src=/);
+              })().catch(error => { console.error(error); process.exitCode = 1; });
+            '
+          }
+          write_options nod-fresh '{}'
+          start_server nod-server:candidate nod-fresh NOD_NATIVE_STORAGE_CREATED
+          check_ingress
+          stop_server
+
+          # Simulate the prior Supervisor options, including the retired switch.
+          write_options nod-upgrade '{"ingress_chat":true}'
+          start_server "$BASELINE" nod-upgrade NOD_NATIVE_STORAGE_CREATED
+          snapshot=$(docker exec -i nod-ci-server node --import tsx --input-type=module - seed < nod_native_preflight/check-migration.mjs)
+          stop_server
+          start_server nod-server:candidate nod-upgrade NOD_NATIVE_STORAGE_REUSED
+          check_ingress
+          docker exec -i nod-ci-server node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
+          stop_server
+
+      - name: Publish only the validated beta image
+        if: >-
+          github.repository == 'sergey08/homeassistant-addons' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.head.ref == 'feat/nod-simplified-setup' &&
+          github.event.pull_request.number == 157
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version=$(python -c 'import yaml; print(yaml.safe_load(open("nod_native_preflight/config.yaml"))["version"])')
+          [[ "$version" =~ ^1\.0\.1-beta\.[1-9][0-9]*$ ]]
+          image="ghcr.io/sergey08/nod-server-amd64:$version"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if output=$(docker manifest inspect "$image" 2>&1); then
+            docker pull "$image"
+            revision=$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")
+            test "$revision" = "$(git rev-parse HEAD)"
+          elif printf '%s\n' "$output" | grep -Eiq 'manifest unknown|no such manifest|: not found'; then
+            docker tag nod-server:candidate "$image"
+            docker push "$image"
+          else
+            printf '%s\n' "$output" >&2
+            exit 1
+          fi
+          docker logout ghcr.io
+          docker pull "$image"
