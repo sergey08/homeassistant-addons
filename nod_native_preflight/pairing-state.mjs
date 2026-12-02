@@ -111,17 +111,17 @@ export function migrateSnapshot(snapshot, managed, existingInstallation = false)
     return;
   }
   const options = readOptions(snapshot);
-  if (options === undefined) {
-    if (existingInstallation) throw Error('Legacy pairing snapshot missing');
-    return;
+  if (options === undefined && existingInstallation) {
+    throw Error('Legacy pairing snapshot missing');
   }
+  const legacy = options ?? {};
   const pairings = {};
   for (const role of roles) {
     const enabled = role === 'browser' ? 'browser_enabled' : 'workspace_runtime_enabled';
-    const host = options[role + '_host'];
-    const key = options[role + '_key'];
-    if (host && key) pairings[role] = { enabled: options[enabled] === true, host, key };
-    else if (options[enabled] === true || host || key) throw Error('Incomplete legacy pairing');
+    const host = legacy[role + '_host'];
+    const key = legacy[role + '_key'];
+    if (host && key) pairings[role] = { enabled: legacy[enabled] === true, host, key };
+    else if (legacy[enabled] === true || host || key) throw Error('Incomplete legacy pairing');
   }
   const message = { id: '00000000000000000000000000000000', version: 1, pairings };
   validateManagedPairing(message);
