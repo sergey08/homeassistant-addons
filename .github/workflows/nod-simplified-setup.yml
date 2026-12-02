@@ -77,8 +77,8 @@ jobs:
           check_ingress
           pairing_id=000000000000000000000000000000aa
           printf '{"version":1,"id":"%s","pairings":{"browser":{"enabled":true,"host":"test-nod-browser-preflight","key":"%064d"}}}\n' "$pairing_id" 1 |
-            timeout 10 docker attach --sig-proxy=false nod-ci-server > /dev/null ||
-            test "$?" -eq 124
+            timeout --kill-after=3s 10s docker attach --sig-proxy=false nod-ci-server > /dev/null ||
+            case "$?" in 124|137) ;; *) exit 1 ;; esac
           for attempt in {1..15}; do
             docker logs nod-ci-server > "$RUNNER_TEMP/nod.log" 2>&1
             if grep -Fq "NOD_PAIRING_COMMITTED $pairing_id" "$RUNNER_TEMP/nod.log"; then break; fi
