@@ -1,5 +1,5 @@
 // Root-only startup configuration. Output contains only the peer address.
-import {readFileSync,lstatSync,chmodSync,chownSync,mkdirSync,writeFileSync} from 'node:fs';
+import {readFileSync,lstatSync,chmodSync,chownSync,mkdirSync,writeFileSync,renameSync,openSync,closeSync,fsyncSync,mkdtempSync,rmSync} from 'node:fs';
 import {resolveServerPeer} from './resolve-server-peer.mjs';
 import {parsePsk} from './transport.mjs';
 const file='/data/options.json';
@@ -12,6 +12,22 @@ try{
     chmodSync(file,0o600);
     options=JSON.parse(readFileSync(file,'utf8'));
   }catch(e){if(e.code!=='ENOENT')throw e;}
+  // Keep a private migration copy while Supervisor options remain authoritative.
+  const snapshot = '/data/nod-pairing-legacy.json';
+  const tempDir = mkdtempSync('/data/.nod-pairing-');
+  const temp = tempDir + '/state.json';
+  try {
+    const descriptor = openSync(temp, 'wx', 0o600);
+    try {
+      writeFileSync(descriptor, JSON.stringify(options));
+      fsyncSync(descriptor);
+    } finally {
+      closeSync(descriptor);
+    }
+    renameSync(temp, snapshot);
+  } finally {
+    rmSync(tempDir, {recursive:true, force:true});
+  }
   if(options.remote_enabled!==true){
     if(options.remote_enabled!==undefined&&options.remote_enabled!==false)throw Error();
     process.exit(0);
