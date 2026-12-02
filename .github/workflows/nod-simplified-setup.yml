@@ -1,5 +1,7 @@
 name: Verify Nod Server installation and upgrade
 on:
+  push:
+    branches: [feat/nod-private-pairing]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
@@ -8,7 +10,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nod-server-candidate-${{ github.event.pull_request.number }}
+  group: nod-server-candidate-${{ github.event.pull_request.number || 160 }}
   cancel-in-progress: true
 jobs:
   server:
@@ -22,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - run: node nod_native_preflight/check-pairing-state.mjs
       - run: node nod_native_preflight/check-pairing-receiver.mjs
       - run: docker build --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" --tag nod-server:candidate nod_native_preflight
@@ -111,9 +113,10 @@ jobs:
       - name: Publish only the validated beta image
         if: >-
           github.repository == 'sergey08/homeassistant-addons' &&
-          github.event.pull_request.head.repo.full_name == github.repository &&
+          (github.ref == 'refs/heads/feat/nod-private-pairing' ||
+          (github.event.pull_request.head.repo.full_name == github.repository &&
           github.event.pull_request.head.ref == 'feat/nod-private-pairing' &&
-          github.event.pull_request.number == 160
+          github.event.pull_request.number == 160))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
