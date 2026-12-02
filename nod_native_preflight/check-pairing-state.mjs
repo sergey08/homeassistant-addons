@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { snapshotPairing } from './pairing-state.mjs';
+
+const root = mkdtempSync(join(tmpdir(), 'nod-pairing-test-'));
+try {
+  const options = join(root, 'options.json');
+  const snapshot = join(root, 'pairing.json');
+  const pairing = {
+    browser_enabled: true,
+    browser_host: 'abcd-nod-browser-preflight',
+    browser_key: 'a'.repeat(64),
+    workspace_runtime_enabled: true,
+    workspace_host: 'abcd-nod-workspace-preflight',
+    workspace_key: 'b'.repeat(64),
+  };
+  writeFileSync(options, JSON.stringify({ ...pairing, ingress_chat: true, https_access_token: 'fixture' }));
+  snapshotPairing(options, snapshot);
+  const read = () => JSON.parse(readFileSync(snapshot, 'utf8'));
+  assert.deepEqual(read(), pairing);
+  assert.equal(statSync(snapshot).mode & 0o777, 0o600);
+
+  writeFileSync(options, '{');
+  assert.throws(() => snapshotPairing(options, snapshot));
+  assert.deepEqual(read(), pairing);
+
+  writeFileSync(options, JSON.stringify({ ...pairing, browser_enabled: false }));
+  snapshotPairing(options, snapshot);
+  assert.deepEqual(read(), { ...pairing, browser_enabled: false });
+
+  rmSync(options);
+  symlinkSync(snapshot, options);
+  assert.throws(() => snapshotPairing(options, snapshot));
+  rmSync(options);
+  snapshotPairing(options, snapshot);
+  assert.deepEqual(read(), {});
+} finally {
+  rmSync(root, { force: true, recursive: true });
+}
