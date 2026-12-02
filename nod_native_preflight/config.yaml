@@ -1,5 +1,5 @@
 name: "Nod Server"
-version: "1.0.1-beta.1"
+version: "1.0.1-beta.2"
 slug: "nod_native_preflight"
 image: "ghcr.io/sergey08/nod-server-{arch}"
 description: "Nod server for Home Assistant with Ingress and persistent storage"
@@ -18,21 +18,8 @@ panel_title: Nod
 panel_icon: mdi:robot-outline
 panel_admin: true
 
-# No port is published until the administrator explicitly opts in.
-ports:
-  8443/tcp: null
-ports_description:
-  8443/tcp: "Optional private Nod HTTPS UI"
-map:
-  - type: addon_config
-    read_only: true
 options: {}
 schema:
-  https_enabled: bool?
-  https_origin: str?
-  lan_cidr: str?
-  https_access_token: password?
-  ha_embed_origin: str?
   browser_enabled: bool?
   browser_host: str?
   browser_key: password?

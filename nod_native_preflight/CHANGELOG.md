@@ -1,5 +1,17 @@
 # Changelog / Historial de cambios
 
+## 1.0.1-beta.2
+
+### English
+
+- Remove the old standalone HTTPS relay and its settings. Access Nod through Home Assistant Ingress.
+- Keep Browser and Workspace pairing settings for the Nod integration.
+
+### Español
+
+- Retira el antiguo acceso HTTPS independiente y sus ajustes. Abre Nod mediante Ingress de Home Assistant.
+- Conserva los ajustes de emparejamiento de Browser y Workspace para la integración Nod.
+
 ## 1.0.1-beta.1
 
 ### English
