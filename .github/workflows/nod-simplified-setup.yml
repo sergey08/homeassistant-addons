@@ -1,5 +1,6 @@
 name: Verify Nod Server installation and upgrade
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - 'nod_native_preflight/**'
@@ -11,6 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   server:
+    if: github.event_name != 'workflow_dispatch'
     permissions:
       contents: read
       packages: write
