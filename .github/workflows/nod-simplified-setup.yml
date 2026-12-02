@@ -2,7 +2,7 @@ name: Verify Nod Server installation and upgrade
 on:
   workflow_dispatch:
   push:
-    branches: [feat/nod-private-pairing]
+    branches: [feat/nod-hide-pairing-options]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      BASELINE: ghcr.io/sergey08/nod-server-amd64@sha256:0bde9a073351867dae83a24358e15d5790658707ddf56d1077c392ad850676d5
+      BASELINE: ghcr.io/sergey08/nod-server-amd64@sha256:c17629a9af7ad13c23a11edbeee30370817b3f67a8fba626e055a86fcfffcf47
     steps:
       - uses: actions/checkout@v4
         with:
@@ -119,10 +119,10 @@ jobs:
       - name: Publish only the validated beta image
         if: >-
           github.repository == 'sergey08/homeassistant-addons' &&
-          (github.ref == 'refs/heads/feat/nod-private-pairing' ||
+          (github.ref == 'refs/heads/feat/nod-hide-pairing-options' ||
           (github.event.pull_request.head.repo.full_name == github.repository &&
-          github.event.pull_request.head.ref == 'feat/nod-private-pairing' &&
-          github.event.pull_request.number == 160))
+          github.event.pull_request.head.ref == 'feat/nod-hide-pairing-options' &&
+          github.event.pull_request.number == 161))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
