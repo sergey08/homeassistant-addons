@@ -26,6 +26,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
       - run: node nod_native_preflight/check-pairing-state.mjs
       - run: node nod_native_preflight/check-pairing-receiver.mjs
       - run: docker build --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" --tag nod-server:candidate nod_native_preflight
@@ -33,7 +34,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker pull "$BASELINE"
+          for attempt in 1 2 3; do
+            if docker pull "$BASELINE"; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep "$((attempt * 15))"
+          done
           docker volume create nod-fresh
           docker volume create nod-upgrade
           docker network create --subnet 172.30.32.0/24 nod-ci
@@ -129,7 +134,11 @@ jobs:
           if output=$(docker manifest inspect "$image" 2>&1); then
             docker pull "$image"
             revision=$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")
-            test "$revision" = "$(git rev-parse HEAD)"
+            [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+            git merge-base --is-ancestor "$revision" HEAD
+            # A CI-only change must not require replacing an immutable beta tag.
+            # Everything in the Docker build context must match the published revision.
+            test "$(git rev-parse "$revision:nod_native_preflight")" = "$(git rev-parse HEAD:nod_native_preflight)"
           elif printf '%s\n' "$output" | grep -Eiq 'manifest unknown|no such manifest|: not found'; then
             docker tag nod-server:candidate "$image"
             docker push "$image"
