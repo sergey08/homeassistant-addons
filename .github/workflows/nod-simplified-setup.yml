@@ -111,8 +111,8 @@ jobs:
         if: >-
           github.repository == 'sergey08/homeassistant-addons' &&
           github.event.pull_request.head.repo.full_name == github.repository &&
-          github.event.pull_request.head.ref == 'feat/nod-simplified-setup' &&
-          github.event.pull_request.number == 157
+          github.event.pull_request.head.ref == 'feat/nod-private-pairing' &&
+          github.event.pull_request.number == 160
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
