@@ -76,7 +76,7 @@ jobs:
           start_server nod-server:candidate nod-fresh NOD_NATIVE_STORAGE_CREATED
           check_ingress
           pairing_id=000000000000000000000000000000aa
-          printf '{"version":1,"id":"%s","pairings":{}}\n' "$pairing_id" |
+          printf '{"version":1,"id":"%s","pairings":{"browser":{"enabled":true,"host":"test-nod-browser-preflight","key":"%064d"}}}\n' "$pairing_id" 1 |
             timeout 10 docker attach --sig-proxy=false nod-ci-server > /dev/null ||
             test "$?" -eq 124
           for attempt in {1..15}; do
@@ -87,6 +87,7 @@ jobs:
           grep -Fq "NOD_PAIRING_COMMITTED $pairing_id" "$RUNNER_TEMP/nod.log"
           stop_server
           start_server nod-server:candidate nod-fresh NOD_NATIVE_STORAGE_REUSED
+          grep -q '^NOD_BROWSER_CLIENT_CONFIGURED' "$RUNNER_TEMP/nod.log"
           docker exec nod-ci-server node -e '
             const fs = require("node:fs");
             const assert = require("node:assert/strict");

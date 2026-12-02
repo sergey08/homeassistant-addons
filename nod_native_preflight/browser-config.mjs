@@ -1,13 +1,9 @@
 // Root-only startup, optional browser. Never log or export PSK.
-import {readFileSync,mkdirSync,chownSync,writeFileSync,chmodSync,lstatSync} from 'node:fs';
+import {mkdirSync,chownSync,writeFileSync,chmodSync} from 'node:fs';
 import {parsePsk} from './browser-transport.mjs';
+import {readPairingOptions} from './pairing-state.mjs';
 try{
-  let options={};
-  try{
-    const stat=lstatSync('/data/options.json');
-    if(!stat.isFile()||stat.nlink!==1)throw Error();
-    options=JSON.parse(readFileSync('/data/options.json','utf8'));
-  }catch(e){if(e.code!=='ENOENT')throw e;}
+  const options = readPairingOptions();
   if(options.browser_enabled!==true){
     if(options.browser_enabled!==undefined&&options.browser_enabled!==false)throw Error();
     process.exit(0);

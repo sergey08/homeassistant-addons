@@ -7,18 +7,67 @@ const pairingFields = [
   'workspace_runtime_enabled', 'workspace_host', 'workspace_key',
 ];
 
-export function snapshotPairing(source, destination) {
-  let options = {};
+const roles = new Set(['browser', 'workspace']);
+
+export function validateManagedPairing(message) {
+  if (!message || typeof message.id !== 'string' || !/^[a-f0-9]{32}$/.test(message.id)) {
+    throw new Error('Invalid request ID');
+  }
+  if (message.version !== 1 || Object.keys(message).sort().join(',') !== 'id,pairings,version') {
+    throw new Error('Invalid request');
+  }
+  const pairings = message.pairings;
+  if (!pairings || typeof pairings !== 'object' || Array.isArray(pairings)) {
+    throw new Error('Invalid pairings');
+  }
+  for (const [role, pairing] of Object.entries(pairings)) {
+    if (!roles.has(role) || !pairing || Object.keys(pairing).sort().join(',') !== 'enabled,host,key' ||
+        typeof pairing.enabled !== 'boolean' || typeof pairing.key !== 'string' ||
+        !/^[a-fA-F0-9]{64}$/.test(pairing.key) || typeof pairing.host !== 'string' ||
+        !new RegExp(`^[a-z0-9]+-nod-${role}-preflight$`).test(pairing.host)) {
+      throw new Error('Invalid role configuration');
+    }
+  }
+  if (pairings.browser && pairings.workspace &&
+      pairings.browser.key.toLowerCase() === pairings.workspace.key.toLowerCase()) {
+    throw new Error('Pairing keys must be separate');
+  }
+  return pairings;
+}
+
+export function readPairingOptions(
+  managed = '/data/nod-native-v1/pairing-managed.json',
+  legacy = '/data/options.json',
+) {
+  const request = readOptions(managed);
+  if (request === undefined) return readOptions(legacy) ?? {};
+  const pairings = validateManagedPairing(request);
+  const options = {};
+  for (const [role, pairing] of Object.entries(pairings)) {
+    const enabled = role === 'browser' ? 'browser_enabled' : 'workspace_runtime_enabled';
+    options[enabled] = pairing.enabled;
+    options[role + '_host'] = pairing.host;
+    options[role + '_key'] = pairing.key;
+  }
+  return options;
+}
+
+function readOptions(path) {
   try {
-    const stat = lstatSync(source);
+    const stat = lstatSync(path);
     if (!stat.isFile() || stat.nlink !== 1) throw new Error('Invalid options file');
-    options = JSON.parse(readFileSync(source, 'utf8'));
+    const data = JSON.parse(readFileSync(path, 'utf8'));
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('Invalid options object');
+    }
+    return data;
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
-  if (!options || typeof options !== 'object' || Array.isArray(options)) {
-    throw new Error('Invalid options object');
-  }
+}
+
+export function snapshotPairing(source, destination) {
+  const options = readOptions(source) ?? {};
 
   const pairing = Object.fromEntries(
     pairingFields.filter(field => Object.hasOwn(options, field)).map(field => [field, options[field]]),
