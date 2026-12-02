@@ -81,3 +81,50 @@ jobs:
             assert.equal(fs.readFileSync("/data/synthetic-marker", "utf8"), "persistent");
             assert.equal(JSON.parse(fs.readFileSync("/data/nod-pairing-legacy.json")).remote_enabled, false);
           '
+      - name: Test enabled upgrade from version 1.0.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          worker="${{ matrix.worker }}"
+          case "$worker" in
+            browser) digest=sha256:b24b62a35cba6717f5835940b65e99dcf24f06c65802ac5a35bd6ca1c0e592f7 ;;
+            workspace) digest=sha256:0e2286d1c9c48071630f34562a152f36ec7804d2ee06e32a48c9cddadd719783 ;;
+          esac
+          docker pull "ghcr.io/sergey08/nod-$worker-amd64@$digest"
+          baseline="ghcr.io/sergey08/nod-$worker-amd64@$digest"
+          docker network create --internal --subnet 10.221.91.0/24 nod-upgrade
+          docker run -d --name nod-server-fixture --network nod-upgrade --ip 10.221.91.20 --network-alias abc-nod-native-preflight --entrypoint node nod-worker:ci -e 'setInterval(()=>{},10000)'
+          docker volume create nod-worker-upgrade-data
+          docker run --rm --network none -v nod-worker-upgrade-data:/data --entrypoint node nod-worker:ci -e '
+            const fs = require("node:fs");
+            fs.writeFileSync("/data/options.json", JSON.stringify({
+              remote_enabled:true, remote_key:"a".repeat(64),
+              server_host:"abc-nod-native-preflight", command_enabled:true
+            }), {mode:0o600});
+          '
+          start() {
+            local image="$1"
+            docker run -di --name nod-upgrade-worker --network nod-upgrade --cap-drop ALL \
+              --cap-add NET_ADMIN --cap-add CHOWN --cap-add SETUID --cap-add SETGID \
+              --cap-add DAC_OVERRIDE --cap-add SETPCAP --cap-add FOWNER --cap-add KILL \
+              --security-opt no-new-privileges -v nod-worker-upgrade-data:/data "$image"
+            for attempt in {1..100}; do
+              if docker logs nod-upgrade-worker 2>&1 | grep -q "NOD_$(echo "$worker" | tr '[:lower:]' '[:upper:]')_TRANSPORT_READY"; then return; fi
+              test "$(docker inspect -f '{{.State.Running}}' nod-upgrade-worker)" = true
+              sleep 2
+            done
+            docker logs nod-upgrade-worker
+            return 1
+          }
+          trap 'docker logs nod-upgrade-worker 2>&1 || true; docker rm -f nod-upgrade-worker nod-server-fixture 2>/dev/null || true' EXIT
+          start "$baseline"
+          docker stop -t 30 nod-upgrade-worker
+          docker rm nod-upgrade-worker
+          start nod-worker:ci
+          docker exec nod-upgrade-worker node -e '
+            const fs = require("fs"), assert = require("assert/strict");
+            const state = JSON.parse(fs.readFileSync("/data/nod-pairing-legacy.json"));
+            assert.equal(state.remote_enabled, true);
+            assert.equal(state.remote_key, "a".repeat(64));
+            assert.equal(state.server_host, "abc-nod-native-preflight");
+          '
