@@ -46,6 +46,14 @@ try {
     'NOD_PAIRING_REJECTED ' + duplicate.id,
     'NOD_PAIRING_REJECTED ' + '3'.repeat(32),
   ]);
+  const partial = { id: '4'.repeat(32), version: 2, pairings: {
+    browser: { ...input.pairings.browser, enabled: false },
+  }};
+  await receivePairings(Readable.from([Buffer.from(JSON.stringify(partial) + '\n')]), path, report => reports.push(report));
+  const result = JSON.parse(readFileSync(path, 'utf8'));
+  assert.equal(result.pairings.browser.enabled, false);
+  assert.deepEqual(result.pairings.workspace, input.pairings.workspace);
+  assert.equal(reports.at(-1), 'NOD_PAIRING_COMMITTED ' + partial.id);
   writePairingState(path, {});
   assert.throws(() => readPairingOptions(path, legacy));
 } finally {
