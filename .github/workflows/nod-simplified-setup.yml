@@ -1,6 +1,7 @@
 name: Verify Nod Server installation and upgrade
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'nod_native_preflight/**'
       - '.github/workflows/nod-simplified-setup.yml'
