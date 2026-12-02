@@ -1,5 +1,6 @@
 name: Verify Nod Server installation and upgrade
 on:
+  workflow_dispatch:
   push:
     branches: [feat/nod-private-pairing]
   pull_request:
