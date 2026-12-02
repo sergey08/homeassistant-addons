@@ -31,6 +31,8 @@ try {
   assert.deepEqual(read(), { ...pairing, browser_enabled: false });
 
   const managed = join(root, 'managed.json');
+  assert.throws(() => migrateSnapshot(join(root, 'missing.json'), managed, true));
+  migrateSnapshot(join(root, 'missing.json'), managed, false);
   migrateSnapshot(snapshot, managed);
   const migrated = JSON.parse(readFileSync(managed, 'utf8'));
   assert.equal(migrated.pairings.browser.key, pairing.browser_key);

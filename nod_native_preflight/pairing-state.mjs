@@ -104,14 +104,17 @@ export function writePairingState(destination, pairing) {
   }
 }
 
-export function migrateSnapshot(snapshot, managed) {
+export function migrateSnapshot(snapshot, managed, existingInstallation = false) {
   const existing = readOptions(managed);
   if (existing !== undefined) {
     validateManagedPairing(existing);
     return;
   }
   const options = readOptions(snapshot);
-  if (options === undefined) return;
+  if (options === undefined) {
+    if (existingInstallation) throw Error('Legacy pairing snapshot missing');
+    return;
+  }
   const pairings = {};
   for (const role of roles) {
     const enabled = role === 'browser' ? 'browser_enabled' : 'workspace_runtime_enabled';
@@ -127,7 +130,8 @@ export function migrateSnapshot(snapshot, managed) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    migrateSnapshot('/data/nod-native-v1/pairing.json', '/data/nod-native-v1/pairing-managed.json');
+    const existing = process.argv[2] === 'existing';
+    migrateSnapshot('/data/nod-native-v1/pairing.json', '/data/nod-native-v1/pairing-managed.json', existing);
     console.log('NOD_PAIRING_MIGRATION_READY');
   } catch {
     console.error('NOD_PAIRING_MIGRATION_FAILED');
