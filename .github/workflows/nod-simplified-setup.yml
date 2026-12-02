@@ -23,6 +23,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
       - run: node nod_native_preflight/check-pairing-state.mjs
+      - run: node nod_native_preflight/check-pairing-receiver.mjs
       - run: docker build --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" --tag nod-server:candidate nod_native_preflight
       - name: Test empty settings and upgrade from 1.0.0
         shell: bash

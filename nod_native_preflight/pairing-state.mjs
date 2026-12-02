@@ -28,6 +28,10 @@ export function snapshotPairing(source, destination) {
     if (typeof value !== expected) throw new Error('Invalid pairing option');
   }
 
+  writePairingState(destination, pairing);
+}
+
+export function writePairingState(destination, pairing) {
   const parent = dirname(destination);
   const temporary = mkdtempSync(join(parent, '.pairing-'));
   const staged = join(temporary, 'state.json');
