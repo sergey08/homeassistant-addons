@@ -9,6 +9,7 @@ arch:
 startup: application
 boot: manual
 init: false
+stdin: true
 stage: stable
 host_network: false
 host_pid: false

@@ -1,5 +1,6 @@
 import { closeSync, fsyncSync, mkdtempSync, openSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 export async function receivePairings(input, destination, role, report) {
   let frame = '';
@@ -58,4 +59,8 @@ function commit(frame, destination, role, report) {
   } catch {
     if (id) report('NOD_WORKER_PAIRING_REJECTED ' + id);
   }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await receivePairings(process.stdin, '/data/nod-pairing-managed.json', 'workspace', console.log);
 }
