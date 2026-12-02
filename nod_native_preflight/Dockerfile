@@ -25,7 +25,7 @@ COPY --from=build /app/deployment/self-host/healthcheck.mjs ./healthcheck.mjs
 COPY --from=build /app/workspace-programs /app/workspace-programs
 COPY --from=build /app/LICENSE /usr/share/doc/nod/LICENSE
 COPY ingress.mjs /app/ingress.mjs
-COPY ha-mcp-bridge.mjs browser-transport.mjs browser-config.mjs browser-diagnostic.mjs workspace-config.mjs workspace-diagnostic.mjs workspace-transport.mjs workspace-launcher.mjs workspace-command-client.mjs workspace-command-diagnostic.mjs workspace-runtime.mjs check-workspace-runtime.mjs /app/
+COPY pairing-state.mjs pairing-receiver.mjs ha-mcp-bridge.mjs browser-transport.mjs browser-config.mjs browser-diagnostic.mjs workspace-config.mjs workspace-diagnostic.mjs workspace-transport.mjs workspace-launcher.mjs workspace-command-client.mjs workspace-command-diagnostic.mjs workspace-runtime.mjs check-workspace-runtime.mjs /app/
 RUN node --check /app/ingress.mjs && node --check /app/ha-mcp-bridge.mjs && node --check /app/browser-transport.mjs && node --check /app/browser-config.mjs && node --check /app/browser-diagnostic.mjs && node --check /app/workspace-config.mjs && node --check /app/workspace-diagnostic.mjs && node --check /app/workspace-transport.mjs && node --check /app/workspace-launcher.mjs && node --check /app/workspace-command-client.mjs && node --check /app/workspace-command-diagnostic.mjs && node --check /app/workspace-runtime.mjs && node --check /app/check-workspace-runtime.mjs
 COPY run.sh /usr/local/bin/nod-native-preflight
 RUN chmod 0755 /usr/local/bin/nod-native-preflight && sh -n /usr/local/bin/nod-native-preflight && node --version && postgres --version

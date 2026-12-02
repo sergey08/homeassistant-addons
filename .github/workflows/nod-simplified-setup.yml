@@ -1,18 +1,20 @@
 name: Verify Nod Server installation and upgrade
 on:
   workflow_dispatch:
+  push:
+    branches: [feat/nod-private-pairing]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'nod_native_preflight/**'
       - '.github/workflows/nod-simplified-setup.yml'
 permissions:
   contents: read
 concurrency:
-  group: nod-server-candidate-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
+  group: nod-server-candidate-${{ github.event.pull_request.number || 160 }}
+  cancel-in-progress: true
 jobs:
   server:
-    if: github.event_name != 'workflow_dispatch'
     permissions:
       contents: read
       packages: write
@@ -23,13 +25,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - run: node nod_native_preflight/check-pairing-state.mjs
+      - run: node nod_native_preflight/check-pairing-receiver.mjs
       - run: docker build --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" --tag nod-server:candidate nod_native_preflight
       - name: Test empty settings and upgrade from 1.0.0
         shell: bash
         run: |
           set -euo pipefail
-          docker pull "$BASELINE"
+          for attempt in 1 2 3; do
+            if docker pull "$BASELINE"; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep "$((attempt * 15))"
+          done
           docker volume create nod-fresh
           docker volume create nod-upgrade
           docker network create --subnet 172.30.32.0/24 nod-ci
@@ -37,7 +46,7 @@ jobs:
 
           start_server() {
             local image="$1" volume="$2" marker="$3"
-            docker run -d --name nod-ci-server --network nod-ci --ip 172.30.32.3 -v "$volume:/data" "$image"
+            docker run -di --name nod-ci-server --network nod-ci --ip 172.30.32.3 -v "$volume:/data" "$image"
             for attempt in {1..125}; do
               docker logs nod-ci-server > "$RUNNER_TEMP/nod.log" 2>&1
               if grep -q '^FAIL:' "$RUNNER_TEMP/nod.log"; then return 1; fi
@@ -75,6 +84,26 @@ jobs:
           write_options nod-fresh '{}'
           start_server nod-server:candidate nod-fresh NOD_NATIVE_STORAGE_CREATED
           check_ingress
+          pairing_id=000000000000000000000000000000aa
+          printf '{"version":1,"id":"%s","pairings":{"browser":{"enabled":true,"host":"test-nod-browser-preflight","key":"%064d"}}}\n' "$pairing_id" 1 |
+            timeout --kill-after=3s 10s docker attach --sig-proxy=false nod-ci-server > /dev/null ||
+            case "$?" in 124|137) ;; *) exit 1 ;; esac
+          for attempt in {1..15}; do
+            docker logs nod-ci-server > "$RUNNER_TEMP/nod.log" 2>&1
+            if grep -Fq "NOD_PAIRING_COMMITTED $pairing_id" "$RUNNER_TEMP/nod.log"; then break; fi
+            sleep 1
+          done
+          grep -Fq "NOD_PAIRING_COMMITTED $pairing_id" "$RUNNER_TEMP/nod.log"
+          stop_server
+          start_server nod-server:candidate nod-fresh NOD_NATIVE_STORAGE_REUSED
+          grep -q '^NOD_BROWSER_CLIENT_CONFIGURED' "$RUNNER_TEMP/nod.log"
+          docker exec nod-ci-server node -e '
+            const fs = require("node:fs");
+            const assert = require("node:assert/strict");
+            const path = "/data/nod-native-v1/pairing-managed.json";
+            assert.equal(JSON.parse(fs.readFileSync(path)).id, process.argv[1]);
+            assert.equal(fs.statSync(path).mode & 0o777, 0o600);
+          ' "$pairing_id"
           stop_server
 
           # Simulate the prior Supervisor options, including the retired switch.
@@ -90,9 +119,10 @@ jobs:
       - name: Publish only the validated beta image
         if: >-
           github.repository == 'sergey08/homeassistant-addons' &&
-          github.event.pull_request.head.repo.full_name == github.repository &&
-          github.event.pull_request.head.ref == 'feat/nod-simplified-setup' &&
-          github.event.pull_request.number == 157
+          (github.ref == 'refs/heads/feat/nod-private-pairing' ||
+          (github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.head.ref == 'feat/nod-private-pairing' &&
+          github.event.pull_request.number == 160))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -104,7 +134,11 @@ jobs:
           if output=$(docker manifest inspect "$image" 2>&1); then
             docker pull "$image"
             revision=$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")
-            test "$revision" = "$(git rev-parse HEAD)"
+            [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+            git merge-base --is-ancestor "$revision" HEAD
+            # A CI-only change must not require replacing an immutable beta tag.
+            # Everything in the Docker build context must match the published revision.
+            test "$(git rev-parse "$revision:nod_native_preflight")" = "$(git rev-parse HEAD:nod_native_preflight)"
           elif printf '%s\n' "$output" | grep -Eiq 'manifest unknown|no such manifest|: not found'; then
             docker tag nod-server:candidate "$image"
             docker push "$image"
