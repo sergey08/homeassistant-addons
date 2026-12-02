@@ -104,13 +104,33 @@ export function writePairingState(destination, pairing) {
   }
 }
 
+export function migrateSnapshot(snapshot, managed) {
+  const existing = readOptions(managed);
+  if (existing !== undefined) {
+    validateManagedPairing(existing);
+    return;
+  }
+  const options = readOptions(snapshot);
+  if (options === undefined) return;
+  const pairings = {};
+  for (const role of roles) {
+    const enabled = role === 'browser' ? 'browser_enabled' : 'workspace_runtime_enabled';
+    const host = options[role + '_host'];
+    const key = options[role + '_key'];
+    if (host && key) pairings[role] = { enabled: options[enabled] === true, host, key };
+    else if (options[enabled] === true || host || key) throw Error('Incomplete legacy pairing');
+  }
+  const message = { id: '00000000000000000000000000000000', version: 1, pairings };
+  validateManagedPairing(message);
+  writePairingState(managed, message);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    snapshotPairing('/data/options.json', '/data/nod-native-v1/pairing.json');
-    console.log('NOD_PAIRING_SNAPSHOT_READY');
+    migrateSnapshot('/data/nod-native-v1/pairing.json', '/data/nod-native-v1/pairing-managed.json');
+    console.log('NOD_PAIRING_MIGRATION_READY');
   } catch {
-    // Existing Supervisor options still drive this version.
-    console.error('NOD_PAIRING_SNAPSHOT_FAILED');
+    console.error('NOD_PAIRING_MIGRATION_FAILED');
     process.exitCode = 1;
   }
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { snapshotPairing } from './pairing-state.mjs';
+import { migrateSnapshot, snapshotPairing } from './pairing-state.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'nod-pairing-test-'));
 try {
@@ -29,6 +29,16 @@ try {
   writeFileSync(options, JSON.stringify({ ...pairing, browser_enabled: false }));
   snapshotPairing(options, snapshot);
   assert.deepEqual(read(), { ...pairing, browser_enabled: false });
+
+  const managed = join(root, 'managed.json');
+  migrateSnapshot(snapshot, managed);
+  const migrated = JSON.parse(readFileSync(managed, 'utf8'));
+  assert.equal(migrated.pairings.browser.key, pairing.browser_key);
+  assert.equal(migrated.pairings.browser.enabled, false);
+  assert.equal(migrated.pairings.workspace.key, pairing.workspace_key);
+  writeFileSync(snapshot, '{}');
+  migrateSnapshot(snapshot, managed);
+  assert.deepEqual(JSON.parse(readFileSync(managed, 'utf8')), migrated);
 
   rmSync(options);
   symlinkSync(snapshot, options);
