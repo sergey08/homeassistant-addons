@@ -93,10 +93,11 @@ export NOD_DATA_ROOT="$root/nod" NOD_AUTH_TOKEN="$token" NOD_VAULT_KEY="$vault"
 export DATABASE_URL="postgresql://nod:$password@127.0.0.1:5432/nod"
 export DOCKER_HOST=tcp://127.0.0.1:2375 WORKSPACE_CONTAINER=nod-workspace-unavailable BROWSER_CONTAINER=nod-browser-unavailable
 export HOME=/home/node
-node /app/pairing-state.mjs "$installation_state" || { echo "FAIL: pairing migration requires beta.3"; exit 1; }
+pairing_status=$(node /app/pairing-state.mjs "$installation_state") || { echo "FAIL: invalid pairing migration state"; exit 1; }
+echo "$pairing_status"
 rm -rf /run/nod-browser-client
 NOD_HA_BROWSER_REMOTE=
-if browser_flag=$(node /app/browser-config.mjs) && [ "$browser_flag" = 1 ]; then
+if [ "$pairing_status" != NOD_PAIRING_MIGRATION_PENDING ] && browser_flag=$(node /app/browser-config.mjs) && [ "$browser_flag" = 1 ]; then
     NOD_HA_BROWSER_REMOTE=1
     echo NOD_BROWSER_CLIENT_CONFIGURED
 fi
@@ -105,7 +106,7 @@ rm -rf /run/nod-workspace-client
 workspace_probe=
 workspace_runtime_probe=
 NOD_HA_WORKSPACE_REMOTE=
-if workspace_flag=$(node /app/workspace-config.mjs) && [ "$workspace_flag" = 1 ]; then
+if [ "$pairing_status" != NOD_PAIRING_MIGRATION_PENDING ] && workspace_flag=$(node /app/workspace-config.mjs) && [ "$workspace_flag" = 1 ]; then
     workspace_probe=$(node -p 'JSON.parse(require("node:fs").readFileSync("/run/nod-workspace-client/settings.json","utf8")).probeEnabled ? "1" : ""')
     NOD_HA_WORKSPACE_REMOTE=$(node -p 'JSON.parse(require("node:fs").readFileSync("/run/nod-workspace-client/settings.json","utf8")).runtimeEnabled ? "1" : ""')
     workspace_runtime_probe=$(node -p 'JSON.parse(require("node:fs").readFileSync("/run/nod-workspace-client/settings.json","utf8")).runtimeProbe ? "1" : ""')
