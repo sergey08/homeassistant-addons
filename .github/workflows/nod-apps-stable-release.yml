@@ -21,22 +21,28 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
+    outputs:
+      release: ${{ steps.versions.outputs.release }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: test -s docs/releases/nod-apps-v1.1.0.md
       - name: Check manifests
+        id: versions
         run: |
           python - <<'PY'
-          import yaml
-          for role in ("native", "browser", "workspace"):
-              data = yaml.safe_load(open(f"nod_{role}_preflight/config.yaml"))
-              assert data["version"] == "1.1.0"
-              assert data["stage"] == "stable"
+          import os, yaml
+          apps = [yaml.safe_load(open(f"nod_{role}_preflight/config.yaml"))
+                  for role in ("native", "browser", "workspace")]
+          versions = {app["version"] for app in apps}
+          if versions == {"1.1.0"}:
+              assert all(app["stage"] == "stable" for app in apps)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("release=" + str(versions == {"1.1.0"}).lower(), file=out)
           PY
   publish:
     needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'sergey08/homeassistant-addons'
+    if: needs.verify.outputs.release == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'sergey08/homeassistant-addons'
     runs-on: ubuntu-latest
     permissions:
       contents: write
