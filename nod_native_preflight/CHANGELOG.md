@@ -1,5 +1,17 @@
 # Changelog / Historial de cambios
 
+## 1.1.0 — candidate / candidata
+
+### English
+
+- Start Nod through Home Assistant Ingress without configuration fields or a separate HTTPS port.
+- Direct upgrades from 1.0.0 require a validated migration path before this version is released.
+
+### Español
+
+- Inicia Nod mediante Ingress de Home Assistant sin campos de configuración ni puerto HTTPS independiente.
+- La actualización directa desde 1.0.0 requiere validar la migración antes de publicar esta versión.
+
 ## 1.0.1-beta.2
 
 ### English
