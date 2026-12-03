@@ -148,15 +148,15 @@ jobs:
       - name: Publish validated beta image
         if: >-
           github.repository == 'sergey08/homeassistant-addons' &&
-          github.event.pull_request.number == 162 &&
+          github.event.pull_request.number == 163 &&
           github.event.pull_request.head.repo.full_name == github.repository &&
-          github.event.pull_request.head.ref == 'feat/nod-worker-private-options'
+          github.event.pull_request.head.ref == 'feat/nod-worker-hide-options'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           worker="${{ matrix.worker }}"
-          image="ghcr.io/sergey08/nod-$worker-amd64:1.0.1-beta.1"
+          image="ghcr.io/sergey08/nod-$worker-amd64:1.0.1-beta.2"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           if output=$(docker manifest inspect "$image" 2>&1); then
             echo "Beta tag already exists; preserve the published image."
