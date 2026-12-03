@@ -1,16 +1,16 @@
 # Changelog / Historial de cambios
 
-## 1.1.0 — candidate / candidata
+## 1.1.0
 
 ### English
 
 - Start Nod through Home Assistant Ingress without configuration fields or a separate HTTPS port.
-- If an older installation has no pairing snapshot, start chat with existing data and leave optional components pending recovery. Real Supervisor validation remains required before release.
+- If an older installation has no pairing snapshot, start chat with existing data and leave optional components pending recovery. The direct 1.0.0 upgrade has been tested with synthetic data; recovery through real Supervisor has not been separately reproduced.
 
 ### Español
 
 - Inicia Nod mediante Ingress de Home Assistant sin campos de configuración ni puerto HTTPS independiente.
-- Si una instalación anterior no tiene instantánea de emparejamiento, inicia el chat con los datos existentes y deja los componentes opcionales pendientes de recuperación. Falta validar en Supervisor real antes de publicar.
+- Si una instalación anterior no tiene instantánea de emparejamiento, inicia el chat con los datos existentes y deja los componentes opcionales pendientes de recuperación. La actualización directa desde 1.0.0 se ha probado con datos sintéticos; la recuperación en Supervisor real no se ha reproducido por separado.
 
 ## 1.0.1-beta.2
 

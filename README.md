@@ -26,13 +26,13 @@ Existing branch-based installations have separate Supervisor identities and stor
 
 Open [Nod, the original project by n8n](https://nod.n8n.io/), from the Home Assistant sidebar through Ingress. Chat, connect model providers and MCP tools, schedule tasks and download files generated in conversations.
 
-Install Nod Server and any optional apps manually from the [Nod app catalog](https://github.com/sergey08/homeassistant-addons). The [Nod integration](https://github.com/sergey08/nod-ha-integration#requirements-and-setup) adopts an installed Nod Server and shows its version and the versions of any installed workers.
+Install Nod Server and any optional apps manually from the [Nod app catalog](https://github.com/sergey08/homeassistant-addons). The [Nod integration](https://github.com/sergey08/nod-ha-integration#requirements-and-setup) adopts an installed Nod Server and shows the installed versions and configures optional workers from **Nod → Configure**.
 
 - **Nod Server** runs the chat interface and stores conversations and settings.
 - **Nod Browser** handles browsing and screenshots in an isolated worker.
 - **Nod Workspace** runs code and creates downloadable documents in an isolated worker.
 
-Nod for Home Assistant runs on Home Assistant OS on `amd64`. Enable **Start on boot** on each app you use and manage app updates in **Settings → Apps**. [Stable app release 1.0.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.0.0)
+Nod for Home Assistant runs on Home Assistant OS on `amd64`. Enable **Start on boot** on each app you use and manage app updates in **Settings → Apps**. [Stable app release 1.1.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.1.0)
 
 ### Integrations and dashboard cards
 
@@ -77,13 +77,13 @@ Las instalaciones desde ramas antiguas tienen identidades y almacenamiento indep
 
 Abre [Nod, el proyecto original de n8n](https://nod.n8n.io/), desde el menú lateral de Home Assistant mediante Ingress. Puedes conversar, conectar proveedores de modelos y herramientas MCP, programar tareas y descargar archivos generados en las conversaciones.
 
-Instala Nod Server y las aplicaciones opcionales manualmente desde el [catálogo de aplicaciones de Nod](https://github.com/sergey08/homeassistant-addons). La [integración Nod](https://github.com/sergey08/nod-ha-integration#requisitos-e-instalación) adopta un Nod Server previamente instalado y muestra su versión y las de los componentes que hayas instalado.
+Instala Nod Server y las aplicaciones opcionales manualmente desde el [catálogo de aplicaciones de Nod](https://github.com/sergey08/homeassistant-addons). La [integración Nod](https://github.com/sergey08/nod-ha-integration#requisitos-e-instalación) adopta un Nod Server previamente instalado y muestra las versiones instaladas y configura los componentes opcionales desde **Nod → Configurar**.
 
 - **Nod Server** ejecuta la interfaz de chat y guarda las conversaciones y la configuración.
 - **Nod Browser** navega y hace capturas en un proceso aislado.
 - **Nod Workspace** ejecuta código y crea documentos descargables en un proceso aislado.
 
-Nod para Home Assistant funciona en Home Assistant OS sobre `amd64`. Activa **Iniciar en el arranque** en cada aplicación que uses y actualízalas desde **Configuración → Aplicaciones**. [Versión estable 1.0.0 de las aplicaciones](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.0.0)
+Nod para Home Assistant funciona en Home Assistant OS sobre `amd64`. Activa **Iniciar en el arranque** en cada aplicación que uses y actualízalas desde **Configuración → Aplicaciones**. [Versión estable 1.1.0 de las aplicaciones](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.1.0)
 
 ### Integraciones y tarjetas para el panel
 
