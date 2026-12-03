@@ -1,13 +1,9 @@
 // Optional Workspace runtime and synthetic diagnostics. Keys never leave private files.
-import {readFileSync,mkdirSync,writeFileSync,chownSync,chmodSync,lstatSync} from 'node:fs';
+import {mkdirSync,writeFileSync,chownSync,chmodSync} from 'node:fs';
 import {parsePsk} from './workspace-transport.mjs';
+import {readPairingOptions} from './pairing-state.mjs';
 try{
-  let options={};
-  try{
-    const stat=lstatSync('/data/options.json');
-    if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1)throw Error();
-    options=JSON.parse(readFileSync('/data/options.json','utf8'));
-  }catch(e){if(e.code!=='ENOENT')throw e;}
+  const options = readPairingOptions();
   for(const field of ['workspace_probe_enabled','workspace_runtime_enabled','workspace_runtime_probe_enabled']){
     if(options[field]!==undefined&&typeof options[field]!=='boolean')throw Error();
   }

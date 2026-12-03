@@ -25,7 +25,7 @@ if(process.argv[2]==='serve'){
   });
   await app.listen({host:'127.0.0.1',port:4310});
   const ingress=spawn(process.execPath,['/app/ingress.mjs'],{
-    env:{...process.env,NOD_INGRESS_CHAT:'true',NOD_UPSTREAM_ORIGIN:local},
+    env:{...process.env,NOD_UPSTREAM_ORIGIN:local},
     stdio:['pipe','inherit','inherit'],
   });
   ingress.stdin.end(key+'\n');
