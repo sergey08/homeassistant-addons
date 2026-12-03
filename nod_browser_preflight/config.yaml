@@ -1,5 +1,5 @@
 name: "Nod Browser"
-version: "1.0.1-beta.1"
+version: "1.0.1-beta.2"
 slug: "nod_browser_preflight"
 image: "ghcr.io/sergey08/nod-browser-{arch}"
 description: "Isolated browser worker for Nod"
@@ -20,11 +20,5 @@ homeassistant_api: false
 ingress: false
 privileged:
   - NET_ADMIN
-options:
-  remote_enabled: false
-  remote_key: ""
-  server_host: ""
-schema:
-  remote_enabled: bool
-  remote_key: password
-  server_host: str
+options: {}
+schema: {}
