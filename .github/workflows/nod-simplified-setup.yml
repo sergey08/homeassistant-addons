@@ -120,7 +120,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          legacy="ghcr.io/sergey08/nod-server-amd64:1.0.0"
+          legacy="ghcr.io/sergey08/nod-server-amd64@sha256:0bde9a073351867dae83a24358e15d5790658707ddf56d1077c392ad850676d5"
           docker pull "$legacy"
           docker volume create nod-direct
           docker run --rm --network none -v nod-direct:/data --entrypoint node nod-server:candidate \
@@ -152,6 +152,13 @@ jobs:
             }
             fs.writeFileSync("/data/options.json", "{}");
           '
+          # Supervisor intentionally filters the retired options during upgrade.
+          snapshot=$(printf '%s' "$snapshot" | node -e '
+            const fs = require("node:fs"), crypto = require("node:crypto");
+            const state = JSON.parse(fs.readFileSync(0, "utf8"));
+            state.options = crypto.createHash("sha256").update("{}").digest("hex");
+            process.stdout.write(JSON.stringify(state));
+          ')
           start nod-server:candidate
           grep -q '^NOD_PAIRING_MIGRATION_PENDING' "$RUNNER_TEMP/nod-direct.log"
           docker run --rm --network nod-ci --ip 172.30.32.2 --entrypoint node nod-server:candidate -e '
