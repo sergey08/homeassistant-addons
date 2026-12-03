@@ -164,7 +164,7 @@ jobs:
           '
           docker exec -i nod-direct-server node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
           pairing_id=000000000000000000000000000000bb
-          printf '{"version":2,"id":"%s","pairings":{"browser":{"enabled":true,"host":"test-nod-browser-preflight","key":"%064d"}}}\\n' "$pairing_id" 1 |
+          printf '{"version":2,"id":"%s","pairings":{"browser":{"enabled":true,"host":"test-nod-browser-preflight","key":"%064d"}}}\n' "$pairing_id" 1 |
             timeout --kill-after=3s 10s docker attach --sig-proxy=false nod-direct-server > /dev/null ||
             case "$?" in 124|137) ;; *) exit 1 ;; esac
           docker logs nod-direct-server > "$RUNNER_TEMP/nod-direct.log" 2>&1
