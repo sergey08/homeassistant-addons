@@ -84,17 +84,13 @@ jobs:
             assert.equal(fs.readFileSync("/data/synthetic-marker", "utf8"), "persistent");
             assert.equal(JSON.parse(fs.readFileSync("/data/nod-pairing-legacy.json")).remote_enabled, false);
           '
-      - name: Test enabled upgrade from version 1.0.0
+      - name: Test enabled upgrade from beta.1 with options removed
         shell: bash
         run: |
           set -euo pipefail
           worker="${{ matrix.worker }}"
-          case "$worker" in
-            browser) digest=sha256:b24b62a35cba6717f5835940b65e99dcf24f06c65802ac5a35bd6ca1c0e592f7 ;;
-            workspace) digest=sha256:0e2286d1c9c48071630f34562a152f36ec7804d2ee06e32a48c9cddadd719783 ;;
-          esac
-          docker pull "ghcr.io/sergey08/nod-$worker-amd64@$digest"
-          baseline="ghcr.io/sergey08/nod-$worker-amd64@$digest"
+          baseline="ghcr.io/sergey08/nod-$worker-amd64:1.0.1-beta.1"
+          docker pull "$baseline"
           docker network create --internal --subnet 10.221.91.0/24 nod-upgrade
           docker run -d --name nod-server-fixture --network nod-upgrade --ip 10.221.91.20 --network-alias abc-nod-native-preflight --entrypoint node nod-worker:ci -e 'setInterval(()=>{},10000)'
           docker volume create nod-worker-upgrade-data
@@ -123,6 +119,8 @@ jobs:
           start "$baseline"
           docker stop -t 30 nod-upgrade-worker
           docker rm nod-upgrade-worker
+          # Supervisor removes the old schema before launching beta.2.
+          docker run --rm --network none -v nod-worker-upgrade-data:/data --entrypoint node nod-worker:ci -e 'require("fs").writeFileSync("/data/options.json", "{}")'
           start nod-worker:ci
           docker exec nod-upgrade-worker node -e '
             const fs = require("fs"), assert = require("assert/strict");
