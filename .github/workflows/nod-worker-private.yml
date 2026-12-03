@@ -128,3 +128,7 @@ jobs:
             assert.equal(state.remote_key, "a".repeat(64));
             assert.equal(state.server_host, "abc-nod-native-preflight");
           '
+          docker cp nod_browser_preflight/check-ci-auth.mjs nod-server-fixture:/tmp/check-ci-auth.mjs
+          docker exec nod-server-fixture cp /tmp/check-ci-auth.mjs /app/check-ci-auth.mjs
+          docker exec nod-server-fixture node /app/check-ci-auth.mjs "$worker"
+
