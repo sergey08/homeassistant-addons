@@ -149,6 +149,7 @@ jobs:
         if: >-
           github.repository == 'sergey08/homeassistant-addons' &&
           github.event.pull_request.number == 163 &&
+          github.event.pull_request.head.sha == 'fd116c42613e61283b379ffcd6a296be5ba7f2ec' &&
           github.event.pull_request.head.repo.full_name == github.repository &&
           github.event.pull_request.head.ref == 'feat/nod-worker-hide-options'
         env:
