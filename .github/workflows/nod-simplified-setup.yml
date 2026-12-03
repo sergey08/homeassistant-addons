@@ -185,16 +185,15 @@ jobs:
       - name: Publish only the validated beta image
         if: >-
           github.repository == 'sergey08/homeassistant-addons' &&
-          (github.ref == 'refs/heads/feat/nod-hide-pairing-options' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-          github.event.pull_request.head.ref == 'feat/nod-hide-pairing-options' &&
-          github.event.pull_request.number == 161))
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.head.ref == 'release/nod-1.1.0' &&
+          github.event.pull_request.number == 164
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           version=$(python -c 'import yaml; print(yaml.safe_load(open("nod_native_preflight/config.yaml"))["version"])')
-          [[ "$version" =~ ^1\.0\.1-beta\.[1-9][0-9]*$ ]]
+          [[ "$version" == "1.1.0-beta.1" ]]
           image="ghcr.io/sergey08/nod-server-amd64:$version"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           if output=$(docker manifest inspect "$image" 2>&1); then
