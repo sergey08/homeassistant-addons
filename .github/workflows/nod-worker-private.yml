@@ -9,6 +9,9 @@ permissions:
   contents: read
 jobs:
   verify:
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -132,3 +135,28 @@ jobs:
           docker exec nod-server-fixture cp /tmp/check-ci-auth.mjs /app/check-ci-auth.mjs
           docker exec nod-server-fixture node /app/check-ci-auth.mjs "$worker"
 
+      - name: Publish validated beta image
+        if: >-
+          github.repository == 'sergey08/homeassistant-addons' &&
+          github.event.pull_request.number == 162 &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.head.ref == 'feat/nod-worker-private-options'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          worker="${{ matrix.worker }}"
+          image="ghcr.io/sergey08/nod-$worker-amd64:1.0.1-beta.1"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if output=$(docker manifest inspect "$image" 2>&1); then
+            echo "Beta tag already exists; preserve the published image."
+            exit 1
+          elif printf '%s\n' "$output" | grep -Eiq 'manifest unknown|no such manifest|: not found'; then
+            docker tag nod-worker:ci "$image"
+            docker push "$image"
+          else
+            printf '%s\n' "$output" >&2
+            exit 1
+          fi
+          docker logout ghcr.io
+          docker pull "$image"
