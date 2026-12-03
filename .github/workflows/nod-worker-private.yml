@@ -132,6 +132,18 @@ jobs:
           docker cp nod_browser_preflight/check-ci-auth.mjs nod-server-fixture:/tmp/check-ci-auth.mjs
           docker exec nod-server-fixture cp /tmp/check-ci-auth.mjs /app/check-ci-auth.mjs
           docker exec nod-server-fixture node /app/check-ci-auth.mjs "$worker"
+          # Managed settings must take precedence over a stale legacy snapshot.
+          docker stop -t 30 nod-upgrade-worker
+          docker rm nod-upgrade-worker
+          docker run --rm --network none -v nod-worker-upgrade-data:/data --entrypoint node nod-worker:ci -e '
+            const fs = require("node:fs");
+            const state = JSON.parse(fs.readFileSync("/data/nod-pairing-legacy.json"));
+            fs.writeFileSync("/data/nod-pairing-managed.json", JSON.stringify(state), {mode:0o600});
+            state.remote_key = "b".repeat(64);
+            fs.writeFileSync("/data/nod-pairing-legacy.json", JSON.stringify(state), {mode:0o600});
+          '
+          start nod-worker:ci
+          docker exec nod-server-fixture node /app/check-ci-auth.mjs "$worker"
 
       - name: Publish validated beta image
         if: >-
