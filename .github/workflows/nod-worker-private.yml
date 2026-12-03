@@ -84,17 +84,13 @@ jobs:
             assert.equal(fs.readFileSync("/data/synthetic-marker", "utf8"), "persistent");
             assert.equal(JSON.parse(fs.readFileSync("/data/nod-pairing-legacy.json")).remote_enabled, false);
           '
-      - name: Test enabled upgrade from version 1.0.0
+      - name: Test enabled upgrade from beta.1 with options removed
         shell: bash
         run: |
           set -euo pipefail
           worker="${{ matrix.worker }}"
-          case "$worker" in
-            browser) digest=sha256:b24b62a35cba6717f5835940b65e99dcf24f06c65802ac5a35bd6ca1c0e592f7 ;;
-            workspace) digest=sha256:0e2286d1c9c48071630f34562a152f36ec7804d2ee06e32a48c9cddadd719783 ;;
-          esac
-          docker pull "ghcr.io/sergey08/nod-$worker-amd64@$digest"
-          baseline="ghcr.io/sergey08/nod-$worker-amd64@$digest"
+          baseline="ghcr.io/sergey08/nod-$worker-amd64:1.0.1-beta.1"
+          docker pull "$baseline"
           docker network create --internal --subnet 10.221.91.0/24 nod-upgrade
           docker run -d --name nod-server-fixture --network nod-upgrade --ip 10.221.91.20 --network-alias abc-nod-native-preflight --entrypoint node nod-worker:ci -e 'setInterval(()=>{},10000)'
           docker volume create nod-worker-upgrade-data
@@ -123,6 +119,8 @@ jobs:
           start "$baseline"
           docker stop -t 30 nod-upgrade-worker
           docker rm nod-upgrade-worker
+          # Supervisor removes the old schema before launching beta.2.
+          docker run --rm --network none -v nod-worker-upgrade-data:/data --entrypoint node nod-worker:ci -e 'require("fs").writeFileSync("/data/options.json", "{}")'
           start nod-worker:ci
           docker exec nod-upgrade-worker node -e '
             const fs = require("fs"), assert = require("assert/strict");
@@ -134,19 +132,96 @@ jobs:
           docker cp nod_browser_preflight/check-ci-auth.mjs nod-server-fixture:/tmp/check-ci-auth.mjs
           docker exec nod-server-fixture cp /tmp/check-ci-auth.mjs /app/check-ci-auth.mjs
           docker exec nod-server-fixture node /app/check-ci-auth.mjs "$worker"
+          # Managed settings must take precedence over a stale legacy snapshot.
+          docker stop -t 30 nod-upgrade-worker
+          docker rm nod-upgrade-worker
+          docker run --rm --network none -v nod-worker-upgrade-data:/data --entrypoint node nod-worker:ci -e '
+            const fs = require("node:fs");
+            const state = JSON.parse(fs.readFileSync("/data/nod-pairing-legacy.json"));
+            fs.writeFileSync("/data/nod-pairing-managed.json", JSON.stringify(state), {mode:0o600});
+            state.remote_key = "b".repeat(64);
+            fs.writeFileSync("/data/nod-pairing-legacy.json", JSON.stringify(state), {mode:0o600});
+          '
+          start nod-worker:ci
+          docker exec nod-server-fixture node /app/check-ci-auth.mjs "$worker"
+
+      - name: Test direct legacy upgrade and explicit recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          worker="${{ matrix.worker }}"
+          case "$worker" in
+            browser) digest=sha256:b24b62a35cba6717f5835940b65e99dcf24f06c65802ac5a35bd6ca1c0e592f7 ;;
+            workspace) digest=sha256:0e2286d1c9c48071630f34562a152f36ec7804d2ee06e32a48c9cddadd719783 ;;
+          esac
+          baseline="ghcr.io/sergey08/nod-$worker-amd64@$digest"
+          docker pull "$baseline"
+          docker network create --internal --subnet 10.221.92.0/24 nod-direct
+          docker run -d --name nod-direct-server --network nod-direct --ip 10.221.92.20 --network-alias abc-nod-native-preflight --entrypoint node nod-worker:ci -e 'setInterval(()=>{},10000)'
+          docker volume create nod-direct-data
+          docker run --rm --network none -v nod-direct-data:/data --entrypoint node nod-worker:ci -e '
+            const fs = require("node:fs");
+            fs.writeFileSync("/data/options.json", JSON.stringify({remote_enabled:true,remote_key:"a".repeat(64),server_host:"abc-nod-native-preflight",command_enabled:true}));
+            fs.writeFileSync("/data/persistent-marker", "kept");
+          '
+          start() {
+            local image="$1" marker="$2"
+            docker run -di --name nod-direct-worker --network nod-direct --network-alias nod-upgrade-worker --cap-drop ALL \
+              --cap-add NET_ADMIN --cap-add CHOWN --cap-add SETUID --cap-add SETGID \
+              --cap-add DAC_OVERRIDE --cap-add SETPCAP --cap-add FOWNER --cap-add KILL \
+              --security-opt no-new-privileges -v nod-direct-data:/data "$image"
+            for attempt in {1..100}; do
+              if docker logs nod-direct-worker 2>&1 | grep -q "$marker"; then return; fi
+              test "$(docker inspect -f '{{.State.Running}}' nod-direct-worker)" = true
+              sleep 2
+            done
+            docker logs nod-direct-worker
+            return 1
+          }
+          trap 'docker logs nod-direct-worker 2>&1 || true; docker rm -f nod-direct-worker nod-direct-server 2>/dev/null || true' EXIT
+          upper="$(echo "$worker" | tr '[:lower:]' '[:upper:]')"
+          start "$baseline" "NOD_${upper}_TRANSPORT_READY"
+          docker stop -t 30 nod-direct-worker
+          docker rm nod-direct-worker
+          # Supervisor writes only schema-recognised options after updating.
+          docker run --rm --network none -v nod-direct-data:/data --entrypoint node nod-worker:ci -e '
+            const fs = require("node:fs");
+            fs.writeFileSync("/data/options.json", "{}");
+            if (fs.existsSync("/data/nod-pairing-legacy.json")) process.exit(1);
+          '
+          start nod-worker:ci "NOD_${upper}_.*FIREWALL_READY"
+          # Synthetic options recovered from Supervisor app-info; receiver is
+          # exercised directly. The real Supervisor transport is covered separately.
+          node -e '
+            const role = process.argv[1];
+            const options = {remote_enabled:true,remote_key:"a".repeat(64),server_host:"abc-nod-native-preflight"};
+            if (role === "workspace") options.command_enabled = true;
+            process.stdout.write(JSON.stringify({version:1,id:"1".repeat(32),options}) + "\n");
+          ' "$worker" | docker exec -i nod-direct-worker node /app/pairing-receiver.mjs | grep -q 'NOD_WORKER_PAIRING_COMMITTED'
+          docker stop -t 30 nod-direct-worker
+          docker rm nod-direct-worker
+          start nod-worker:ci "NOD_${upper}_TRANSPORT_READY"
+          docker exec nod-direct-worker node -e '
+            const fs = require("node:fs"), a = require("node:assert/strict");
+            a.equal(fs.readFileSync("/data/persistent-marker", "utf8"), "kept");
+            a.equal(JSON.parse(fs.readFileSync("/data/nod-pairing-managed.json")).remote_key, "a".repeat(64));
+          '
+          docker cp nod_browser_preflight/check-ci-auth.mjs nod-direct-server:/app/check-ci-auth.mjs
+          docker exec nod-direct-server node /app/check-ci-auth.mjs "$worker"
 
       - name: Publish validated beta image
         if: >-
           github.repository == 'sergey08/homeassistant-addons' &&
-          github.event.pull_request.number == 162 &&
+          github.event.pull_request.number == 163 &&
+          github.event.pull_request.head.sha == 'fd116c42613e61283b379ffcd6a296be5ba7f2ec' &&
           github.event.pull_request.head.repo.full_name == github.repository &&
-          github.event.pull_request.head.ref == 'feat/nod-worker-private-options'
+          github.event.pull_request.head.ref == 'feat/nod-worker-hide-options'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           worker="${{ matrix.worker }}"
-          image="ghcr.io/sergey08/nod-$worker-amd64:1.0.1-beta.1"
+          image="ghcr.io/sergey08/nod-$worker-amd64:1.0.1-beta.2"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           if output=$(docker manifest inspect "$image" 2>&1); then
             echo "Beta tag already exists; preserve the published image."
