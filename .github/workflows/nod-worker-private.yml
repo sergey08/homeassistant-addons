@@ -1,0 +1,162 @@
+name: Verify Nod private worker migration
+on:
+  pull_request:
+    paths:
+      - 'nod_browser_preflight/**'
+      - 'nod_workspace_preflight/**'
+      - '.github/workflows/nod-worker-private.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: [browser, workspace]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check private settings protocol
+        run: |
+          set -euo pipefail
+          node nod_browser_preflight/check-pairing-receiver.mjs
+          node nod_browser_preflight/check-pairing-options.mjs
+          cmp nod_browser_preflight/pairing-options.mjs nod_workspace_preflight/pairing-options.mjs
+      - name: Build candidate
+        run: docker build --tag nod-worker:ci "nod_${{ matrix.worker }}_preflight"
+      - name: Verify container entrypoint
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --entrypoint sh nod-worker:ci -ec '
+            node --check /app/pairing-options.mjs
+            node --check /app/pairing-receiver.mjs
+            node --check /app/prepare-config.mjs
+          '
+      - name: Verify isolation and migration of worker settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          worker="${{ matrix.worker }}"
+          docker network create --internal --subnet 10.221.90.0/24 nod-test
+          docker run -d --name nod-private-fixture --network nod-test --ip 10.221.90.34 --entrypoint node nod-worker:ci -e 'require("http").createServer((q,r)=>r.end("fixture")).listen(80,"0.0.0.0")'
+          docker volume create nod-worker-data
+          docker run --rm --network none -v nod-worker-data:/data --entrypoint node nod-worker:ci -e '
+            const fs = require("node:fs");
+            fs.writeFileSync("/data/options.json", JSON.stringify({remote_enabled:false,remote_key:"",server_host:"",command_enabled:false}));
+            fs.writeFileSync("/data/synthetic-marker", "persistent");
+          '
+          start_worker() {
+            docker run -di --name nod-worker-test --network nod-test --cap-drop ALL \
+              --cap-add NET_ADMIN --cap-add CHOWN --cap-add SETUID --cap-add SETGID \
+              --cap-add DAC_OVERRIDE --cap-add SETPCAP --cap-add FOWNER --cap-add KILL \
+              --security-opt no-new-privileges -v nod-worker-data:/data nod-worker:ci
+            for attempt in {1..60}; do
+              if docker logs nod-worker-test 2>&1 | grep -q "NOD_$(echo "$worker" | tr '[:lower:]' '[:upper:]')_.*FIREWALL_READY"; then return; fi
+              test "$(docker inspect -f '{{.State.Running}}' nod-worker-test)" = true
+              sleep 2
+            done
+            docker logs nod-worker-test
+            return 1
+          }
+          trap 'docker logs nod-worker-test 2>&1 || true; docker rm -f nod-worker-test nod-private-fixture 2>/dev/null || true' EXIT
+          start_worker
+          docker exec --user 1000:1000 nod-worker-test node -e '
+            const a = require("assert/strict");
+            fetch("http://10.221.90.34", {signal:AbortSignal.timeout(2000)})
+              .then(()=>process.exit(1)).catch(()=>console.log("private network blocked"));
+          '
+          docker exec nod-worker-test node -e '
+            const fs = require("fs"), assert = require("assert/strict");
+            assert.equal(fs.readFileSync("/data/synthetic-marker", "utf8"), "persistent");
+            const state = JSON.parse(fs.readFileSync("/data/nod-pairing-legacy.json"));
+            assert.equal(state.remote_enabled, false);
+            assert.equal(fs.statSync("/data/nod-pairing-legacy.json").mode & 0o777, 0o600);
+          '
+          docker stop -t 30 nod-worker-test
+          docker rm nod-worker-test
+          start_worker
+          docker exec nod-worker-test node -e '
+            const fs = require("fs"), assert = require("assert/strict");
+            assert.equal(fs.readFileSync("/data/synthetic-marker", "utf8"), "persistent");
+            assert.equal(JSON.parse(fs.readFileSync("/data/nod-pairing-legacy.json")).remote_enabled, false);
+          '
+      - name: Test enabled upgrade from version 1.0.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          worker="${{ matrix.worker }}"
+          case "$worker" in
+            browser) digest=sha256:b24b62a35cba6717f5835940b65e99dcf24f06c65802ac5a35bd6ca1c0e592f7 ;;
+            workspace) digest=sha256:0e2286d1c9c48071630f34562a152f36ec7804d2ee06e32a48c9cddadd719783 ;;
+          esac
+          docker pull "ghcr.io/sergey08/nod-$worker-amd64@$digest"
+          baseline="ghcr.io/sergey08/nod-$worker-amd64@$digest"
+          docker network create --internal --subnet 10.221.91.0/24 nod-upgrade
+          docker run -d --name nod-server-fixture --network nod-upgrade --ip 10.221.91.20 --network-alias abc-nod-native-preflight --entrypoint node nod-worker:ci -e 'setInterval(()=>{},10000)'
+          docker volume create nod-worker-upgrade-data
+          docker run --rm --network none -v nod-worker-upgrade-data:/data --entrypoint node nod-worker:ci -e '
+            const fs = require("node:fs");
+            fs.writeFileSync("/data/options.json", JSON.stringify({
+              remote_enabled:true, remote_key:"a".repeat(64),
+              server_host:"abc-nod-native-preflight", command_enabled:true
+            }), {mode:0o600});
+          '
+          start() {
+            local image="$1"
+            docker run -di --name nod-upgrade-worker --network nod-upgrade --cap-drop ALL \
+              --cap-add NET_ADMIN --cap-add CHOWN --cap-add SETUID --cap-add SETGID \
+              --cap-add DAC_OVERRIDE --cap-add SETPCAP --cap-add FOWNER --cap-add KILL \
+              --security-opt no-new-privileges -v nod-worker-upgrade-data:/data "$image"
+            for attempt in {1..100}; do
+              if docker logs nod-upgrade-worker 2>&1 | grep -q "NOD_$(echo "$worker" | tr '[:lower:]' '[:upper:]')_TRANSPORT_READY"; then return; fi
+              test "$(docker inspect -f '{{.State.Running}}' nod-upgrade-worker)" = true
+              sleep 2
+            done
+            docker logs nod-upgrade-worker
+            return 1
+          }
+          trap 'docker logs nod-upgrade-worker 2>&1 || true; docker rm -f nod-upgrade-worker nod-server-fixture 2>/dev/null || true' EXIT
+          start "$baseline"
+          docker stop -t 30 nod-upgrade-worker
+          docker rm nod-upgrade-worker
+          start nod-worker:ci
+          docker exec nod-upgrade-worker node -e '
+            const fs = require("fs"), assert = require("assert/strict");
+            const state = JSON.parse(fs.readFileSync("/data/nod-pairing-legacy.json"));
+            assert.equal(state.remote_enabled, true);
+            assert.equal(state.remote_key, "a".repeat(64));
+            assert.equal(state.server_host, "abc-nod-native-preflight");
+          '
+          docker cp nod_browser_preflight/check-ci-auth.mjs nod-server-fixture:/tmp/check-ci-auth.mjs
+          docker exec nod-server-fixture cp /tmp/check-ci-auth.mjs /app/check-ci-auth.mjs
+          docker exec nod-server-fixture node /app/check-ci-auth.mjs "$worker"
+
+      - name: Publish validated beta image
+        if: >-
+          github.repository == 'sergey08/homeassistant-addons' &&
+          github.event.pull_request.number == 162 &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.head.ref == 'feat/nod-worker-private-options'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          worker="${{ matrix.worker }}"
+          image="ghcr.io/sergey08/nod-$worker-amd64:1.0.1-beta.1"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if output=$(docker manifest inspect "$image" 2>&1); then
+            echo "Beta tag already exists; preserve the published image."
+            exit 1
+          elif printf '%s\n' "$output" | grep -Eiq 'manifest unknown|no such manifest|: not found'; then
+            docker tag nod-worker:ci "$image"
+            docker push "$image"
+          else
+            printf '%s\n' "$output" >&2
+            exit 1
+          fi
+          docker logout ghcr.io
+          docker pull "$image"

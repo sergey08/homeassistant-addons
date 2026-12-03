@@ -18,7 +18,10 @@ chmod 0750 /run/nod-browser
 peer=$(timeout --kill-after=5s 160s node /app/prepare-config.mjs) || exit 1
 worker_pid=
 gateway_pid=
+pairing_pid=
 cleanup() {
+    [ -z "$pairing_pid" ] || kill "$pairing_pid" 2>/dev/null || true
+    [ -z "$pairing_pid" ] || wait "$pairing_pid" 2>/dev/null || true
     [ -z "$gateway_pid" ] || kill "$gateway_pid" 2>/dev/null || true
     [ -z "$worker_pid" ] || kill "$worker_pid" 2>/dev/null || true
     [ -z "$gateway_pid" ] || wait "$gateway_pid" 2>/dev/null || true
@@ -51,6 +54,10 @@ RULES
 } | iptables-restore --wait 10
 # Root configures only this app container's firewall, then drops privileges.
 # No browser process starts if either firewall failed.
+{
+    node /app/pairing-receiver.mjs <&3 3<&- &
+    pairing_pid=$!
+} 3<&0
 echo NOD_BROWSER_FIREWALL_READY
 env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/home/node LANG=C.UTF-8 setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs --bounding-set=-all --inh-caps=-all --ambient-caps=-all node /app/worker.mjs &
 worker_pid=$!

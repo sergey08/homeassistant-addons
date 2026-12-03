@@ -54,14 +54,24 @@ as_worker() {
     env -i PATH=/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin HOME=/data/workspace-home LANG=C.UTF-8 setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs --bounding-set=-all --inh-caps=-all --ambient-caps=-all "$@"
 }
 if [ -z "$peer" ]; then
-    exec env -i PATH=/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin HOME=/data/workspace-home LANG=C.UTF-8 setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs --bounding-set=-all --inh-caps=-all --ambient-caps=-all /opt/nod-artifacts/bin/python /opt/nod-workspace-selftest.py
+    {
+        node /app/pairing-receiver.mjs <&3 3<&- &
+        pairing_pid=$!
+    } 3<&0
+    trap 'kill "$pairing_pid" 2>/dev/null || true' EXIT
+    trap 'exit 0' TERM INT
+    as_worker /opt/nod-artifacts/bin/python /opt/nod-workspace-selftest.py
+    exit $?
 fi
 as_worker /opt/nod-artifacts/bin/python /opt/nod-workspace-selftest.py --once
 mkdir -m 0750 /run/nod-workspace
 chown 1000:1000 /run/nod-workspace
 worker_pid=
 gateway_pid=
+pairing_pid=
 cleanup() {
+    [ -z "$pairing_pid" ] || kill "$pairing_pid" 2>/dev/null || true
+    [ -z "$pairing_pid" ] || wait "$pairing_pid" 2>/dev/null || true
     [ -z "$gateway_pid" ] || kill "$gateway_pid" 2>/dev/null || true
     [ -z "$worker_pid" ] || kill "$worker_pid" 2>/dev/null || true
     [ -z "$gateway_pid" ] || wait "$gateway_pid" 2>/dev/null || true
@@ -70,6 +80,10 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 0' TERM INT
+{
+    node /app/pairing-receiver.mjs <&3 3<&- &
+    pairing_pid=$!
+} 3<&0
 env -i PATH=/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin HOME=/data/workspace-home LANG=C.UTF-8 setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs --bounding-set=-all --inh-caps=-all --ambient-caps=-all node /app/probe-worker.mjs "$command_flag" &
 worker_pid=$!
 for i in $(seq 1 15); do
