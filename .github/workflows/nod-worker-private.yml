@@ -196,7 +196,7 @@ jobs:
             const role = process.argv[1];
             const options = {remote_enabled:true,remote_key:"a".repeat(64),server_host:"abc-nod-native-preflight"};
             if (role === "workspace") options.command_enabled = true;
-            process.stdout.write(JSON.stringify({version:1,id:"1".repeat(32),options}) + "\\n");
+            process.stdout.write(JSON.stringify({version:1,id:"1".repeat(32),options}) + "\n");
           ' "$worker" | docker exec -i nod-direct-worker node /app/pairing-receiver.mjs | grep -q 'NOD_WORKER_PAIRING_COMMITTED'
           docker stop -t 30 nod-direct-worker
           docker rm nod-direct-worker
