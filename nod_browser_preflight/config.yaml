@@ -1,14 +1,15 @@
 name: "Nod Browser"
-version: "1.0.0"
+version: "1.1.0"
 slug: "nod_browser_preflight"
 image: "ghcr.io/sergey08/nod-browser-{arch}"
 description: "Isolated browser worker for Nod"
-url: "https://github.com/sergey08/homeassistant-addons/tree/feat/nod-home-assistant/nod_browser_preflight"
+url: "https://github.com/sergey08/homeassistant-addons/tree/main/nod_browser_preflight"
 arch:
   - amd64
 startup: application
 boot: manual
 init: false
+stdin: true
 stage: stable
 host_network: false
 host_pid: false
@@ -19,11 +20,5 @@ homeassistant_api: false
 ingress: false
 privileged:
   - NET_ADMIN
-options:
-  remote_enabled: false
-  remote_key: ""
-  server_host: ""
-schema:
-  remote_enabled: bool
-  remote_key: password
-  server_host: str
+options: {}
+schema: {}

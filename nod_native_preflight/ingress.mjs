@@ -368,48 +368,33 @@ async function serveChat(req, res, port = 4310) {
   else upstream.end();
 }
 
-const directPanel = process.env.NOD_INGRESS_CHAT === 'true';
-const key = directPanel ? readFileSync(0, 'utf8').trimEnd() : '';
-if (directPanel && !/^[A-Za-z0-9_-]{43,}$/.test(key)) throw Error('Missing internal Nod credential');
+const key = readFileSync(0, 'utf8').trimEnd();
+if (!/^[A-Za-z0-9_-]{43,}$/.test(key)) throw Error('Missing internal Nod credential');
 const backendCookie = 'nod-access-4310=' + key;
 const upstreamOrigin = new URL(process.env.NOD_UPSTREAM_ORIGIN || 'http://localhost:4310').origin;
 const upstreamHost = new URL(upstreamOrigin).host;
-const nodOrigin = process.env.NOD_INGRESS_NOD_ORIGIN || '';
-const haOrigin = process.env.NOD_INGRESS_HA_ORIGIN || '';
-function validOrigin(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && url.origin === value;
-  } catch { return false; }
-}
-const embed = validOrigin(nodOrigin) && validOrigin(haOrigin) && nodOrigin !== haOrigin;
-if ((nodOrigin || haOrigin) && !embed) throw Error('Invalid embedded panel origins');
-const html = value => value.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const page = embed && !directPanel
-  ? `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nod</title><style>html,body{margin:0;height:100%;font:14px system-ui;color-scheme:light dark}main{display:flex;flex-direction:column;height:100%}header{padding:8px 12px;text-align:right}a{color:inherit}iframe{border:0;flex:1;min-height:0;width:100%}</style></head><body><main><header><a href="${html(nodOrigin)}/" target="_blank" rel="noopener noreferrer">Abrir Nod en otra pestaña ↗</a></header><iframe title="Nod" src="${html(nodOrigin)}/" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"></iframe></main></body></html>`
-  : `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nod — diagnóstico</title></head><body><main><h1>Nod nativo</h1><p>Servidor y PostgreSQL: comprobación de arranque superada.</p><p>Modo experimental. Activa el panel integrado en la configuración cuando esté disponible.</p></main></body></html>`;
 const server = http.createServer((req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'" + (embed ? "; style-src 'unsafe-inline'; frame-src " + nodOrigin : ""));
+  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
   if (req.socket.remoteAddress !== '172.30.32.2') {
     res.writeHead(403).end('Forbidden');
     return;
   }
-  if (directPanel && !supervisorAdmin(req)) {
+  if (!supervisorAdmin(req)) {
     res.writeHead(403).end('Home Assistant administrator session required');
     return;
   }
-  if (directPanel && isConnectorBridge(req.url)) {
+  if (isConnectorBridge(req.url)) {
     void serveConnectorBridge(req,res).catch(()=>{if(!res.headersSent&&!res.destroyed)res.writeHead(502).end();else if(!res.destroyed)res.destroy();});
     return;
   }
-  if (directPanel && isArtifactRead(req.url)) {
+  if (isArtifactRead(req.url)) {
     serveArtifact(req, res);
     return;
   }
-  if (directPanel && (chatReads.has(req.url.split('?')[0]) || chatWrites.has(req.url.split('?')[0]) || settingsAllowed(req.method, req.url.split('?')[0]))) {
+  if ((chatReads.has(req.url.split('?')[0]) || chatWrites.has(req.url.split('?')[0]) || settingsAllowed(req.method, req.url.split('?')[0]))) {
     void serveChat(req, res).catch(() => { if (!res.headersSent && !res.destroyed) res.writeHead(502).end(); else if (!res.destroyed) res.destroy(); });
     return;
   }
@@ -417,19 +402,14 @@ const server = http.createServer((req, res) => {
     res.writeHead(405, {Allow: 'GET, HEAD'}).end();
     return;
   }
-  if (directPanel && isPanelRead(req.url)) {
+  if (isPanelRead(req.url)) {
     if (req.url === '/') {
       res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
     }
     servePanelRead(req, res);
     return;
   }
-  if (req.url !== '/') {
-    res.writeHead(404).end();
-    return;
-  }
-  res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'});
-  res.end(req.method === 'HEAD' ? undefined : page);
+  res.writeHead(404).end();
 });
 server.headersTimeout = 5000;
 server.requestTimeout = 10000;

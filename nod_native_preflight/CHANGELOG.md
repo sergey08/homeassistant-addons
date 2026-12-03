@@ -1,5 +1,41 @@
 # Changelog / Historial de cambios
 
+## 1.1.0
+
+### English
+
+- Start Nod through Home Assistant Ingress without configuration fields or a separate HTTPS port.
+- If an older installation has no pairing snapshot, start chat with existing data and leave optional components pending recovery. The direct 1.0.0 upgrade has been tested with synthetic data; recovery through real Supervisor has not been separately reproduced.
+
+### Español
+
+- Inicia Nod mediante Ingress de Home Assistant sin campos de configuración ni puerto HTTPS independiente.
+- Si una instalación anterior no tiene instantánea de emparejamiento, inicia el chat con los datos existentes y deja los componentes opcionales pendientes de recuperación. La actualización directa desde 1.0.0 se ha probado con datos sintéticos; la recuperación en Supervisor real no se ha reproducido por separado.
+
+## 1.0.1-beta.2
+
+### English
+
+- Remove the old standalone HTTPS relay and its settings. Access Nod through Home Assistant Ingress.
+- Keep Browser and Workspace pairing settings for the Nod integration.
+
+### Español
+
+- Retira el antiguo acceso HTTPS independiente y sus ajustes. Abre Nod mediante Ingress de Home Assistant.
+- Conserva los ajustes de emparejamiento de Browser y Workspace para la integración Nod.
+
+## 1.0.1-beta.1
+
+### English
+
+- Start the chat through Ingress with default options. Optional HTTPS and worker settings remain compatible with existing installations.
+- Report readiness after the server and Ingress are listening.
+
+### Español
+
+- Abre el chat mediante Ingress con las opciones predeterminadas. HTTPS y los ajustes de los componentes opcionales siguen siendo compatibles con las instalaciones existentes.
+- Informa de que el servicio está listo cuando Server e Ingress están escuchando.
+
 ## 1.0.0
 
 ### English
