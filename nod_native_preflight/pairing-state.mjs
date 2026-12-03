@@ -112,7 +112,9 @@ export function migrateSnapshot(snapshot, managed, existingInstallation = false)
   }
   const options = readOptions(snapshot);
   if (options === undefined && existingInstallation) {
-    throw Error('Legacy pairing snapshot missing');
+    // Leave the managed state absent so the integration can recover each
+    // previously configured worker from Supervisor without replacing keys.
+    return 'pending';
   }
   const legacy = options ?? {};
   const pairings = {};
@@ -131,8 +133,8 @@ export function migrateSnapshot(snapshot, managed, existingInstallation = false)
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const existing = process.argv[2] === 'existing';
-    migrateSnapshot('/data/nod-native-v1/pairing.json', '/data/nod-native-v1/pairing-managed.json', existing);
-    console.log('NOD_PAIRING_MIGRATION_READY');
+    const status = migrateSnapshot('/data/nod-native-v1/pairing.json', '/data/nod-native-v1/pairing-managed.json', existing);
+    console.log(status === 'pending' ? 'NOD_PAIRING_MIGRATION_PENDING' : 'NOD_PAIRING_MIGRATION_READY');
   } catch {
     console.error('NOD_PAIRING_MIGRATION_FAILED');
     process.exitCode = 1;
