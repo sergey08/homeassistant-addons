@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import { receivePairings } from './pairing-receiver.mjs';
 import { migrateSnapshot, snapshotPairing } from './pairing-state.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'nod-pairing-test-'));
@@ -31,7 +33,18 @@ try {
   assert.deepEqual(read(), { ...pairing, browser_enabled: false });
 
   const managed = join(root, 'managed.json');
-  assert.throws(() => migrateSnapshot(join(root, 'missing.json'), managed, true));
+  assert.equal(migrateSnapshot(join(root, 'missing.json'), managed, true), 'pending');
+  assert.equal(existsSync(managed), false);
+  assert.equal(migrateSnapshot(join(root, 'missing.json'), managed, true), 'pending');
+  assert.equal(existsSync(managed), false);
+  const receipt = [];
+  const request = {version:2, id:'1'.repeat(32), pairings:{browser:{enabled:true, host:'abcd-nod-browser-preflight', key:'a'.repeat(64)}}};
+  await receivePairings(Readable.from([Buffer.from(JSON.stringify(request) + '\n')]), managed, msg => receipt.push(msg));
+  assert.deepEqual(receipt, ['NOD_PAIRING_COMMITTED ' + request.id]);
+  const recovered = readFileSync(managed, 'utf8');
+  migrateSnapshot(join(root, 'missing.json'), managed, true);
+  assert.equal(readFileSync(managed, 'utf8'), recovered);
+  rmSync(managed);
   migrateSnapshot(join(root, 'missing.json'), managed, false);
   assert.deepEqual(JSON.parse(readFileSync(managed, 'utf8')).pairings, {});
   migrateSnapshot(join(root, 'missing.json'), managed, true);

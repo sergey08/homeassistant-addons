@@ -116,19 +116,84 @@ jobs:
           docker exec -i nod-ci-server node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
           stop_server
 
+      - name: Test direct 1.0.0 upgrade without a migration snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          legacy="ghcr.io/sergey08/nod-server-amd64@sha256:0bde9a073351867dae83a24358e15d5790658707ddf56d1077c392ad850676d5"
+          docker pull "$legacy"
+          docker volume create nod-direct
+          docker run --rm --network none -v nod-direct:/data --entrypoint node nod-server:candidate \
+            -e 'require("fs").writeFileSync("/data/options.json", JSON.stringify({ingress_chat:true}))'
+          start() {
+            local image="$1"
+            docker run -di --name nod-direct-server --network nod-ci --ip 172.30.32.3 -v nod-direct:/data "$image"
+            for attempt in {1..125}; do
+              docker logs nod-direct-server > "$RUNNER_TEMP/nod-direct.log" 2>&1
+              if grep -q '^FAIL:' "$RUNNER_TEMP/nod-direct.log"; then return 1; fi
+              if grep -q '^PASS:' "$RUNNER_TEMP/nod-direct.log"; then return; fi
+              sleep 2
+            done
+            return 1
+          }
+          stop() {
+            docker stop -t 30 nod-direct-server
+            test "$(docker inspect -f '{{.State.ExitCode}}' nod-direct-server)" = 0
+            docker rm nod-direct-server
+          }
+          trap 'docker logs nod-direct-server 2>&1 || true; docker rm -f nod-direct-server 2>/dev/null || true' EXIT
+          start "$legacy"
+          snapshot=$(docker exec -i nod-direct-server node --import tsx --input-type=module - seed < nod_native_preflight/check-migration.mjs)
+          stop
+          docker run --rm --network none -v nod-direct:/data --entrypoint node nod-server:candidate -e '
+            const fs = require("node:fs");
+            for (const name of ["pairing.json","pairing-managed.json"]) {
+              if (fs.existsSync("/data/nod-native-v1/" + name)) throw Error("unexpected migration snapshot");
+            }
+            fs.writeFileSync("/data/options.json", "{}");
+          '
+          # Supervisor intentionally filters the retired options during upgrade.
+          snapshot=$(printf '%s' "$snapshot" | node -e '
+            const fs = require("node:fs"), crypto = require("node:crypto");
+            const state = JSON.parse(fs.readFileSync(0, "utf8"));
+            state.options = crypto.createHash("sha256").update("{}").digest("hex");
+            process.stdout.write(JSON.stringify(state));
+          ')
+          start nod-server:candidate
+          grep -q '^NOD_PAIRING_MIGRATION_PENDING' "$RUNNER_TEMP/nod-direct.log"
+          docker run --rm --network nod-ci --ip 172.30.32.2 --entrypoint node nod-server:candidate -e '
+            const a = require("node:assert/strict");
+            (async () => {
+              const u = "http://nod-direct-server:8099/";
+              a.equal((await fetch(u)).status,403);
+              a.equal((await fetch(u,{headers:{"x-remote-user-id":"ci-admin","x-remote-user-groups":"system-admin"}})).status,200);
+            })().catch(e=>{console.error(e);process.exitCode=1});
+          '
+          docker exec -i nod-direct-server node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
+          pairing_id=000000000000000000000000000000bb
+          printf '{"version":2,"id":"%s","pairings":{"browser":{"enabled":true,"host":"test-nod-browser-preflight","key":"%064d"}}}\n' "$pairing_id" 1 |
+            timeout --kill-after=3s 10s docker attach --sig-proxy=false nod-direct-server > /dev/null ||
+            case "$?" in 124|137) ;; *) exit 1 ;; esac
+          docker logs nod-direct-server > "$RUNNER_TEMP/nod-direct.log" 2>&1
+          grep -Fq "NOD_PAIRING_COMMITTED $pairing_id" "$RUNNER_TEMP/nod-direct.log"
+          stop
+          start nod-server:candidate
+          grep -q '^NOD_BROWSER_CLIENT_CONFIGURED' "$RUNNER_TEMP/nod-direct.log"
+          docker exec -i nod-direct-server node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
+          stop
+
       - name: Publish only the validated beta image
         if: >-
           github.repository == 'sergey08/homeassistant-addons' &&
-          (github.ref == 'refs/heads/feat/nod-hide-pairing-options' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-          github.event.pull_request.head.ref == 'feat/nod-hide-pairing-options' &&
-          github.event.pull_request.number == 161))
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.head.ref == 'release/nod-1.1.0' &&
+          github.event.pull_request.number == 164
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           version=$(python -c 'import yaml; print(yaml.safe_load(open("nod_native_preflight/config.yaml"))["version"])')
-          [[ "$version" =~ ^1\.0\.1-beta\.[1-9][0-9]*$ ]]
+          [[ "$version" == "1.1.0-beta.1" ]]
           image="ghcr.io/sergey08/nod-server-amd64:$version"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           if output=$(docker manifest inspect "$image" 2>&1); then

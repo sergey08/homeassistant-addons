@@ -20,6 +20,9 @@ jobs:
         worker: [browser, workspace]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
       - name: Check private settings protocol
         run: |
           set -euo pipefail
@@ -27,7 +30,7 @@ jobs:
           node nod_browser_preflight/check-pairing-options.mjs
           cmp nod_browser_preflight/pairing-options.mjs nod_workspace_preflight/pairing-options.mjs
       - name: Build candidate
-        run: docker build --tag nod-worker:ci "nod_${{ matrix.worker }}_preflight"
+        run: docker build --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" --tag nod-worker:ci "nod_${{ matrix.worker }}_preflight"
       - name: Verify container entrypoint
         run: |
           set -euo pipefail
@@ -212,20 +215,24 @@ jobs:
       - name: Publish validated beta image
         if: >-
           github.repository == 'sergey08/homeassistant-addons' &&
-          github.event.pull_request.number == 163 &&
-          github.event.pull_request.head.sha == 'fd116c42613e61283b379ffcd6a296be5ba7f2ec' &&
+          github.event.pull_request.number == 164 &&
           github.event.pull_request.head.repo.full_name == github.repository &&
-          github.event.pull_request.head.ref == 'feat/nod-worker-hide-options'
+          github.event.pull_request.head.ref == 'release/nod-1.1.0'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           worker="${{ matrix.worker }}"
-          image="ghcr.io/sergey08/nod-$worker-amd64:1.0.1-beta.2"
+          version=$(python -c 'import sys,yaml; print(yaml.safe_load(open("nod_"+sys.argv[1]+"_preflight/config.yaml"))["version"])' "$worker")
+          [[ "$version" == "1.1.0-beta.1" ]]
+          image="ghcr.io/sergey08/nod-$worker-amd64:$version"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           if output=$(docker manifest inspect "$image" 2>&1); then
-            echo "Beta tag already exists; preserve the published image."
-            exit 1
+            docker pull "$image"
+            revision=$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")
+            [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+            git merge-base --is-ancestor "$revision" HEAD
+            test "$(git rev-parse "$revision:nod_${worker}_preflight")" = "$(git rev-parse HEAD:nod_${worker}_preflight)"
           elif printf '%s\n' "$output" | grep -Eiq 'manifest unknown|no such manifest|: not found'; then
             docker tag nod-worker:ci "$image"
             docker push "$image"
