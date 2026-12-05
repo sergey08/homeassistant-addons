@@ -1,5 +1,15 @@
 # Changelog / Historial de cambios
 
+## 1.1.1-beta.1
+
+### English
+
+- Fix HTTP 405 when adding a custom MCP server through Home Assistant Ingress. Allow only manual creation and UUID-scoped private discovery operations; keep existing administrator, request-marker and account checks.
+
+### Español
+
+- Corrige HTTP 405 al añadir un servidor MCP personalizado mediante Ingress de Home Assistant. Permite únicamente la creación manual y las operaciones privadas de conexión con UUID; conserva los controles de administrador, marcador y cuenta.
+
 ## 1.1.0
 
 ### English
