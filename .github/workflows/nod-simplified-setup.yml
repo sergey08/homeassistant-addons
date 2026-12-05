@@ -195,14 +195,20 @@ jobs:
         if: >-
           github.repository == 'sergey08/homeassistant-addons' &&
           github.event.pull_request.head.repo.full_name == github.repository &&
-          github.event.pull_request.head.ref == 'release/nod-1.1.0-stable' &&
-          github.event.pull_request.number == 165
+          ((github.event.pull_request.head.ref == 'release/nod-1.1.0-stable' &&
+          github.event.pull_request.number == 165) ||
+          (github.event.pull_request.head.ref == 'fix/nod-manual-mcp-ingress-1.1.1' &&
+          github.event.pull_request.number == 167))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           version=$(python -c 'import yaml; print(yaml.safe_load(open("nod_native_preflight/config.yaml"))["version"])')
-          [[ "$version" == "1.1.0" ]]
+          case '${{ github.event.pull_request.number }}' in
+            165) [[ "$version" == "1.1.0" ]] ;;
+            167) [[ "$version" == "1.1.1-beta.1" ]] ;;
+            *) exit 1 ;;
+          esac
           image="ghcr.io/sergey08/nod-server-amd64:$version"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           if output=$(docker manifest inspect "$image" 2>&1); then
