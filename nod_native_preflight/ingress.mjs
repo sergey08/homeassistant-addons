@@ -230,6 +230,8 @@ const chatWrites = new Set(['/api/messages', '/api/account/welcome', '/api/onboa
 // Explicit method/path pairs for the pinned upstream UI. Never proxy webhooks.
 // Vault reveal operations retain upstream authorization and require the Ingress write marker.
 const settingsRoutes = [
+  // Manual MCP proposal; credentials are collected by the existing private setup flow.
+  ['POST', /^\/api\/apps\/mcp$/],
   ['POST', /^\/api\/apps\/setup-(?:status|cancel|complete)$/],
   ['GET', /^\/api\/artifacts\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/metadata$/],
   // Headless server exposes desktop capability status only, not desktop control.
