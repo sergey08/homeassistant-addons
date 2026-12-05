@@ -226,6 +226,20 @@ for (const [file, replacements] of connectorSites) {
   writeFileSync(target, "import { connectorNavigationUrl } from '../lib/connection-url';\n" + ui);
 }
 
+// Apps' private setup dialog updates history directly, bypassing navigation.ts.
+// Preserve the current mount for proposal handoff, completion and cancellation.
+const appsPage = '/app/src/web/pages/apps.tsx';
+let appsUi = readFileSync(appsPage, 'utf8');
+for (const [before, after, count] of [
+  ["window.history.pushState(null, '', `${proposal.pathname}${proposal.search}`);", "window.history.pushState(null, '', panelPath(`${proposal.pathname}${proposal.search}`));", 1],
+  ["window.history.pushState(null, '', `/apps?connect=${id}`);", "window.history.pushState(null, '', panelPath(`/apps?connect=${id}`));", 1],
+  ["window.history.replaceState(null, '', '/apps');", "window.history.replaceState(null, '', panelPath('/apps'));", 2],
+]) {
+  if (appsUi.split(before).length !== count + 1) throw Error('Unexpected Apps history anchor: ' + before);
+  appsUi = appsUi.replaceAll(before, () => after);
+}
+writeFileSync(appsPage, "import { panelPath } from '../lib/panel-path.js';\n" + appsUi);
+
 // Preserve upstream capability expiry, one-use bridge key and ECDSA challenge.
 // Only the dedicated HA proxy can supply the actual HTTPS browser origin.
 const hostedConnector = '/app/src/server/integration-browser-hosted.ts';
