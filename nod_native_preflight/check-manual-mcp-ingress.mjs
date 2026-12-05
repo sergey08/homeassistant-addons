@@ -1,0 +1,62 @@
+// Synthetic loopback MCP and actual Ingress client. No production credentials.
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+const key='ci-only-synthetic-mcp-token';
+const endpoint='http://127.0.0.1:11434/mcp';
+if(process.argv[2]==='serve'){
+  createServer(async(req,res)=>{
+    const json=(data,status=200)=>{res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify(data));};
+    if(req.url!=='/mcp')return json({},404);
+    if(req.headers.authorization!=='Bearer '+key)return json({},401);
+    if(req.method!=='POST')return res.writeHead(405).end();
+    let body='';for await(const chunk of req)body+=chunk;
+    const {id,method,params}=JSON.parse(body);
+    if(id===undefined)return res.writeHead(202).end();
+    if(method==='initialize')return json({jsonrpc:'2.0',id,result:{protocolVersion:params.protocolVersion,capabilities:{tools:{}},serverInfo:{name:'CI MCP',version:'1.0.0'}}});
+    if(method==='tools/list')return json({jsonrpc:'2.0',id,result:{tools:[{name:'ci_read_marker',description:'Synthetic read',inputSchema:{type:'object'}}]}});
+    return json({jsonrpc:'2.0',id,error:{code:-32601,message:'Method not found'}});
+  }).listen(11434,'127.0.0.1');
+}else{
+  const base='http://nod-ci-server:8099';
+  const admin={'x-remote-user-id':'ci-admin','x-remote-user-groups':'system-admin'};
+  const marked={...admin,'x-nod-ingress-request':'1'};
+  const request=(path,method='GET',body,headers=method==='GET'?admin:marked)=>fetch(base+path,{method,headers:{...(body===undefined?{}:{'content-type':'application/json'}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(60000)});
+  const create='/api/apps/mcp';
+  const data={name:'CI Ingress MCP',auth:'bearer',endpoint};
+  for(const headers of [{},{...marked,'x-remote-user-groups':'system-users'},admin,{...marked,'content-type':'text/plain'}]){
+    assert.equal((await request(create,'POST',data,headers)).status,403);
+  }
+  assert.equal((await request(create,'POST',data,{...marked,'x-nod-account':'wrong-account'})).status,401);
+  assert.equal((await request(create,'POST',{})).status,400);
+  assert.equal((await request(create+'/unexpected','POST',{})).status,405);
+  assert.equal((await request(create+'%2f','POST',{})).status,405);
+  assert.equal((await request(create,'PUT',{})).status,405);
+  const proposal=await request(create,'POST',data);
+  assert.equal(proposal.status,200,'MCP creation via Ingress');
+  const {id}=await proposal.json();
+  assert.match(id,/^[a-f0-9-]{36}$/);
+  const discovery='/api/apps/discovery/'+id;
+  const details=await request(discovery);
+  assert.equal(details.status,200);
+  const info=await details.json();
+  assert.equal(info.paths[0].auth,'bearer');
+  assert.equal(info.paths[0].endpoint,endpoint);
+  assert.ok(!JSON.stringify(info).includes(key));
+  const complete=discovery+'/complete';
+  const credentials={token:key,accountName:'CI Ingress account'};
+  assert.equal((await request(complete,'POST',credentials,admin)).status,403);
+  assert.equal((await request(complete,'POST',credentials,{...marked,'x-nod-account':'wrong-account'})).status,401);
+  assert.equal((await request(discovery,'GET',undefined,{...admin,'x-nod-account':'wrong-account'})).status,401);
+  assert.equal((await request(discovery+'/unexpected','POST',{})).status,405);
+  const wrong=await request(complete,'POST',{...credentials,token:'incorrect-synthetic-token'});
+  assert.ok(!wrong.ok,'wrong credential must not connect');
+  const connected=await request(complete,'POST',credentials);
+  assert.equal(connected.status,200,'complete MCP setup via Ingress');
+  assert.equal((await connected.json()).ok,true);
+  const apps=await request('/api/apps');
+  assert.equal(apps.status,200);
+  const rows=await apps.json();
+  assert.ok(rows.some(row=>row.accountName===credentials.accountName));
+  assert.ok(!JSON.stringify(rows).includes(key));
+  console.log('NOD_MANUAL_MCP_INGRESS_OK');
+}
