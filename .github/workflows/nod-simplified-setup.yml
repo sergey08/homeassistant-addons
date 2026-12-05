@@ -84,6 +84,15 @@ jobs:
           write_options nod-fresh '{}'
           start_server nod-server:candidate nod-fresh NOD_NATIVE_STORAGE_CREATED
           check_ingress
+          # Actual upstream proposal, private credential dialog and Bearer tool discovery.
+          docker cp nod_native_preflight/check-manual-mcp-ingress.mjs nod-ci-server:/tmp/nod-ci-mcp.mjs
+          docker exec -d nod-ci-server node /tmp/nod-ci-mcp.mjs serve
+          for attempt in {1..15}; do
+            if docker exec nod-ci-server node -e 'fetch("http://127.0.0.1:11434/mcp").then(r=>{if(r.status!==401)process.exitCode=1}).catch(()=>process.exitCode=1)'; then break; fi
+            if [ "$attempt" -eq 15 ]; then exit 1; fi
+            sleep 1
+          done
+          docker run --rm -i --network nod-ci --ip 172.30.32.2 --entrypoint node nod-server:candidate --input-type=module - < nod_native_preflight/check-manual-mcp-ingress.mjs
           pairing_id=000000000000000000000000000000aa
           printf '{"version":1,"id":"%s","pairings":{"browser":{"enabled":true,"host":"test-nod-browser-preflight","key":"%064d"}}}\n' "$pairing_id" 1 |
             timeout --kill-after=3s 10s docker attach --sig-proxy=false nod-ci-server > /dev/null ||
