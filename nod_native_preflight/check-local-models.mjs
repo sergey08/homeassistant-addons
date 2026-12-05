@@ -62,6 +62,20 @@ if(mode==='serve'){
   const choice=row=>({connectionId:row.id,modelId:model,effort:row.models[0].efforts[0]});
   const get=async()=>ok(models);
   if(mode==='connect'){
+    // Manual MCP registration must reach upstream schema validation, never a blanket proxy.
+    const manualMcp='/api/apps/mcp';
+    assert.equal((await request(manualMcp,'POST',{},{})).status,403);
+    assert.equal((await request(manualMcp,'POST',{}, {...marked,'x-remote-user-groups':'system-users'})).status,403);
+    assert.equal((await request(manualMcp,'POST',{},admin)).status,403);
+    assert.equal((await request(manualMcp,'POST',{}, {...marked,'content-type':'text/plain'})).status,403);
+    const invalidMcp=await request(manualMcp,'POST',{});
+    assert.equal(invalidMcp.status,400,'manual MCP POST should reach upstream validation');
+    assert.match(await invalidMcp.text(),/name|server URL|authentication/i);
+    assert.equal((await request(manualMcp,'GET')).status,404);
+    assert.equal((await request(manualMcp,'PUT',{})).status,405);
+    assert.equal((await request(manualMcp+'/unexpected','POST',{})).status,405);
+    assert.equal((await request('/api/apps/%6dcp','POST',{})).status,405);
+    assert.equal((await request('/api/apps/mcp%2f','POST',{})).status,405);
     for(const path of [models+'/endpoints','/api/memory','/api/speech']){
       const method=path.endsWith('endpoints')?'POST':'GET';
       const body=method==='POST'?{url:endpoint+'/v1',key:''}:undefined;
