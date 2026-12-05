@@ -1,5 +1,15 @@
 # Changelog / Historial de cambios
 
+## 1.1.1-beta.2
+
+### English
+
+- Preserve the Home Assistant Ingress URL during custom MCP setup, cancellation and completion. Add browser-level regression coverage for the credential dialog.
+
+### Español
+
+- Conserva la URL de Ingress de Home Assistant durante la configuración, cancelación y finalización de MCP personalizado. Añade pruebas de regresión del diálogo de credenciales en navegador.
+
 ## 1.1.1-beta.1
 
 ### English
