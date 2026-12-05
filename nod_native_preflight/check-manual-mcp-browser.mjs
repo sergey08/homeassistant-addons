@@ -1,0 +1,76 @@
+// Browser regression for the real packaged UI and Ingress; only onboarding is bypassed.
+import assert from 'node:assert/strict';
+import {createServer, request} from 'node:http';
+const mount='/api/hassio_ingress/ci-mcp-browser';
+const endpoint='http://127.0.0.1:11434/mcp';
+const key='ci-only-synthetic-mcp-token';
+if(process.argv[2]==='relay'){
+  // CI-only Supervisor simulation, isolated loopback host port and fixed backend.
+  createServer((req,res)=>{
+    if(!req.url.startsWith(mount+'/'))return res.writeHead(404).end();
+    const path=req.url.slice(mount.length);
+    const upstream=request({hostname:'nod-ci-server',port:8099,path,method:req.method,
+      headers:{...req.headers,host:'nod-ci-server:8099','x-remote-user-id':'ci-admin','x-remote-user-groups':'system-admin'}},reply=>{
+      res.writeHead(reply.statusCode,reply.headers);reply.pipe(res);
+    });
+    upstream.on('error',()=>{if(!res.headersSent)res.writeHead(502);res.end();});
+    req.pipe(upstream);
+  }).listen(18099,'0.0.0.0');
+}else{
+  const {chromium}=await import('playwright');
+  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const page=await browser.newPage({viewport:{width:430,height:900}});
+  const base='http://127.0.0.1:18099';
+  try{
+    // Bypass first-run model/email onboarding only; all MCP calls use the actual API.
+    await page.route('**/api/session',async route=>{
+      const response=await route.fetch();
+      const session=await response.json();
+      if(session.settings)session.settings.onboardingCompleted=true;
+      await route.fulfill({response,json:session});
+    });
+    await page.addInitScript(prefix=>{
+      if(location.pathname===prefix+'/')history.replaceState(null,'',prefix+'/apps');
+    },mount);
+    await page.goto(base+mount+'/');
+    const open=page.getByRole('button',{name:'Connect MCP',exact:true});
+    await open.waitFor({timeout:30000});
+    async function begin(){
+      await open.click();
+      const first=page.getByRole('dialog');
+      await first.locator('[name="name"]').fill('CI browser MCP');
+      await first.locator('[name="endpoint"]').fill(endpoint);
+      await first.locator('[name="auth"]').selectOption('bearer');
+      const created=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===mount+'/api/apps/mcp');
+      await first.getByRole('button',{name:'Continue',exact:true}).click();
+      assert.equal((await created).status(),200);
+      const second=page.getByRole('dialog');
+      await second.locator('[name="token"]').waitFor({timeout:20000});
+      assert.ok(new URL(page.url()).pathname===mount+'/apps','MCP dialog must retain Ingress prefix');
+      assert.ok(new URL(page.url()).searchParams.get('connect'));
+      return second;
+    }
+    const canceled=await begin();
+    await canceled.getByRole('button',{name:'Close',exact:true}).click();
+    await open.waitFor();
+    assert.equal(new URL(page.url()).pathname,mount+'/apps');
+    assert.equal(new URL(page.url()).search,'');
+    const dialog=await begin();
+    await dialog.locator('[name="accountName"]').fill('CI browser account');
+    await dialog.locator('[name="token"]').fill(key);
+    const completed=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.startsWith(mount+'/api/apps/discovery/')&&r.url().endsWith('/complete'));
+    await dialog.getByRole('button',{name:'Connect account',exact:true}).click();
+    assert.equal((await completed).status(),200);
+    await dialog.waitFor({state:'hidden',timeout:20000});
+    assert.equal(new URL(page.url()).pathname,mount+'/apps');
+    assert.equal(new URL(page.url()).search,'');
+    const list=await page.evaluate(async prefix=>{
+      const response=await fetch(prefix+'/api/apps');
+      return {status:response.status,rows:await response.json()};
+    },mount);
+    assert.equal(list.status,200);
+    assert.ok(list.rows.some(row=>row.accountName==='CI browser account'));
+    assert.ok(!JSON.stringify(list.rows).includes(key));
+    console.log('NOD_MANUAL_MCP_BROWSER_INGRESS_OK');
+  }finally{await browser.close();}
+}

@@ -18,7 +18,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       BASELINE: ghcr.io/sergey08/nod-server-amd64@sha256:c17629a9af7ad13c23a11edbeee30370817b3f67a8fba626e055a86fcfffcf47
@@ -42,7 +42,7 @@ jobs:
           docker volume create nod-fresh
           docker volume create nod-upgrade
           docker network create --subnet 172.30.32.0/24 nod-ci
-          trap 'docker logs nod-ci-server 2>&1 || true; docker rm -f nod-ci-server 2>/dev/null || true' EXIT
+          trap 'docker logs nod-ci-server 2>&1 || true; docker rm -f nod-ci-browser-relay nod-ci-server 2>/dev/null || true' EXIT
 
           start_server() {
             local image="$1" volume="$2" marker="$3"
@@ -93,6 +93,22 @@ jobs:
             sleep 1
           done
           docker run --rm -i --network nod-ci --ip 172.30.32.2 --entrypoint node nod-server:candidate --input-type=module - < nod_native_preflight/check-manual-mcp-ingress.mjs
+          # Exercise the compiled UI at a mounted URL, not just the raw JSON API.
+          browser_dir="$RUNNER_TEMP/nod-mcp-browser"
+          mkdir -p "$browser_dir"
+          cp nod_native_preflight/check-manual-mcp-browser.mjs "$browser_dir/"
+          npm install --prefix "$browser_dir" --no-audit --no-fund --save-exact playwright@1.56.1
+          "$browser_dir/node_modules/.bin/playwright" install --with-deps chromium
+          docker run -d --name nod-ci-browser-relay --network nod-ci --ip 172.30.32.2 \
+            -p 127.0.0.1:18099:18099 -v "$browser_dir/check-manual-mcp-browser.mjs:/tmp/browser.mjs:ro" \
+            --entrypoint node nod-server:candidate /tmp/browser.mjs relay
+          for attempt in {1..15}; do
+            if curl -fsS http://127.0.0.1:18099/api/hassio_ingress/ci-mcp-browser/ > /dev/null; then break; fi
+            if [ "$attempt" -eq 15 ]; then exit 1; fi
+            sleep 1
+          done
+          node "$browser_dir/check-manual-mcp-browser.mjs"
+          docker rm -f nod-ci-browser-relay
           pairing_id=000000000000000000000000000000aa
           printf '{"version":1,"id":"%s","pairings":{"browser":{"enabled":true,"host":"test-nod-browser-preflight","key":"%064d"}}}\n' "$pairing_id" 1 |
             timeout --kill-after=3s 10s docker attach --sig-proxy=false nod-ci-server > /dev/null ||
@@ -198,7 +214,9 @@ jobs:
           ((github.event.pull_request.head.ref == 'release/nod-1.1.0-stable' &&
           github.event.pull_request.number == 165) ||
           (github.event.pull_request.head.ref == 'fix/nod-manual-mcp-ingress-1.1.1' &&
-          github.event.pull_request.number == 167))
+          github.event.pull_request.number == 167) ||
+          (github.event.pull_request.head.ref == 'fix/nod-mcp-browser-ingress-1.1.1-beta.2' &&
+          github.event.pull_request.number == 168))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -207,6 +225,7 @@ jobs:
           case '${{ github.event.pull_request.number }}' in
             165) [[ "$version" == "1.1.0" ]] ;;
             167) [[ "$version" == "1.1.1-beta.1" ]] ;;
+            168) [[ "$version" == "1.1.1-beta.2" ]] ;;
             *) exit 1 ;;
           esac
           image="ghcr.io/sergey08/nod-server-amd64:$version"
