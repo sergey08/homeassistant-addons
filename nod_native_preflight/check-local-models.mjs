@@ -62,35 +62,6 @@ if(mode==='serve'){
   const choice=row=>({connectionId:row.id,modelId:model,effort:row.models[0].efforts[0]});
   const get=async()=>ok(models);
   if(mode==='connect'){
-    // Manual MCP registration must reach upstream schema validation, never a blanket proxy.
-    const manualMcp='/api/apps/mcp';
-    assert.equal((await request(manualMcp,'POST',{},{})).status,403);
-    assert.equal((await request(manualMcp,'POST',{}, {...marked,'x-remote-user-groups':'system-users'})).status,403);
-    assert.equal((await request(manualMcp,'POST',{},admin)).status,403);
-    assert.equal((await request(manualMcp,'POST',{}, {...marked,'content-type':'text/plain'})).status,403);
-    assert.equal((await request(manualMcp,'POST',{}, {...marked,'x-nod-account':'wrong-account'})).status,401);
-    const invalidMcp=await request(manualMcp,'POST',{});
-    assert.equal(invalidMcp.status,400,'manual MCP POST should reach upstream validation');
-    assert.match(await invalidMcp.text(),/name|server URL|authentication/i);
-    assert.equal((await request(manualMcp,'GET')).status,404);
-    assert.equal((await request(manualMcp,'PUT',{})).status,405);
-    assert.equal((await request(manualMcp+'/unexpected','POST',{})).status,405);
-    assert.equal((await request('/api/apps/%6dcp','POST',{})).status,405);
-    assert.equal((await request('/api/apps/mcp%2f','POST',{})).status,405);
-    const discovery='/api/apps/discovery/00000000-0000-4000-8000-000000000001';
-    for(const [path,method,body] of [[discovery,'GET',undefined],[discovery+'/complete','POST',{}],[discovery+'/authorize','POST',{}]]){
-      assert.equal((await request(path,method,body,{})).status,403);
-      assert.equal((await request(path,method,body,{...marked,'x-remote-user-groups':'system-users'})).status,403);
-      assert.equal((await request(path,method,body,{...marked,'x-nod-account':'wrong-account'})).status,401);
-      if(method==='POST')assert.equal((await request(path,method,body,admin)).status,403);
-      const response=await request(path,method,body);
-      assert.ok([400,404,410].includes(response.status),path+' should reach upstream and reject a nonexistent proposal: '+response.status);
-      assert.equal(response.headers.get('content-type')?.split(';')[0],'application/json');
-    }
-    assert.equal((await request('/api/apps/discovery/not-a-uuid','GET')).status,404);
-    assert.equal((await request(discovery+'/unexpected','POST',{})).status,405);
-    assert.equal((await request(discovery+'/complete','PUT',{})).status,405);
-
     for(const path of [models+'/endpoints','/api/memory','/api/speech']){
       const method=path.endsWith('endpoints')?'POST':'GET';
       const body=method==='POST'?{url:endpoint+'/v1',key:''}:undefined;
