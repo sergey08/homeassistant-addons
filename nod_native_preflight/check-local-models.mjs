@@ -68,6 +68,7 @@ if(mode==='serve'){
     assert.equal((await request(manualMcp,'POST',{}, {...marked,'x-remote-user-groups':'system-users'})).status,403);
     assert.equal((await request(manualMcp,'POST',{},admin)).status,403);
     assert.equal((await request(manualMcp,'POST',{}, {...marked,'content-type':'text/plain'})).status,403);
+    assert.equal((await request(manualMcp,'POST',{}, {...marked,'x-nod-account':'wrong-account'})).status,401);
     const invalidMcp=await request(manualMcp,'POST',{});
     assert.equal(invalidMcp.status,400,'manual MCP POST should reach upstream validation');
     assert.match(await invalidMcp.text(),/name|server URL|authentication/i);
