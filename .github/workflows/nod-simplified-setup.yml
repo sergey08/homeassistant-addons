@@ -18,7 +18,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       BASELINE: ghcr.io/sergey08/nod-server-amd64@sha256:c17629a9af7ad13c23a11edbeee30370817b3f67a8fba626e055a86fcfffcf47
