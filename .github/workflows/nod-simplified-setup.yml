@@ -230,7 +230,9 @@ jobs:
           (github.event.pull_request.head.ref == 'release/nod-1.1.1-stable' &&
           github.event.pull_request.number == 169) ||
           (github.event.pull_request.head.ref == 'upgrade/nod-upstream-0.10.8' &&
-          github.event.pull_request.number == 170))
+          github.event.pull_request.number == 170) ||
+          (github.event.pull_request.head.ref == 'fix/nod-answer-cards-1.2.0-beta.2' &&
+          github.event.pull_request.number == 171))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -242,6 +244,7 @@ jobs:
             168) [[ "$version" == "1.1.1-beta.2" ]] ;;
             169) [[ "$version" == "1.1.1" ]] ;;
             170) [[ "$version" == "1.2.0-beta.1" ]] ;;
+            171) [[ "$version" == "1.2.0-beta.2" ]] ;;
             *) exit 1 ;;
           esac
           if [[ '${{ github.event.pull_request.number }}' == '170' ]]; then

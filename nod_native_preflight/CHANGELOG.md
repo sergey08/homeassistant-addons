@@ -1,5 +1,17 @@
 # Changelog / Historial de cambios
 
+## 1.2.0-beta.2
+
+### English
+
+- Fix HTTP 405 when selecting or dismissing interactive chat answer cards through Ingress. Restrict forwarding to exact UUID-scoped upstream routes; retain administrator, account and write-marker checks.
+- Browser and Workspace 1.2.0-beta.1 remain unchanged.
+
+### Español
+
+- Corrige HTTP 405 al seleccionar o descartar tarjetas de respuesta del chat mediante Ingress. Limita el acceso a rutas upstream concretas con UUID; conserva los controles de administrador, cuenta y marcador de escritura.
+- Browser y Workspace 1.2.0-beta.1 no cambian.
+
 ## 1.2.0-beta.1
 
 ### English

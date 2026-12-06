@@ -59,4 +59,29 @@ if(process.argv[2]==='serve'){
   assert.ok(rows.some(row=>row.accountName===credentials.accountName));
   assert.ok(!JSON.stringify(rows).includes(key));
   console.log('NOD_MANUAL_MCP_INGRESS_OK');
+  // Exercise actual upstream handlers with a synthetic unknown UUID. No model or user action.
+  const missing='00000000-0000-4000-8000-000000000001';
+  const select='/api/interactions/'+missing+'/select';
+  const dismiss='/api/interactions/'+missing+'/dismiss';
+  const messageDismiss='/api/messages/'+missing+'/dismiss';
+  for(const [path,body] of [[select,{optionIds:['a']}],[dismiss,{}],[messageDismiss,{}]]){
+    for(const headers of [{},{...marked,'x-remote-user-groups':'system-users'},admin,{...marked,'content-type':'text/plain'}])
+      assert.equal((await request(path,'POST',body,headers)).status,403);
+    assert.equal((await request(path,'POST',body,{...marked,'x-nod-account':'wrong-account'})).status,401);
+    assert.equal((await request(path,'PUT',body)).status,405);
+    assert.equal((await request(path+'/extra','POST',body)).status,405);
+    assert.equal((await request(path.replace(missing,'not-a-uuid'),'POST',body)).status,405);
+    assert.equal((await request(path.replace('/'+missing,'/%2f'+missing),'POST',body)).status,405);
+  }
+  assert.equal((await request(select,'POST',{optionIds:[]})).status,400);
+  const selected=await request(select,'POST',{optionIds:['a']});
+  assert.ok([404,503].includes(selected.status),'selection must reach upstream: '+selected.status);
+  const selectedBody=await selected.json();
+  assert.ok(['interaction_not_found','model_required'].includes(selectedBody.code),JSON.stringify(selectedBody));
+  for(const [path,code] of [[dismiss,'interaction_not_found'],[messageDismiss,'question_not_found']]){
+    const response=await request(path,'POST',{});
+    assert.equal(response.status,404);
+    assert.equal((await response.json()).code,code);
+  }
+  console.log('NOD_INTERACTION_INGRESS_ROUTES_OK');
 }
