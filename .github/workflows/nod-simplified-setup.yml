@@ -207,6 +207,9 @@ jobs:
           docker exec -i nod-direct-server node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
           stop
 
+      - name: Verify upgrade and backup restoration from current stable
+        run: bash scripts/test-nod-upstream-migration.sh 1.1.1 nod-apps-v1.1.1 nod-server:candidate
+
       - name: Publish only the validated image
         if: >-
           github.repository == 'sergey08/homeassistant-addons' &&
