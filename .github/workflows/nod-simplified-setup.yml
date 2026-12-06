@@ -240,7 +240,9 @@ jobs:
           (github.event.pull_request.head.ref == 'fix/nod-ingress-session-recovery-1.2.1-beta.1' &&
           github.event.pull_request.number == 174) ||
           (github.event.pull_request.head.ref == 'fix/nod-stop-response-1.2.1-beta.2' &&
-          github.event.pull_request.number == 175))
+          github.event.pull_request.number == 175) ||
+          (github.event.pull_request.head.ref == 'fix/nod-feedback-workspace-1.2.1-beta.3' &&
+          github.event.pull_request.number == 176))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -257,6 +259,7 @@ jobs:
             173) [[ "$version" == "1.2.0" ]] ;;
             174) [[ "$version" == "1.2.1-beta.1" ]] ;;
             175) [[ "$version" == "1.2.1-beta.2" ]] ;;
+            176) [[ "$version" == "1.2.1-beta.3" ]] ;;
             *) exit 1 ;;
           esac
           if [[ '${{ github.event.pull_request.number }}' == '170' ]]; then

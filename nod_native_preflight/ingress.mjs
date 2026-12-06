@@ -319,6 +319,13 @@ const chatWrites = new Set(['/api/messages', '/api/account/welcome', '/api/onboa
 const settingsRoutes = [
   // Phone delivery offer: only the upstream choice endpoint, not arbitrary channel APIs.
   ['POST', /^\/api\/phone-offer$/],
+  // Feedback preview is local. External delivery remains an explicit upstream
+  // user action with the existing JSON, owner and administrator checks.
+  ['GET', /^\/api\/feedback\/context$/],
+  ['POST', /^\/api\/feedback(?:\/report)?$/],
+  ['GET', /^\/api\/feedback\/(?:drafts\/)?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/],
+  ['POST', /^\/api\/feedback\/drafts\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/send$/],
+  ['POST', /^\/api\/feedback\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/retry$/],
   // Stop the current owner's foreground turn using the original cancellation handler.
   ['POST', /^\/api\/thread\/stop$/],
   // Only JSON renewal of already uploaded, owner-scoped artifacts.

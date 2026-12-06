@@ -204,4 +204,45 @@ if(process.argv[2]==='serve'){
   assert.equal(stopped.status,200);
   assert.equal((await stopped.json()).ok,true);
   console.log('NOD_THREAD_STOP_INGRESS_OK');
+  const feedback='/api/feedback';
+  const absentDraft=feedback+'/drafts/00000000-0000-4000-8000-000000000091';
+  const absentReceipt=feedback+'/00000000-0000-4000-8000-000000000092';
+  for(const path of [feedback+'/context',absentDraft,absentReceipt]){
+    assert.equal((await request(path,'GET',undefined,{})).status,403);
+    assert.equal((await request(path,'GET',undefined,{...admin,'x-remote-user-groups':'system-users'})).status,403);
+    assert.equal((await request(path,'GET',undefined,{...admin,'x-nod-account':'wrong-account'})).status,401);
+  }
+  for(const path of [feedback,feedback+'/report',absentDraft+'/send',absentReceipt+'/retry']){
+    for(const headers of [{},{...marked,'x-remote-user-groups':'system-users'},admin,{...marked,'content-type':'text/plain'}])
+      assert.equal((await request(path,'POST',{},headers)).status,403);
+    assert.equal((await request(path,'POST',{}, {...marked,'x-nod-account':'wrong-account'})).status,401);
+    assert.equal((await request(path,'PUT',{})).status,405);
+    assert.equal((await request(path+'/extra','POST',{})).status,405);
+    assert.equal((await upload(path,marked,form())).status,403);
+  }
+  assert.equal((await request(feedback+'/drafts/not-a-uuid','GET')).status,404);
+  assert.equal((await request(feedback+'/drafts/not-a-uuid/send','POST',{})).status,405);
+  const feedbackContext=await request(feedback+'/context');
+  assert.equal(feedbackContext.status,200);
+  assert.equal(typeof (await feedbackContext.json()).enabled,'boolean');
+  // Local preview, without submitting any report to the vendor.
+  const preview=await request(feedback+'/report','POST',{});
+  assert.equal(preview.status,200);
+  const report=await preview.json();
+  assert.match(report.id,/^[a-f0-9-]{36}$/);
+  assert.equal(typeof report.content,'string');
+  assert.ok(report.content.length>0&&report.content.length<=512*1024);
+  const draft=await request(absentDraft);
+  assert.equal(draft.status,404);
+  assert.equal((await draft.json()).error,'This bug report is no longer available.');
+  const send=await request(absentDraft+'/send','POST',{reportId:report.id});
+  assert.equal(send.status,404);
+  assert.equal((await send.json()).error,'This bug report is no longer available.');
+  const rejected=await request(feedback,'POST',{});
+  assert.equal(rejected.status,400);
+  const receipt=await request(absentReceipt);
+  assert.equal(receipt.status,200);
+  assert.equal((await receipt.json()).status,'rejected');
+  assert.equal((await request(absentReceipt+'/retry','POST',{})).status,409);
+  console.log('NOD_FEEDBACK_INGRESS_OK');
 }
