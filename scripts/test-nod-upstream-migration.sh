@@ -3,9 +3,12 @@
 set -euo pipefail
 baseline_version="${1:?previous Server version required}"
 baseline_ref="${2:?previous immutable release tag required}"
-candidate="${3:?candidate image required}"
+baseline_commit="${3:?previous immutable release commit required}"
+candidate="${4:?candidate image required}"
 [[ "$baseline_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 [[ "$baseline_ref" =~ ^nod-apps-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+[[ "$baseline_commit" =~ ^[0-9a-f]{40}$ ]]
+test "$(git rev-parse "$baseline_ref^{commit}")" = "$baseline_commit"
 baseline="ghcr.io/sergey08/nod-server-amd64:$baseline_version"
 docker pull "$baseline"
 revision=$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$baseline")
@@ -60,19 +63,34 @@ docker run --rm --network none -v "$live:/data" --entrypoint node "$candidate" \
   -e 'require("fs").writeFileSync("/data/options.json","{}",{mode:0o600})'
 start "$baseline" "$live" NOD_NATIVE_STORAGE_CREATED
 snapshot=$(docker exec -i "$container" node --import tsx --input-type=module - seed < nod_native_preflight/check-migration.mjs)
+pairing_id=000000000000000000000000000000cc
+printf '{"version":1,"id":"%s","pairings":{"browser":{"enabled":false,"host":"test-nod-browser-preflight","key":"%064d"},"workspace":{"enabled":false,"host":"test-nod-workspace-preflight","key":"%064d"}}}\n' "$pairing_id" 1 2 |
+  timeout --kill-after=3s 10s docker attach --sig-proxy=false "$container" >/dev/null ||
+  case "$?" in 124|137) ;; *) exit 1 ;; esac
+docker logs "$container" > "$log" 2>&1
+grep -Fq "NOD_PAIRING_COMMITTED $pairing_id" "$log"
+pairing_fingerprint=$(docker exec "$container" sha256sum /data/nod-native-v1/pairing-managed.json)
+check_pairing() {
+  test "$(docker exec "$container" sha256sum /data/nod-native-v1/pairing-managed.json)" = "$pairing_fingerprint"
+  test "$(docker exec "$container" stat -c %a /data/nod-native-v1/pairing-managed.json)" = 600
+}
+check_pairing
 stop
 # Snapshot only after the previous server and database have stopped.
 copy_volume "$live" "$backup"
 start "$candidate" "$live" NOD_NATIVE_STORAGE_REUSED
 docker exec -i "$container" node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
+check_pairing
 stop
 start "$candidate" "$live" NOD_NATIVE_STORAGE_REUSED
 docker exec -i "$container" node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
+check_pairing
 stop
 echo NOD_CURRENT_STABLE_UPGRADE_OK
 # Restore to a new volume; never attempt a downgrade on migrated PostgreSQL files.
 copy_volume "$backup" "$restore"
 start "$baseline" "$restore" NOD_NATIVE_STORAGE_REUSED
 docker exec -i "$container" node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
+check_pairing
 stop
 echo NOD_CURRENT_STABLE_BACKUP_RESTORE_OK
