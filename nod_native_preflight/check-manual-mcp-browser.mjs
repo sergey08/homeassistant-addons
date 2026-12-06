@@ -72,5 +72,48 @@ if(process.argv[2]==='relay'){
     assert.ok(list.rows.some(row=>row.accountName==='CI browser account'));
     assert.ok(!JSON.stringify(list.rows).includes(key));
     console.log('NOD_MANUAL_MCP_BROWSER_INGRESS_OK');
+
+    // Exercise actual schedule CRUD through the same mounted UI and backend.
+    // Future-only fixture: no model calls, no notification delivery.
+    const scheduleTitle='CI Ingress reminder';
+    const schedulePath=mount+'/api/schedules';
+    const createSchedule=await page.evaluate(async ({path,title})=>{
+      const response=await fetch(path,{method:'POST',headers:{'content-type':'application/json','x-nod-ingress-request':'1'},body:JSON.stringify({title,prompt:'Synthetic reminder; do not execute in CI',kind:'once',runAt:new Date(Date.now()+86400000).toISOString(),timeZone:'Europe/Madrid'})});
+      return {status:response.status,body:await response.json()};
+    },{path:schedulePath,title:scheduleTitle});
+    assert.ok(createSchedule.status>=200&&createSchedule.status<300,JSON.stringify(createSchedule));
+    const schedules=await page.evaluate(async path=>{
+      const r=await fetch(path);return {status:r.status,body:await r.json()};
+    },schedulePath);
+    assert.equal(schedules.status,200);
+    const reminder=schedules.body.find(row=>row.title===scheduleTitle);
+    assert.ok(reminder,'scheduled reminder must be persisted');
+    assert.equal(reminder.timeZone,'Europe/Madrid');
+    try{
+      const loads=Promise.all(['/api/schedules','/api/tasks'].map(path=>page.waitForResponse(r=>new URL(r.url()).pathname===mount+path&&r.request().method()==='GET')));
+      await page.goto(base+mount+'/tasks');
+      for(const response of await loads)assert.equal(response.status(),200);
+      await page.getByText(scheduleTitle,{exact:true}).first().waitFor({timeout:30000});
+      assert.equal(new URL(page.url()).pathname,mount+'/tasks');
+      const history=await page.evaluate(async ({prefix,id})=>{
+        const r=await fetch(prefix+'/api/schedule-runs?scheduleId='+encodeURIComponent(id)+'&limit=10');
+        return {status:r.status,body:await r.json()};
+      },{prefix:mount,id:reminder.id});
+      assert.equal(history.status,200);
+      const disabled=await page.evaluate(async ({path,id})=>{
+        const r=await fetch(path+'/'+id,{method:'PATCH',headers:{'content-type':'application/json','x-nod-ingress-request':'1'},body:JSON.stringify({enabled:false})});
+        return r.status;
+      },{path:schedulePath,id:reminder.id});
+      assert.ok(disabled>=200&&disabled<300);
+      const list=await page.evaluate(async path=>(await fetch(path)).json(),schedulePath);
+      assert.equal(list.find(row=>row.id===reminder.id).enabled,false);
+    }finally{
+      const removed=await page.evaluate(async ({path,id})=>{
+        const r=await fetch(path+'/'+id,{method:'DELETE',headers:{'content-type':'application/json','x-nod-ingress-request':'1'}});
+        return r.status;
+      },{path:schedulePath,id:reminder.id});
+      assert.ok(removed>=200&&removed<300);
+    }
+    console.log('NOD_SCHEDULE_BROWSER_INGRESS_OK');
   }finally{await browser.close();}
 }
