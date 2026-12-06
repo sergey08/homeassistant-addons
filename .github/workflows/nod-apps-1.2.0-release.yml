@@ -1,0 +1,74 @@
+name: Publish Nod applications 1.2.0
+on:
+  pull_request:
+    paths:
+      - 'nod_native_preflight/config.yaml'
+      - 'nod_browser_preflight/config.yaml'
+      - 'nod_workspace_preflight/config.yaml'
+      - 'docs/releases/nod-apps-v1.2.0.md'
+      - '.github/workflows/nod-apps-1.2.0-release.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'nod_native_preflight/config.yaml'
+      - 'nod_browser_preflight/config.yaml'
+      - 'nod_workspace_preflight/config.yaml'
+      - '.github/workflows/nod-apps-1.2.0-release.yml'
+permissions:
+  contents: read
+concurrency:
+  group: nod-apps-stable-release-1.2.0
+  cancel-in-progress: false
+jobs:
+  verify:
+    outputs:
+      release: ${{ steps.versions.outputs.release }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: test -s docs/releases/nod-apps-v1.2.0.md
+      - name: Check manifests
+        id: versions
+        run: |
+          python - <<'PY'
+          import os, yaml
+          apps = [yaml.safe_load(open(f"nod_{role}_preflight/config.yaml"))
+                  for role in ("native", "browser", "workspace")]
+          versions = {app["version"] for app in apps}
+          if versions == {"1.2.0"}:
+              assert all(app["stage"] == "stable" for app in apps)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("release=" + str(versions == {"1.2.0"}).lower(), file=out)
+          PY
+  publish:
+    needs: verify
+    if: needs.verify.outputs.release == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'sergey08/homeassistant-addons'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify published image contents and create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for worker in server browser workspace; do
+            image="ghcr.io/sergey08/nod-$worker-amd64:1.2.0"
+            docker pull "$image"
+            revision=$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")
+            [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+            role="$worker"
+            if [ "$role" = server ]; then role=native; fi
+            test "$(git rev-parse "$revision:nod_${role}_preflight")" = "$(git rev-parse "HEAD:nod_${role}_preflight")"
+          done
+          if git rev-parse --verify --quiet refs/tags/nod-apps-v1.2.0 >/dev/null; then
+            echo "The 1.2.0 tag already exists; refusing to replace it."
+            exit 1
+          fi
+          gh release create nod-apps-v1.2.0 --target "$GITHUB_SHA" --latest=false --title "Nod applications 1.2.0" --notes-file docs/releases/nod-apps-v1.2.0.md

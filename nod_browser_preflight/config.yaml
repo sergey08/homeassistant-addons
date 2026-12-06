@@ -1,5 +1,5 @@
 name: "Nod Browser"
-version: "1.2.0-beta.1"
+version: "1.2.0"
 slug: "nod_browser_preflight"
 image: "ghcr.io/sergey08/nod-browser-{arch}"
 description: "Isolated browser worker for Nod"
@@ -10,7 +10,7 @@ startup: application
 boot: manual
 init: false
 stdin: true
-stage: experimental
+stage: stable
 host_network: false
 host_pid: false
 host_ipc: false

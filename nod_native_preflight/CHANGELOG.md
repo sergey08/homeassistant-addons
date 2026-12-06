@@ -1,5 +1,15 @@
 # Changelog / Historial de cambios
 
+## 1.2.0
+
+### English
+
+- Update upstream to 0.10.8; retain existing Ingress and MCP fixes, correct interactive answer cards and phone offer responses and logos.
+
+### Español
+
+- Actualiza Nod original a 0.10.8; mantiene las correcciones Ingress y MCP, corrige tarjetas interactivas y respuestas y logotipos de la oferta al móvil.
+
 ## 1.2.0-beta.3
 
 ### English

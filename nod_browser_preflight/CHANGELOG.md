@@ -1,5 +1,15 @@
 # Changelog / Historial de cambios
 
+## 1.2.0
+
+### English
+
+- Update upstream to 0.10.8 with coordinated Server compatibility and existing worker isolation.
+
+### Español
+
+- Actualiza Nod original a 0.10.8 con compatibilidad coordinada con Server y aislamiento existente.
+
 ## 1.2.0-beta.1
 
 ### English

@@ -32,9 +32,9 @@ Install Nod Server and any optional apps manually from the [Nod app catalog](htt
 - **Nod Browser** handles browsing and screenshots in an isolated worker.
 - **Nod Workspace** runs code and creates downloadable documents in an isolated worker.
 
-Nod for Home Assistant runs on Home Assistant OS on `amd64`. Enable **Start on boot** on each app you use and manage app updates in **Settings → Apps**. [Stable release 1.1.1](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.1.1)
+Nod for Home Assistant runs on Home Assistant OS on `amd64`. Enable **Start on boot** on each app you use and manage app updates in **Settings → Apps**. [Stable release 1.2.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.2.0)
 
-Nod Server 1.1.1 fixes custom MCP connections through Ingress (HTTP 405 and 404). In **Apps → Connect MCP**, enter the MCP URL, select **Access token** when required, then enter the account name and token in the private dialog. Browser, Workspace and the Nod integration remain compatible at 1.1.0; only Server needs updating. Never share credentials in screenshots or issue reports.
+Version 1.2.0 updates all three Nod apps to upstream [0.10.8](https://github.com/n8n-io/nod/releases/tag/nod-v0.10.8), with fixes for interactive answer cards, phone delivery offers and channel logos under Ingress. The existing Nod integration 1.1.0 remains compatible. Back up your installed Nod apps before upgrading in place; do not uninstall. Update Browser and Workspace if installed, then Server. Custom MCP connections continue to use **Apps → Connect MCP** and the private credential dialog. Never share credentials in screenshots or issue reports.
 
 ### Integrations and dashboard cards
 
@@ -85,9 +85,9 @@ Instala Nod Server y las aplicaciones opcionales manualmente desde el [catálogo
 - **Nod Browser** navega y hace capturas en un proceso aislado.
 - **Nod Workspace** ejecuta código y crea documentos descargables en un proceso aislado.
 
-Nod para Home Assistant funciona en Home Assistant OS sobre `amd64`. Activa **Iniciar en el arranque** en cada aplicación que uses y actualízalas desde **Configuración → Aplicaciones**. [Versión estable 1.1.1](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.1.1)
+Nod para Home Assistant funciona en Home Assistant OS sobre `amd64`. Activa **Iniciar en el arranque** en cada aplicación que uses y actualízalas desde **Configuración → Aplicaciones**. [Versión estable 1.2.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.2.0)
 
-Nod Server 1.1.1 corrige las conexiones MCP personalizadas mediante Ingress (HTTP 405 y 404). En **Apps → Connect MCP**, introduce la URL MCP, selecciona **Access token** cuando corresponda y después introduce el nombre de cuenta y el token en el diálogo privado. Browser, Workspace y la integración Nod siguen siendo compatibles en 1.1.0; solo es necesario actualizar Server. No compartas credenciales en capturas ni incidencias.
+La versión 1.2.0 actualiza las tres aplicaciones Nod a la versión original [0.10.8](https://github.com/n8n-io/nod/releases/tag/nod-v0.10.8), con correcciones de tarjetas de respuesta, ofertas de envío al móvil y logotipos de canales mediante Ingress. La integración Nod 1.1.0 sigue siendo compatible. Haz una copia de seguridad de las aplicaciones Nod instaladas antes de actualizar sin desinstalar. Actualiza Browser y Workspace si están instalados, y después Server. Las conexiones MCP personalizadas siguen utilizando **Apps → Connect MCP** y el diálogo privado de credenciales. No compartas credenciales en capturas ni incidencias.
 
 ### Integraciones y tarjetas para el panel
 
