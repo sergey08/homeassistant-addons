@@ -72,6 +72,20 @@ if(process.argv[2]==='relay'){
     assert.ok(list.rows.some(row=>row.accountName==='CI browser account'));
     assert.ok(!JSON.stringify(list.rows).includes(key));
     console.log('NOD_MANUAL_MCP_BROWSER_INGRESS_OK');
+    // Actual bundled SVGs must be available to Chromium through the mount.
+    for(const channel of ['telegram','whatsapp']){
+      const path=mount+'/logos/'+channel+'.svg';
+      const response=await page.request.get(base+path);
+      assert.equal(response.status(),200);
+      assert.match(response.headers()['content-type'],/image\/svg\+xml/);
+      const loaded=await page.evaluate(async path=>{
+        const image=new Image();image.src=path;
+        await image.decode();
+        return image.naturalWidth>0&&image.naturalHeight>0;
+      },path);
+      assert.ok(loaded,'channel logo must decode under Ingress: '+channel);
+    }
+    console.log('NOD_PHONE_OFFER_LOGOS_OK');
 
     // Exercise actual schedule CRUD through the same mounted UI and backend.
     // Future-only fixture: no model calls, no notification delivery.

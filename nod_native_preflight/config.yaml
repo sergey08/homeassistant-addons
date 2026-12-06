@@ -1,5 +1,5 @@
 name: "Nod Server"
-version: "1.2.0-beta.2"
+version: "1.2.0-beta.3"
 slug: "nod_native_preflight"
 image: "ghcr.io/sergey08/nod-server-{arch}"
 description: "Nod server for Home Assistant with Ingress and persistent storage"
