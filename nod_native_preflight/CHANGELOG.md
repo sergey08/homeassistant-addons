@@ -1,5 +1,17 @@
 # Changelog / Historial de cambios
 
+## 1.2.1-beta.3
+
+### English
+
+- Restore the local diagnostic preview and exact, user-initiated bug report routes in Home Assistant Ingress. Keep the existing administrator, account, UUID and write-marker validation. No automatic report submission.
+- Improve Workspace file error diagnostics without exposing paths or changing resource safeguards. Extend the combined runtime fixture to real attachment-like filenames and binary content in chat and tasks.
+
+### Español
+
+- Recupera la vista previa local de diagnóstico y las rutas concretas de informes iniciados por el usuario mediante Ingress. Conserva los controles de administrador, cuenta, UUID y marcador de escritura. Sin envío automático de informes.
+- Mejora el diagnóstico de errores de archivo de Workspace sin exponer rutas ni cambiar las protecciones de recursos. Amplía la prueba conjunta con nombres de adjuntos y contenido binario en chat y tareas.
+
 ## 1.2.1-beta.2
 
 ### English

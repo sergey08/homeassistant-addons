@@ -27,6 +27,21 @@ const agent={
       resumed:false,abort(){},dispose(){},
       async prompt(){
         try{
+          // Exercise the same remote binary staging used for user uploads in
+          // ordinary chat as well as in tasks. The helper is independent of models.
+          const attachmentName=randomUUID()+'-Screenshot prueba á.png';
+          const attachmentBytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=','base64');
+          await workspace.writeArtifact(options.threadId,attachmentName,attachmentBytes);
+          assert.deepEqual(Buffer.from(await workspace.readArtifact(options.threadId,attachmentName,attachmentBytes.length)),attachmentBytes);
+          const larger=Buffer.alloc(2*1024*1024+31,0xa7);
+          const largerName='uploads/'+randomUUID()+'-documento.bin';
+          await workspace.writeArtifact(options.threadId,largerName,larger);
+          assert.deepEqual(Buffer.from(await workspace.readArtifact(options.threadId,largerName,larger.length)),larger);
+          // The file path is relative to the thread root; unicode and spaces
+          // must survive the authenticated command transport.
+          await assert.rejects(workspace.readArtifact(options.threadId,attachmentName+'.missing',1024),/No file exists/);
+          await assert.rejects(workspace.readArtifact(options.threadId,attachmentName,1),/larger than the allowed size/);
+          console.log(taskMode?'NOD_RUNTIME_TASK_ATTACHMENT_OK':'NOD_RUNTIME_CHAT_ATTACHMENT_OK');
           if(taskMode){
             const sandbox=createSandbox(options.workspace,'Europe/Madrid');
             const bash=sandbox.find(tool=>tool.name==='bash');
