@@ -3,8 +3,8 @@
   "tag": "nod-v0.10.8",
   "revision": "c3771194929c3579e9d57acdf2145a773ab3fda0",
   "migrationBaseline": {
-    "serverVersion": "1.1.1",
-    "releaseTag": "nod-apps-v1.1.1",
-    "releaseCommit": "681e11efb761386117115756238f9d39fe41dfbb"
+    "serverVersion": "1.2.0",
+    "releaseTag": "nod-apps-v1.2.0",
+    "releaseCommit": "f5a478a9a31abce1d84cf98b4a57c544d0aa43a9"
   }
 }

@@ -167,6 +167,73 @@ async function serveConnectorBridge(req, res, port = 4310) {
   upstream.end(body);
 }
 
+// Only this exact route accepts multipart. Upstream validates message schema,
+// owner/thread, audio MIME, one file (25 MiB) and one JSON field (8 MiB).
+// Bound the whole body including multipart overhead, including chunked uploads.
+const audioPath = '/api/messages/audio';
+const audioBodyLimit = 34 * 1024 * 1024;
+async function serveAudioMessage(req, res, port = 4310) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, {Allow:'POST'}).end();
+    return;
+  }
+  const type = req.headers['content-type'];
+  const length = req.headers['content-length'];
+  if (req.headers['x-nod-ingress-request'] !== '1' ||
+      typeof type !== 'string' ||
+      !/^multipart\/form-data;\s*boundary=(?:[A-Za-z0-9'()+_,.\/:=?-]{1,70}|"[A-Za-z0-9'()+_,.\/:=?-]{1,70}")$/i.test(type)) {
+    res.writeHead(403).end();
+    return;
+  }
+  if (length !== undefined && (!/^\d{1,10}$/.test(length) || Number(length) > audioBodyLimit)) {
+    res.writeHead(413, {'Connection':'close'}).end();
+    return;
+  }
+  // Collect only bounded input before dispatch, so an oversized/truncated upload
+  // cannot cause a partial message submission. Never persist or log audio here.
+  const chunks = [];
+  let size = 0;
+  try {
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > audioBodyLimit) {
+        res.writeHead(413, {'Connection':'close'}).end();
+        return;
+      }
+      chunks.push(chunk);
+    }
+  } catch {
+    if (!res.destroyed) res.writeHead(400).end();
+    return;
+  }
+  if (res.destroyed) return;
+  if (!size || (length !== undefined && size !== Number(length))) {
+    res.writeHead(400).end();
+    return;
+  }
+  const headers = {Host:upstreamHost, Cookie:backendCookie, 'Content-Type':type, 'Content-Length':size};
+  if (req.headers['x-nod-account']) headers['X-Nod-Account'] = req.headers['x-nod-account'];
+  const upstream = http.request({
+    hostname:'127.0.0.1', port, path:audioPath, method:'POST', headers,
+  }, reply => {
+    if (reply.headers['content-type']?.split(';')[0] !== 'application/json') {
+      reply.resume();
+      res.writeHead(502).end();
+      return;
+    }
+    res.writeHead(reply.statusCode, {'Content-Type':'application/json','Cache-Control':'no-store'});
+    pipeline(reply,res,()=>{});
+  });
+  res.once('close',()=>upstream.destroy());
+  upstream.setTimeout(125000,()=>upstream.destroy(new Error('Audio request timeout')));
+  upstream.on('error',()=>{
+    if(!res.headersSent&&!res.destroyed)res.writeHead(502).end();
+    else if(!res.destroyed)res.destroy();
+  });
+  for (const chunk of chunks) upstream.write(chunk);
+  upstream.end();
+}
+
 const uiFiles = new Set(['/', '/theme-init.js', '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png']);
 function isPanelRead(path) {
   return uiFiles.has(path) || isBundleAsset(path) || isBundledLogo(path) || isAppIcon(path) || path === '/api/session';
@@ -394,6 +461,10 @@ const server = http.createServer((req, res) => {
   }
   if (!supervisorAdmin(req)) {
     res.writeHead(403).end('Home Assistant administrator session required');
+    return;
+  }
+  if (req.url === audioPath) {
+    void serveAudioMessage(req,res).catch(()=>{if(!res.headersSent&&!res.destroyed)res.writeHead(502).end();else if(!res.destroyed)res.destroy();});
     return;
   }
   if (isConnectorBridge(req.url)) {

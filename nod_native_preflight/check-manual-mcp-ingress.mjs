@@ -100,4 +100,38 @@ if(process.argv[2]==='serve'){
     assert.equal((await response.json()).ok,true);
   }
   console.log('NOD_PHONE_OFFER_INGRESS_OK');
+  // Actual audio multipart handler, no real model or speech provider.
+  const audio='/api/messages/audio';
+  const wav=Buffer.alloc(46);
+  wav.write('RIFF',0);wav.writeUInt32LE(38,4);wav.write('WAVEfmt ',8);
+  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);
+  wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);
+  wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(2,40);
+  const form=(mime='audio/wav',message='{}')=>{
+    const f=new FormData();f.append('message',message);
+    f.append('file',new Blob([wav],{type:mime}),'ci.wav');return f;
+  };
+  const upload=(path=audio,headers=marked,body=form(),method='POST')=>
+    fetch(base+path,{method,headers,body,signal:AbortSignal.timeout(60000)});
+  for(const headers of [{},{...marked,'x-remote-user-groups':'system-users'},admin])
+    assert.equal((await upload(audio,headers)).status,403);
+  assert.equal((await upload(audio,{...marked,'x-nod-account':'wrong-account'})).status,401);
+  assert.equal((await request(audio,'POST',{})).status,403);
+  assert.equal((await upload(audio,{...marked,'content-type':'multipart/form-data'})).status,403);
+  assert.equal((await upload(audio+'/extra')).status,405);
+  assert.equal((await upload(audio+'%2f')).status,405);
+  assert.equal((await upload(audio+'?other=1')).status,405);
+  assert.equal((await upload(audio,marked,form(),'PUT')).status,405);
+  assert.equal((await request(audio)).status,405);
+  assert.equal((await upload(create,marked,form())).status,403);
+  const invalidMime=await upload(audio,marked,form('text/plain'));
+  assert.equal(invalidMime.status,400);
+  assert.equal((await invalidMime.json()).error,'Choose an audio recording.');
+  const invalidDetails=await upload(audio,marked,form('audio/wav','not json'));
+  assert.equal(invalidDetails.status,400);
+  assert.equal((await invalidDetails.json()).error,'Check the voice message details.');
+  const parsed=await upload();
+  assert.equal(parsed.status,400);
+  assert.equal((await parsed.json()).error,'Check the supplied values.');
+  console.log('NOD_AUDIO_MESSAGE_INGRESS_OK');
 }

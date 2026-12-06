@@ -4,10 +4,12 @@
 
 ### English
 
+- Fix HTTP 405 when sending recorded voice messages through Ingress. Restrict multipart upload to the exact audio route and preserve upstream audio validation, administrator, account and write-marker checks.
 - Recover the authenticated Home Assistant Ingress UI after an expired or rejected session with bounded session-only retries and a manual reconnect option, instead of displaying the internal server token form. Keep standalone access and all server-side authorization unchanged.
 
 ### Español
 
+- Corrige HTTP 405 al enviar mensajes grabados mediante Ingress. Limita la carga multipart a la ruta exacta de audio y conserva la validación original y los controles de administrador, cuenta y marcador de escritura.
 - Recupera la interfaz autenticada de Ingress tras una sesión caducada o rechazada mediante reintentos limitados de consulta de sesión y una opción manual, sin mostrar el formulario de token interno. Conserva el acceso independiente y todos los controles de autorización del servidor.
 
 ## 1.2.0

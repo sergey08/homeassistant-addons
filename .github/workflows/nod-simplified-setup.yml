@@ -236,7 +236,9 @@ jobs:
           (github.event.pull_request.head.ref == 'fix/nod-phone-offer-1.2.0-beta.3' &&
           github.event.pull_request.number == 172) ||
           (github.event.pull_request.head.ref == 'release/nod-1.2.0-stable' &&
-          github.event.pull_request.number == 173))
+          github.event.pull_request.number == 173) ||
+          (github.event.pull_request.head.ref == 'fix/nod-ingress-session-recovery-1.2.1-beta.1' &&
+          github.event.pull_request.number == 174))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -251,6 +253,7 @@ jobs:
             171) [[ "$version" == "1.2.0-beta.2" ]] ;;
             172) [[ "$version" == "1.2.0-beta.3" ]] ;;
             173) [[ "$version" == "1.2.0" ]] ;;
+            174) [[ "$version" == "1.2.1-beta.1" ]] ;;
             *) exit 1 ;;
           esac
           if [[ '${{ github.event.pull_request.number }}' == '170' ]]; then
