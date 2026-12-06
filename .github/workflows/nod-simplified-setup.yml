@@ -7,6 +7,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'nod_native_preflight/**'
+      - 'nod-upstream.json'
+      - 'scripts/test-nod-upstream-migration.sh'
       - '.github/workflows/nod-simplified-setup.yml'
 permissions:
   contents: read
@@ -208,7 +210,12 @@ jobs:
           stop
 
       - name: Verify upgrade and backup restoration from current stable
-        run: bash scripts/test-nod-upstream-migration.sh 1.1.1 nod-apps-v1.1.1 nod-server:candidate
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./nod-upstream.json').migrationBaseline.serverVersion")
+          tag=$(node -p "require('./nod-upstream.json').migrationBaseline.releaseTag")
+          commit=$(node -p "require('./nod-upstream.json').migrationBaseline.releaseCommit")
+          bash scripts/test-nod-upstream-migration.sh "$version" "$tag" "$commit" nod-server:candidate
 
       - name: Publish only the validated image
         if: >-
