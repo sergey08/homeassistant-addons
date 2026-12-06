@@ -150,4 +150,44 @@ if(process.argv[2]==='serve'){
   });
   assert.equal(chunked,413);
   console.log('NOD_AUDIO_MESSAGE_INGRESS_OK');
+  const files='/api/uploads';
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=','base64');
+  const fileForm=(bytes=png,name='ci-image.png',mime='image/png')=>{
+    const f=new FormData();f.append('file',new Blob([bytes],{type:mime}),name);return f;
+  };
+  for(const headers of [{},{...marked,'x-remote-user-groups':'system-users'},admin])
+    assert.equal((await upload(files,headers,fileForm())).status,403);
+  assert.equal((await upload(files,{...marked,'x-nod-account':'wrong-account'},fileForm())).status,401);
+  assert.equal((await request(files,'POST',{})).status,403);
+  assert.equal((await upload(files+'/extra',marked,fileForm())).status,405);
+  assert.equal((await upload(files+'%2f',marked,fileForm())).status,405);
+  assert.equal((await upload(files+'?x=1',marked,fileForm())).status,405);
+  assert.equal((await upload(files,marked,fileForm(),'PUT')).status,405);
+  assert.equal((await request(files)).status,405);
+  const ids=[];
+  for(const [bytes,name,mime] of [[png,'ci-image.png','image/png'],[Buffer.from('Synthetic attachment test'),'ci-file.txt','text/plain']]){
+    const response=await upload(files,marked,fileForm(bytes,name,mime));
+    assert.equal(response.status,200,'attachment upload must reach storage');
+    const artifact=await response.json();
+    assert.match(artifact.id,/^[a-f0-9-]{36}$/);
+    assert.equal(artifact.name,name);assert.equal(artifact.mimeType,mime);assert.equal(artifact.size,bytes.length);
+    assert.equal(artifact.url,'/api/artifacts/'+artifact.id);
+    const downloaded=await request(artifact.url);
+    assert.equal(downloaded.status,200);
+    assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()),bytes);
+    ids.push(artifact.id);
+  }
+  const renew=files+'/renew';
+  assert.equal((await request(renew,'POST',{ids},admin)).status,403);
+  assert.equal((await request(renew,'POST',{ids},{...marked,'x-nod-account':'wrong-account'})).status,401);
+  assert.equal((await upload(renew,marked,fileForm())).status,403);
+  const renewed=await request(renew,'POST',{ids});
+  assert.equal(renewed.status,200);
+  assert.deepEqual((await renewed.json()).map(x=>x.id).sort(),ids.sort());
+  const fileOversize=await new Promise((resolve,reject)=>{
+    const req=rawRequest(base+files,{method:'POST',headers:{...marked,'content-type':'multipart/form-data; boundary=ci-limit','content-length':91*1024*1024+1}},res=>{res.resume();resolve(res.statusCode);});
+    req.on('error',reject);req.end();
+  });
+  assert.equal(fileOversize,413);
+  console.log('NOD_ATTACHMENT_UPLOAD_INGRESS_OK');
 }

@@ -167,14 +167,19 @@ async function serveConnectorBridge(req, res, port = 4310) {
   upstream.end(body);
 }
 
-// Only this exact route accepts multipart. Upstream validates message schema,
-// owner/thread, audio MIME, one file (25 MiB) and one JSON field (8 MiB).
-// Bound the whole body including multipart overhead, including chunked uploads.
-const audioPath = '/api/messages/audio';
-const audioBodyLimit = 34 * 1024 * 1024;
-let activeAudioUploads = 0;
-const maxAudioUploads = 2;
-async function serveAudioMessage(req, res, port = 4310) {
+// Only two exact routes accept multipart. Upstream validates the audio schema,
+// thread, MIME and 25 MiB file/8 MiB metadata limits, or the 90 MiB attachment
+// limit. The envelope includes bounded overhead and supports chunked ingress.
+// Reserve worst-case body size before reading; prevent unbounded concurrency.
+const multipartLimits = new Map([
+  ['/api/messages/audio', 34 * 1024 * 1024],
+  ['/api/uploads', 91 * 1024 * 1024],
+]);
+let reservedMultipartBytes = 0;
+let activeMultipartUploads = 0;
+const maxMultipartBytes = 128 * 1024 * 1024;
+async function serveMultipart(req, res, port = 4310) {
+  const bodyLimit = multipartLimits.get(req.url);
   if (req.method !== 'POST') {
     res.writeHead(405, {Allow:'POST'}).end();
     return;
@@ -187,17 +192,20 @@ async function serveAudioMessage(req, res, port = 4310) {
     res.writeHead(403).end();
     return;
   }
-  if (length !== undefined && (!/^\d{1,10}$/.test(length) || Number(length) > audioBodyLimit)) {
+  if (length !== undefined && (!/^\d{1,10}$/.test(length) || Number(length) > bodyLimit)) {
     res.writeHead(413, {'Connection':'close'}).end();
     return;
   }
-  if (activeAudioUploads >= maxAudioUploads) {
-    res.writeHead(429, {'Connection':'close','Content-Type':'application/json'}).end(JSON.stringify({error:'Too many audio uploads. Try again.'}));
+  if (activeMultipartUploads >= 2 || reservedMultipartBytes + bodyLimit > maxMultipartBytes) {
+    res.writeHead(429, {'Connection':'close','Content-Type':'application/json'}).end(JSON.stringify({error:'Too many uploads. Try again.'}));
     return;
   }
-  activeAudioUploads++;
+  activeMultipartUploads++;
+  reservedMultipartBytes += bodyLimit;
   let released = false;
-  const release = () => { if (!released) { released = true; activeAudioUploads--; } };
+  const release = () => {
+    if (!released) { released = true; activeMultipartUploads--; reservedMultipartBytes -= bodyLimit; }
+  };
   res.once('finish',release);
   res.once('close',release);
   // Collect only bounded input before dispatch, so an oversized/truncated upload
@@ -207,7 +215,7 @@ async function serveAudioMessage(req, res, port = 4310) {
   try {
     for await (const chunk of req.iterator({destroyOnReturn:false})) {
       size += chunk.length;
-      if (size > audioBodyLimit) {
+      if (size > bodyLimit) {
         res.writeHead(413, {'Connection':'close'}).end();
         return;
       }
@@ -225,7 +233,7 @@ async function serveAudioMessage(req, res, port = 4310) {
   const headers = {Host:upstreamHost, Cookie:backendCookie, 'Content-Type':type, 'Content-Length':size};
   if (req.headers['x-nod-account']) headers['X-Nod-Account'] = req.headers['x-nod-account'];
   const upstream = http.request({
-    hostname:'127.0.0.1', port, path:audioPath, method:'POST', headers,
+    hostname:'127.0.0.1', port, path:req.url, method:'POST', headers,
   }, reply => {
     if (reply.headers['content-type']?.split(';')[0] !== 'application/json') {
       reply.resume();
@@ -236,7 +244,7 @@ async function serveAudioMessage(req, res, port = 4310) {
     pipeline(reply,res,()=>{});
   });
   res.once('close',()=>upstream.destroy());
-  upstream.setTimeout(125000,()=>upstream.destroy(new Error('Audio request timeout')));
+  upstream.setTimeout(125000,()=>upstream.destroy(new Error('Upload request timeout')));
   upstream.on('error',()=>{
     if(!res.headersSent&&!res.destroyed)res.writeHead(502).end();
     else if(!res.destroyed)res.destroy();
@@ -311,6 +319,8 @@ const chatWrites = new Set(['/api/messages', '/api/account/welcome', '/api/onboa
 const settingsRoutes = [
   // Phone delivery offer: only the upstream choice endpoint, not arbitrary channel APIs.
   ['POST', /^\/api\/phone-offer$/],
+  // Only JSON renewal of already uploaded, owner-scoped artifacts.
+  ['POST', /^\/api\/uploads\/renew$/],
   // Interactive answer cards: upstream validates UUID, owner, thread and state.
   ['POST', /^\/api\/interactions\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/(?:select|dismiss)$/],
   ['POST', /^\/api\/messages\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/dismiss$/],
@@ -475,8 +485,8 @@ const server = http.createServer((req, res) => {
     res.writeHead(403).end('Home Assistant administrator session required');
     return;
   }
-  if (req.url === audioPath) {
-    void serveAudioMessage(req,res).catch(()=>{if(!res.headersSent&&!res.destroyed)res.writeHead(502).end();else if(!res.destroyed)res.destroy();});
+  if (multipartLimits.has(req.url)) {
+    void serveMultipart(req,res).catch(()=>{if(!res.headersSent&&!res.destroyed)res.writeHead(502).end();else if(!res.destroyed)res.destroy();});
     return;
   }
   if (isConnectorBridge(req.url)) {
