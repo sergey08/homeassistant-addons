@@ -90,9 +90,13 @@ if(process.argv[2]==='relay'){
     assert.ok(reminder,'scheduled reminder must be persisted');
     assert.equal(reminder.timeZone,'Europe/Madrid');
     try{
-      const loads=Promise.all(['/api/schedules','/api/tasks'].map(path=>page.waitForResponse(r=>new URL(r.url()).pathname===mount+path&&r.request().method()==='GET')));
-      await page.goto(base+mount+'/tasks');
-      for(const response of await loads)assert.equal(response.status(),200);
+      // Ingress intentionally serves the application shell only at its root.
+      // Use the real SPA navigation instead of a direct deep-link HTTP request.
+      await page.setViewportSize({width:1280,height:900});
+      const scheduled=page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Scheduled',exact:true});
+      await scheduled.waitFor({timeout:15000});
+      await scheduled.click();
+      await page.waitForURL(url=>url.pathname===mount+'/tasks',{timeout:15000});
       await page.getByText(scheduleTitle,{exact:true}).first().waitFor({timeout:30000});
       assert.equal(new URL(page.url()).pathname,mount+'/tasks');
       const history=await page.evaluate(async ({prefix,id})=>{
@@ -107,12 +111,16 @@ if(process.argv[2]==='relay'){
       assert.ok(disabled>=200&&disabled<300);
       const list=await page.evaluate(async path=>(await fetch(path)).json(),schedulePath);
       assert.equal(list.find(row=>row.id===reminder.id).enabled,false);
+    }catch(error){
+      console.error('Schedule UI regression failed at',page.url(),error);
+      throw error;
     }finally{
-      const removed=await page.evaluate(async ({path,id})=>{
-        const r=await fetch(path+'/'+id,{method:'DELETE',headers:{'content-type':'application/json','x-nod-ingress-request':'1'}});
-        return r.status;
-      },{path:schedulePath,id:reminder.id});
-      assert.ok(removed>=200&&removed<300);
+      // Use the fixed relay URL even if navigation left the app. Preserve the
+      // original assertion in the log if cleanup also fails.
+      const removed=await page.request.delete(base+schedulePath+'/'+reminder.id,{
+        headers:{'content-type':'application/json','x-nod-ingress-request':'1'}
+      });
+      assert.ok(removed.ok(),'reminder cleanup HTTP '+removed.status());
     }
     console.log('NOD_SCHEDULE_BROWSER_INGRESS_OK');
   }finally{await browser.close();}
