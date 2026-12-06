@@ -84,4 +84,20 @@ if(process.argv[2]==='serve'){
     assert.equal((await response.json()).code,code);
   }
   console.log('NOD_INTERACTION_INGRESS_ROUTES_OK');
+  // Phone offer API, isolated synthetic owner. Selecting a channel only records
+  // the offer response; actual channel setup is a separate user action.
+  const offer='/api/phone-offer';
+  for(const headers of [{},{...marked,'x-remote-user-groups':'system-users'},admin,{...marked,'content-type':'text/plain'}])
+    assert.equal((await request(offer,'POST',{choice:'not_now'},headers)).status,403);
+  assert.equal((await request(offer,'POST',{choice:'not_now'},{...marked,'x-nod-account':'wrong-account'})).status,401);
+  assert.equal((await request(offer,'PUT',{choice:'not_now'})).status,405);
+  assert.equal((await request(offer+'/extra','POST',{choice:'not_now'})).status,405);
+  assert.equal((await request(offer+'%2f','POST',{choice:'not_now'})).status,405);
+  assert.equal((await request(offer,'POST',{choice:'invalid'})).status,400);
+  for(const choice of ['telegram','whatsapp','not_now']){
+    const response=await request(offer,'POST',{choice});
+    assert.equal(response.status,200,'phone offer choice '+choice);
+    assert.equal((await response.json()).ok,true);
+  }
+  console.log('NOD_PHONE_OFFER_INGRESS_OK');
 }

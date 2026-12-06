@@ -1,5 +1,17 @@
 # Changelog / Historial de cambios
 
+## 1.2.0-beta.3
+
+### English
+
+- Fix Telegram and WhatsApp logos in the phone delivery offer under Ingress, and HTTP 405 when answering the offer. Keep the existing administrator, account and write-marker guards. No automatic channel pairing.
+- Browser and Workspace remain on 1.2.0-beta.1.
+
+### Español
+
+- Corrige los logotipos de Telegram y WhatsApp en la oferta de envío al móvil mediante Ingress y el HTTP 405 al responder. Mantiene los controles de administrador, cuenta y marcador de escritura. No configura canales automáticamente.
+- Browser y Workspace permanecen en 1.2.0-beta.1.
+
 ## 1.2.0-beta.2
 
 ### English

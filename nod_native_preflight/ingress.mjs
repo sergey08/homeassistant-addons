@@ -230,6 +230,8 @@ const chatWrites = new Set(['/api/messages', '/api/account/welcome', '/api/onboa
 // Explicit method/path pairs for the pinned upstream UI. Never proxy webhooks.
 // Vault reveal operations retain upstream authorization and require the Ingress write marker.
 const settingsRoutes = [
+  // Phone delivery offer: only the upstream choice endpoint, not arbitrary channel APIs.
+  ['POST', /^\/api\/phone-offer$/],
   // Interactive answer cards: upstream validates UUID, owner, thread and state.
   ['POST', /^\/api\/interactions\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/(?:select|dismiss)$/],
   ['POST', /^\/api\/messages\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/dismiss$/],
