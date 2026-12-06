@@ -1,5 +1,17 @@
 # Changelog / Historial de cambios
 
+## 1.2.1-beta.4
+
+### English
+
+- Allow a standalone, already-transcribed voice request to continue if the confirmed Workspace file copy fails. Retain the original recording and transcript, do not claim a missing workspace path, and preserve cancellation and all access controls.
+- Classify Workspace helper failures without exposing raw output or private paths. Add regression checks for PCM WAV staging, repeated writes and the narrow fallback policy.
+
+### Español
+
+- Permite continuar una petición de voz individual ya transcrita si falla la copia confirmada a Workspace. Conserva la grabación original y la transcripción, sin anunciar rutas inexistentes ni alterar cancelación o permisos.
+- Clasifica los fallos de archivos de Workspace sin revelar salida sin filtrar ni rutas privadas. Añade pruebas de WAV PCM, escrituras repetidas y recuperación acotada.
+
 ## 1.2.1-beta.3
 
 ### English

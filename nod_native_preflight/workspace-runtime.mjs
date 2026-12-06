@@ -17,3 +17,14 @@ export function createHaWorkspace({workspaceRoot,container='nod-workspace-unavai
   console.log('NOD_HA_WORKSPACE_RUNTIME_CONNECTED');
   return workspace;
 }
+
+// Only the sole, already-transcribed recording in the current request can
+// continue after a confirmed file-helper failure. The original owner-scoped
+// artifact remains available to the native audio reader; never invent a path.
+export function canContinueTranscribedRecording({error,signal,transcribed,items,inputAttachments,upload}){
+  return !signal.aborted && transcribed === true &&
+    items.length === 1 && inputAttachments.length === 1 &&
+    inputAttachments[0].id === upload.id && items[0].id === upload.id &&
+    typeof upload.mime_type === 'string' && upload.mime_type.startsWith('audio/') &&
+    error instanceof Error && error.code === 'NOD_HA_WORKSPACE_WRITE_FAILED';
+}
