@@ -68,6 +68,61 @@ for (const [before, after] of [
 }
 writeFileSync(vaultPath, "import { appPath, panelPath } from '../lib/panel-path.js';\n" + vaultUi);
 
+// HA owns the Ingress session. An expired HA session is not a request for
+// the private Nod server token. Keep upstream invalidation and never retry writes.
+const sessionPath = '/app/src/web/lib/session.ts';
+let sessionUi = readFileSync(sessionPath, 'utf8');
+const sessionCatch = 'if (cause instanceof ApiError && cause.status === 401) invalidate(\'\', true);';
+if (sessionUi.split(sessionCatch).length !== 2) throw Error('Unexpected session error anchor');
+sessionUi = sessionUi.replace(sessionCatch, () =>
+  'if (cause instanceof ApiError && (cause.status === 401 || (cause.status === 403 && typeof window !== "undefined" && nodApiPath("/api/session", window.location.pathname) !== "/api/session"))) invalidate(\'\', true);');
+writeFileSync(sessionPath, "import { nodApiPath } from './nod-api-path';\n" + sessionUi);
+
+const sessionHookPath = '/app/src/web/hooks/use-session.ts';
+let sessionHook = readFileSync(sessionHookPath, 'utf8');
+const focusAnchor = "    window.addEventListener('focus', focus);";
+const cleanupAnchor = "      window.removeEventListener('focus', focus);";
+if (sessionHook.split(focusAnchor).length !== 2 || sessionHook.split(cleanupAnchor).length !== 2) throw Error('Unexpected session focus hook');
+sessionHook = sessionHook.replace(focusAnchor, () => focusAnchor + "\n    const visible = () => { if (!document.hidden && nodApiPath('/api/session', window.location.pathname) !== '/api/session') focus(); };\n    document.addEventListener('visibilitychange', visible);");
+sessionHook = sessionHook.replace(cleanupAnchor, () => cleanupAnchor + "\n      document.removeEventListener('visibilitychange', visible);");
+writeFileSync(sessionHookPath, "import { nodApiPath } from '../lib/nod-api-path';\n" + sessionHook);
+
+const recoveryApp = '/app/src/web/app.tsx';
+let recoveryUi = readFileSync(recoveryApp, 'utf8');
+const recoveryAnchor = 'function AccountApp({';
+const lockAnchor = '  if (sessionState.locked)\n    if (!desktopSettingsAvailable()) return <ServerAccess onConnected={sessionState.refresh} />;';
+if (recoveryUi.split(recoveryAnchor).length !== 2 || recoveryUi.split(lockAnchor).length !== 2) throw Error('Unexpected Ingress recovery UI anchor');
+const recoveryComponent = [
+  'function IngressReconnect({ refresh }: { refresh: () => Promise<boolean> }) {',
+  '  const spanish = navigator.language.toLowerCase().startsWith("es");',
+  '  useEffect(() => {',
+  '    let active = true;',
+  '    let timer: ReturnType<typeof setTimeout> | undefined;',
+  '    const delays = [1000, 2000, 4000, 8000];',
+  '    const next = () => {',
+  '      if (!active || !delays.length) return;',
+  '      timer = setTimeout(async () => {',
+  '        if (!active) return;',
+  '        if (!document.hidden && await refresh()) return;',
+  '        next();',
+  '      }, delays.shift());',
+  '    };',
+  '    next();',
+  '    return () => { active = false; if (timer !== undefined) clearTimeout(timer); };',
+  '  }, [refresh]);',
+  '  return <main className="initial-loading" data-nod-ingress-reconnect="true">',
+  '    <Notice>{spanish ? "Reconectando con Home Assistant…" : "Reconnecting to Home Assistant…"}</Notice>',
+  '    <p>{spanish ? "Si no se recupera la conexión, vuelve a abrir Nod desde el menú lateral de Home Assistant." : "If the connection does not recover, reopen Nod from the Home Assistant sidebar."}</p>',
+  '    <Button variant="outline" onClick={() => void refresh()}>{spanish ? "Reintentar" : "Try again"}</Button>',
+  '  </main>;',
+  '}',
+  '',
+].join('\n');
+recoveryUi = recoveryUi.replace(recoveryAnchor, () => recoveryComponent + recoveryAnchor);
+recoveryUi = recoveryUi.replace(lockAnchor, () =>
+  '  if (sessionState.locked && panelPath("/api/session") !== "/api/session") return <IngressReconnect refresh={sessionState.refresh} />;\n' + lockAnchor);
+writeFileSync(recoveryApp, recoveryUi);
+
 // Keep original Nod logo URLs under the authenticated Ingress mount.
 const logoPatches = [
   [
@@ -204,7 +259,7 @@ for (const route of ['/api/artifacts/:id/metadata', '/api/artifacts/:id']) {
 // Never intercept the public OAuth callback or require headers on direct downloads.
 const settingsGuardAnchor = "  app.addHook('preValidation', async (request) => {\n    validateRequestText([request.body, request.query, request.params]);\n  });";
 if (artifactSource.split(settingsGuardAnchor).length !== 2) throw Error('Unexpected upstream request validation hook');
-artifactSource = artifactSource.replace(settingsGuardAnchor, () => settingsGuardAnchor + "\n" + "  const accountScopedSettings = new Set([\"/api/models\",\"/api/models/keys\",\"/api/models/azure\",\"/api/models/endpoints\",\"/api/models/selection\",\"/api/models/backups\",\"/api/models/routes\",\"/api/models/connections/:id\",\"/api/models/connections/:id/refresh\",\"/api/models/oauth\",\"/api/models/oauth/status/:attempt\",\"/api/models/oauth/:attempt\",\"/api/models/oauth/complete\",\"/api/memory\",\"/api/memory/export\",\"/api/memory/notes\",\"/api/memory/import\",\"/api/memory/notes/:area/:slug\",\"/api/memory/notes/:area/:slug/archive\",\"/api/memory/archive/restore\",\"/api/memory/archive/forget\",\"/api/memory/skills/:name\",\"/api/speech\",\"/api/speech/voices/refresh\",\"/api/speech/prepare\",\"/api/speech/preview\",\"/api/preferences\",\"/api/computer-use\",\"/api/conversation/restart-context\",\"/api/apps/mcp\",\"/api/apps/mcp/:service\",\"/api/apps/discovery/:id\",\"/api/apps/discovery/:id/complete\",\"/api/apps/discovery/:id/authorize\",\"/api/interactions/:id/select\",\"/api/interactions/:id/dismiss\",\"/api/messages/:id/dismiss\",\"/api/phone-offer\"]);\n  app.addHook('preValidation', async (request, reply) => {\n    const expected = request.headers['x-nod-account'];\n    if (expected !== undefined && expected !== ownerId && accountScopedSettings.has(request.routeOptions.url ?? '')) {\n      return reply.code(401).send({ error: 'Sign in to continue.' });\n    }\n  });\n");
+artifactSource = artifactSource.replace(settingsGuardAnchor, () => settingsGuardAnchor + "\n" + "  const accountScopedSettings = new Set([\"/api/models\",\"/api/models/keys\",\"/api/models/azure\",\"/api/models/endpoints\",\"/api/models/selection\",\"/api/models/backups\",\"/api/models/routes\",\"/api/models/connections/:id\",\"/api/models/connections/:id/refresh\",\"/api/models/oauth\",\"/api/models/oauth/status/:attempt\",\"/api/models/oauth/:attempt\",\"/api/models/oauth/complete\",\"/api/memory\",\"/api/memory/export\",\"/api/memory/notes\",\"/api/memory/import\",\"/api/memory/notes/:area/:slug\",\"/api/memory/notes/:area/:slug/archive\",\"/api/memory/archive/restore\",\"/api/memory/archive/forget\",\"/api/memory/skills/:name\",\"/api/speech\",\"/api/speech/voices/refresh\",\"/api/speech/prepare\",\"/api/speech/preview\",\"/api/preferences\",\"/api/computer-use\",\"/api/conversation/restart-context\",\"/api/apps/mcp\",\"/api/apps/mcp/:service\",\"/api/apps/discovery/:id\",\"/api/apps/discovery/:id/complete\",\"/api/apps/discovery/:id/authorize\",\"/api/interactions/:id/select\",\"/api/interactions/:id/dismiss\",\"/api/messages/:id/dismiss\",\"/api/phone-offer\",\"/api/messages/audio\",\"/api/uploads\",\"/api/uploads/renew\"]);\n  app.addHook('preValidation', async (request, reply) => {\n    const expected = request.headers['x-nod-account'];\n    if (expected !== undefined && expected !== ownerId && accountScopedSettings.has(request.routeOptions.url ?? '')) {\n      return reply.code(401).send({ error: 'Sign in to continue.' });\n    }\n  });\n");
 writeFileSync(artifactServer, artifactSource);
 
  // Hosted broker connection links must retain the canonical URL for hashing/polling.

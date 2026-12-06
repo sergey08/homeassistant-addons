@@ -23,7 +23,18 @@ if(process.argv[2]==='relay'){
   const base='http://127.0.0.1:18099';
   try{
     // Bypass first-run model/email onboarding only; all MCP calls use the actual API.
+    let sessionFailure=0;
+    let failedSessionReads=0;
+    let tokenPosts=0;
+    page.on('request',req=>{
+      if(req.method()==='POST'&&new URL(req.url()).pathname===mount+'/api/access')tokenPosts++;
+    });
     await page.route('**/api/session',async route=>{
+      if(sessionFailure){
+        failedSessionReads++;
+        await route.fulfill({status:sessionFailure,contentType:'text/plain',body:'Synthetic expired Home Assistant session'});
+        return;
+      }
       const response=await route.fetch();
       const session=await response.json();
       if(session.settings)session.settings.onboardingCompleted=true;
@@ -35,6 +46,35 @@ if(process.argv[2]==='relay'){
     await page.goto(base+mount+'/');
     const open=page.getByRole('button',{name:'Connect MCP',exact:true});
     await open.waitFor({timeout:30000});
+    // Simulate Supervisor returning 401 while the HA parent renews Ingress.
+    // The real packaged UI must conceal private content and recover automatically
+    // without navigating away or asking for the internal server token.
+    const reconnect=page.locator('[data-nod-ingress-reconnect="true"]');
+    const beforeRecovery=page.url();
+    sessionFailure=401;
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await reconnect.waitFor({timeout:10000});
+    assert.equal(await open.isVisible(),false);
+    await page.waitForFunction(()=>!!document.querySelector('[data-nod-ingress-reconnect="true"]'));
+    sessionFailure=0;
+    await open.waitFor({timeout:20000});
+    assert.equal(page.url(),beforeRecovery);
+    assert.equal(tokenPosts,0);
+    // A genuine denial must not display authenticated content or send credentials.
+    sessionFailure=403;
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await reconnect.waitFor({timeout:10000});
+    const deniedReads=failedSessionReads;
+    await page.waitForTimeout(1400);
+    assert.ok(failedSessionReads>deniedReads,'bounded retry must check the actual session');
+    assert.equal(await open.isVisible(),false);
+    assert.equal(tokenPosts,0);
+    sessionFailure=0;
+    await reconnect.getByRole('button',{name:'Try again',exact:true}).click();
+    await open.waitFor({timeout:20000});
+    assert.equal(page.url(),beforeRecovery);
+    assert.equal(tokenPosts,0);
+    console.log('NOD_INGRESS_SESSION_RECOVERY_OK');
     async function begin(){
       await open.click();
       const first=page.getByRole('dialog');

@@ -100,4 +100,94 @@ if(process.argv[2]==='serve'){
     assert.equal((await response.json()).ok,true);
   }
   console.log('NOD_PHONE_OFFER_INGRESS_OK');
+  // Actual audio multipart handler, no real model or speech provider.
+  const audio='/api/messages/audio';
+  const wav=Buffer.alloc(46);
+  wav.write('RIFF',0);wav.writeUInt32LE(38,4);wav.write('WAVEfmt ',8);
+  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);
+  wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);
+  wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(2,40);
+  const form=(mime='audio/wav',message='{}')=>{
+    const f=new FormData();f.append('message',message);
+    f.append('file',new Blob([wav],{type:mime}),'ci.wav');return f;
+  };
+  const upload=(path=audio,headers=marked,body=form(),method='POST')=>
+    fetch(base+path,{method,headers,body,signal:AbortSignal.timeout(60000)});
+  for(const headers of [{},{...marked,'x-remote-user-groups':'system-users'},admin])
+    assert.equal((await upload(audio,headers)).status,403);
+  assert.equal((await upload(audio,{...marked,'x-nod-account':'wrong-account'})).status,401);
+  assert.equal((await request(audio,'POST',{})).status,403);
+  assert.equal((await upload(audio,{...marked,'content-type':'multipart/form-data'})).status,403);
+  assert.equal((await upload(audio+'/extra')).status,405);
+  assert.equal((await upload(audio+'%2f')).status,405);
+  assert.equal((await upload(audio+'?other=1')).status,405);
+  assert.equal((await upload(audio,marked,form(),'PUT')).status,405);
+  assert.equal((await request(audio)).status,405);
+  assert.equal((await upload(create,marked,form())).status,403);
+  const invalidMime=await upload(audio,marked,form('text/plain'));
+  assert.equal(invalidMime.status,400);
+  assert.equal((await invalidMime.json()).error,'Choose an audio recording.');
+  const invalidDetails=await upload(audio,marked,form('audio/wav','not json'));
+  assert.equal(invalidDetails.status,400);
+  assert.equal((await invalidDetails.json()).error,'Check the voice message details.');
+  const parsed=await upload();
+  assert.equal(parsed.status,400);
+  assert.equal((await parsed.json()).error,'Check the supplied values.');
+  // Reject over-limit declared and chunked bodies without dispatching them.
+  const {request:rawRequest}=await import('node:http');
+  const oversize=await new Promise((resolve,reject)=>{
+    const req=rawRequest(base+audio,{method:'POST',headers:{...marked,'content-type':'multipart/form-data; boundary=ci-limit','content-length':34*1024*1024+1}},res=>{res.resume();resolve(res.statusCode);});
+    req.on('error',reject);req.end();
+  });
+  assert.equal(oversize,413);
+  const chunked=await new Promise((resolve,reject)=>{
+    const req=rawRequest(base+audio,{method:'POST',headers:{...marked,'content-type':'multipart/form-data; boundary=ci-limit','transfer-encoding':'chunked'}},res=>{res.resume();resolve(res.statusCode);});
+    req.on('error',reject);
+    const block=Buffer.alloc(1024*1024);
+    let count=0;
+    function write(){while(count<35){count++;if(!req.write(block)){req.once('drain',write);return;}}req.end();}
+    write();
+  });
+  assert.equal(chunked,413);
+  console.log('NOD_AUDIO_MESSAGE_INGRESS_OK');
+  const files='/api/uploads';
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=','base64');
+  const fileForm=(bytes=png,name='ci-image.png',mime='image/png')=>{
+    const f=new FormData();f.append('file',new Blob([bytes],{type:mime}),name);return f;
+  };
+  for(const headers of [{},{...marked,'x-remote-user-groups':'system-users'},admin])
+    assert.equal((await upload(files,headers,fileForm())).status,403);
+  assert.equal((await upload(files,{...marked,'x-nod-account':'wrong-account'},fileForm())).status,401);
+  assert.equal((await request(files,'POST',{})).status,403);
+  assert.equal((await upload(files+'/extra',marked,fileForm())).status,405);
+  assert.equal((await upload(files+'%2f',marked,fileForm())).status,405);
+  assert.equal((await upload(files+'?x=1',marked,fileForm())).status,405);
+  assert.equal((await upload(files,marked,fileForm(),'PUT')).status,405);
+  assert.equal((await request(files)).status,405);
+  const ids=[];
+  for(const [bytes,name,mime] of [[png,'ci-image.png','image/png'],[Buffer.from('Synthetic attachment test'),'ci-file.txt','text/plain']]){
+    const response=await upload(files,marked,fileForm(bytes,name,mime));
+    assert.equal(response.status,200,'attachment upload must reach storage');
+    const artifact=await response.json();
+    assert.match(artifact.id,/^[a-f0-9-]{36}$/);
+    assert.equal(artifact.name,name);assert.equal(artifact.mimeType,mime);assert.equal(artifact.size,bytes.length);
+    assert.equal(artifact.url,'/api/artifacts/'+artifact.id);
+    const downloaded=await request(artifact.url);
+    assert.equal(downloaded.status,200);
+    assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()),bytes);
+    ids.push(artifact.id);
+  }
+  const renew=files+'/renew';
+  assert.equal((await request(renew,'POST',{ids},admin)).status,403);
+  assert.equal((await request(renew,'POST',{ids},{...marked,'x-nod-account':'wrong-account'})).status,401);
+  assert.equal((await upload(renew,marked,fileForm())).status,403);
+  const renewed=await request(renew,'POST',{ids});
+  assert.equal(renewed.status,200);
+  assert.deepEqual((await renewed.json()).map(x=>x.id).sort(),ids.sort());
+  const fileOversize=await new Promise((resolve,reject)=>{
+    const req=rawRequest(base+files,{method:'POST',headers:{...marked,'content-type':'multipart/form-data; boundary=ci-limit','content-length':91*1024*1024+1}},res=>{res.resume();resolve(res.statusCode);});
+    req.on('error',reject);req.end();
+  });
+  assert.equal(fileOversize,413);
+  console.log('NOD_ATTACHMENT_UPLOAD_INGRESS_OK');
 }
