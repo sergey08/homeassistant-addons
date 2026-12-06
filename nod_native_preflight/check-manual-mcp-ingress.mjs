@@ -190,4 +190,18 @@ if(process.argv[2]==='serve'){
   });
   assert.equal(fileOversize,413);
   console.log('NOD_ATTACHMENT_UPLOAD_INGRESS_OK');
+  const stop='/api/thread/stop';
+  for(const headers of [{},{...marked,'x-remote-user-groups':'system-users'},admin,{...marked,'content-type':'text/plain'}])
+    assert.equal((await request(stop,'POST',{},headers)).status,403);
+  assert.equal((await request(stop,'POST',{}, {...marked,'x-nod-account':'wrong-account'})).status,401);
+  assert.equal((await request(stop,'PUT',{})).status,405);
+  assert.equal((await request(stop,'GET')).status,404);
+  assert.equal((await request(stop+'/extra','POST',{})).status,405);
+  assert.equal((await request(stop+'%2f','POST',{})).status,405);
+  assert.equal((await upload(stop,marked,form())).status,403);
+  // No real agent or model in this isolated owner: exercise the original stop handler.
+  const stopped=await request(stop,'POST',{});
+  assert.equal(stopped.status,200);
+  assert.equal((await stopped.json()).ok,true);
+  console.log('NOD_THREAD_STOP_INGRESS_OK');
 }

@@ -319,6 +319,8 @@ const chatWrites = new Set(['/api/messages', '/api/account/welcome', '/api/onboa
 const settingsRoutes = [
   // Phone delivery offer: only the upstream choice endpoint, not arbitrary channel APIs.
   ['POST', /^\/api\/phone-offer$/],
+  // Stop the current owner's foreground turn using the original cancellation handler.
+  ['POST', /^\/api\/thread\/stop$/],
   // Only JSON renewal of already uploaded, owner-scoped artifacts.
   ['POST', /^\/api\/uploads\/renew$/],
   // Interactive answer cards: upstream validates UUID, owner, thread and state.
