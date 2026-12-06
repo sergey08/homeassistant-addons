@@ -75,7 +75,7 @@ let sessionUi = readFileSync(sessionPath, 'utf8');
 const sessionCatch = 'if (cause instanceof ApiError && cause.status === 401) invalidate(\'\', true);';
 if (sessionUi.split(sessionCatch).length !== 2) throw Error('Unexpected session error anchor');
 sessionUi = sessionUi.replace(sessionCatch, () =>
-  'if (cause instanceof ApiError && (cause.status === 401 || (cause.status === 403 && nodApiPath("/api/session", window.location.pathname) !== "/api/session"))) invalidate(\'\', true);');
+  'if (cause instanceof ApiError && (cause.status === 401 || (cause.status === 403 && typeof window !== "undefined" && nodApiPath("/api/session", window.location.pathname) !== "/api/session"))) invalidate(\'\', true);');
 writeFileSync(sessionPath, "import { nodApiPath } from './nod-api-path';\n" + sessionUi);
 
 const sessionHookPath = '/app/src/web/hooks/use-session.ts';
