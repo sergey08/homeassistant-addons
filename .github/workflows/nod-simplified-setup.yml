@@ -244,7 +244,9 @@ jobs:
           (github.event.pull_request.head.ref == 'fix/nod-feedback-workspace-1.2.1-beta.3' &&
           github.event.pull_request.number == 176) ||
           (github.event.pull_request.head.ref == 'fix/nod-voice-staging-1.2.1-beta.4' &&
-          github.event.pull_request.number == 177))
+          github.event.pull_request.number == 177) ||
+          (github.event.pull_request.head.ref == 'release/nod-1.2.1-stable' &&
+          github.event.pull_request.number == 178))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -263,6 +265,7 @@ jobs:
             175) [[ "$version" == "1.2.1-beta.2" ]] ;;
             176) [[ "$version" == "1.2.1-beta.3" ]] ;;
             177) [[ "$version" == "1.2.1-beta.4" ]] ;;
+            178) [[ "$version" == "1.2.1" ]] ;;
             *) exit 1 ;;
           esac
           if [[ '${{ github.event.pull_request.number }}' == '170' ]]; then
