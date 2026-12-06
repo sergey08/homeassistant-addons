@@ -133,5 +133,21 @@ if(process.argv[2]==='serve'){
   const parsed=await upload();
   assert.equal(parsed.status,400);
   assert.equal((await parsed.json()).error,'Check the supplied values.');
+  // Reject over-limit declared and chunked bodies without dispatching them.
+  const {request:rawRequest}=await import('node:http');
+  const oversize=await new Promise((resolve,reject)=>{
+    const req=rawRequest(base+audio,{method:'POST',headers:{...marked,'content-type':'multipart/form-data; boundary=ci-limit','content-length':34*1024*1024+1}},res=>{res.resume();resolve(res.statusCode);});
+    req.on('error',reject);req.end();
+  });
+  assert.equal(oversize,413);
+  const chunked=await new Promise((resolve,reject)=>{
+    const req=rawRequest(base+audio,{method:'POST',headers:{...marked,'content-type':'multipart/form-data; boundary=ci-limit','transfer-encoding':'chunked'}},res=>{res.resume();resolve(res.statusCode);});
+    req.on('error',reject);
+    const block=Buffer.alloc(1024*1024);
+    let count=0;
+    function write(){while(count<35){count++;if(!req.write(block)){req.once('drain',write);return;}}req.end();}
+    write();
+  });
+  assert.equal(chunked,413);
   console.log('NOD_AUDIO_MESSAGE_INGRESS_OK');
 }

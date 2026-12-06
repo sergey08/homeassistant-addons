@@ -172,6 +172,8 @@ async function serveConnectorBridge(req, res, port = 4310) {
 // Bound the whole body including multipart overhead, including chunked uploads.
 const audioPath = '/api/messages/audio';
 const audioBodyLimit = 34 * 1024 * 1024;
+let activeAudioUploads = 0;
+const maxAudioUploads = 2;
 async function serveAudioMessage(req, res, port = 4310) {
   if (req.method !== 'POST') {
     res.writeHead(405, {Allow:'POST'}).end();
@@ -189,12 +191,21 @@ async function serveAudioMessage(req, res, port = 4310) {
     res.writeHead(413, {'Connection':'close'}).end();
     return;
   }
+  if (activeAudioUploads >= maxAudioUploads) {
+    res.writeHead(429, {'Connection':'close','Content-Type':'application/json'}).end(JSON.stringify({error:'Too many audio uploads. Try again.'}));
+    return;
+  }
+  activeAudioUploads++;
+  let released = false;
+  const release = () => { if (!released) { released = true; activeAudioUploads--; } };
+  res.once('finish',release);
+  res.once('close',release);
   // Collect only bounded input before dispatch, so an oversized/truncated upload
   // cannot cause a partial message submission. Never persist or log audio here.
   const chunks = [];
   let size = 0;
   try {
-    for await (const chunk of req) {
+    for await (const chunk of req.iterator({destroyOnReturn:false})) {
       size += chunk.length;
       if (size > audioBodyLimit) {
         res.writeHead(413, {'Connection':'close'}).end();
@@ -230,6 +241,7 @@ async function serveAudioMessage(req, res, port = 4310) {
     if(!res.headersSent&&!res.destroyed)res.writeHead(502).end();
     else if(!res.destroyed)res.destroy();
   });
+  // The bounded chunks are written only after the complete body has arrived.
   for (const chunk of chunks) upstream.write(chunk);
   upstream.end();
 }
