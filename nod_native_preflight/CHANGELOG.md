@@ -1,5 +1,15 @@
 # Changelog / Historial de cambios
 
+## 1.2.1-beta.1
+
+### English
+
+- Recover the authenticated Home Assistant Ingress UI after an expired or rejected session with bounded session-only retries and a manual reconnect option, instead of displaying the internal server token form. Keep standalone access and all server-side authorization unchanged.
+
+### Español
+
+- Recupera la interfaz autenticada de Ingress tras una sesión caducada o rechazada mediante reintentos limitados de consulta de sesión y una opción manual, sin mostrar el formulario de token interno. Conserva el acceso independiente y todos los controles de autorización del servidor.
+
 ## 1.2.0
 
 ### English
