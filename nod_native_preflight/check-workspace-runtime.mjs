@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {createAgentRuntime} from './src/runtime/index.ts';
 import {createSandbox} from './src/providers/pi/sandbox.ts';
 import {createContainerBrowserComputer} from './src/providers/container-browser/index.ts';
-import {createHaWorkspace} from './workspace-runtime.mjs';
+import {createHaWorkspace,canContinueTranscribedRecording} from './workspace-runtime.mjs';
 const quote=value=>"'"+value.replaceAll("'","'\\''")+"'";
 const ci=process.argv.includes('--ci');
 const url=ci?'http://93.184.216.34/':'https://www.iana.org/help/example-domains';
@@ -41,6 +41,36 @@ const agent={
           // must survive the authenticated command transport.
           await assert.rejects(workspace.readArtifact(options.threadId,attachmentName+'.missing',1024),/No file exists/);
           await assert.rejects(workspace.readArtifact(options.threadId,attachmentName,1),/larger than the allowed size/);
+          // Real 3-second PCM WAV, same UUID-prefixed name used by stageUploads,
+          // including a second write into the existing conversation directory.
+          const recording=Buffer.alloc(44+16000*2*3);
+          recording.write('RIFF',0);recording.writeUInt32LE(recording.length-8,4);
+          recording.write('WAVEfmt ',8);recording.writeUInt32LE(16,16);
+          recording.writeUInt16LE(1,20);recording.writeUInt16LE(1,22);
+          recording.writeUInt32LE(16000,24);recording.writeUInt32LE(32000,28);
+          recording.writeUInt16LE(2,32);recording.writeUInt16LE(16,34);
+          recording.write('data',36);recording.writeUInt32LE(recording.length-44,40);
+          for(let offset=44;offset<recording.length;offset+=2)recording.writeInt16LE(Math.round(4000*Math.sin((offset-44)*Math.PI*440/16000)),offset);
+          const clip={id:randomUUID(),mime_type:'audio/wav'};
+          const clipName=clip.id+'-voice.wav';
+          for(let repeat=0;repeat<2;repeat++){
+            await workspace.writeArtifact(options.threadId,clipName,recording);
+            assert.deepEqual(Buffer.from(await workspace.readArtifact(options.threadId,clipName,recording.length)),recording);
+          }
+          // Force a real file-helper rejection: path is a nonempty directory,
+          // never bypass the path guard. Check the same policy thread.ts uses.
+          const dir=clip.id+'-collision.wav';
+          await workspace.writeArtifact(options.threadId,dir+'/child.txt',Buffer.from('keep'));
+          let fileError;
+          try{await workspace.writeArtifact(options.threadId,dir,recording);}catch(error){fileError=error;}
+          assert.equal(fileError?.code,'NOD_HA_WORKSPACE_WRITE_FAILED');
+          const metadata={id:clip.id,mimeType:'audio/wav'};
+          const condition={error:fileError,signal:new AbortController().signal,transcribed:true,items:[metadata],inputAttachments:[metadata],upload:clip};
+          assert.equal(canContinueTranscribedRecording(condition),true);
+          for(const bad of [{transcribed:false},{signal:AbortSignal.abort()},{items:[metadata,{id:randomUUID()}]},{inputAttachments:[]},{upload:{...clip,mime_type:'image/png'}},{upload:{...clip,id:randomUUID()}},{error:new Error('transport failed')}])
+            assert.equal(canContinueTranscribedRecording({...condition,...bad}),false);
+          assert.deepEqual(Buffer.from(await workspace.readArtifact(options.threadId,dir+'/child.txt',4)),Buffer.from('keep'));
+          console.log(taskMode?'NOD_RUNTIME_TASK_VOICE_STAGING_OK':'NOD_RUNTIME_CHAT_VOICE_STAGING_OK');
           console.log(taskMode?'NOD_RUNTIME_TASK_ATTACHMENT_OK':'NOD_RUNTIME_CHAT_ATTACHMENT_OK');
           if(taskMode){
             const sandbox=createSandbox(options.workspace,'Europe/Madrid');

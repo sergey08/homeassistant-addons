@@ -7,6 +7,7 @@ on:
       - 'nod_workspace_preflight/**'
       - 'nod-upstream.json'
       - '.github/workflows/nod-runtime-regression.yml'
+      - 'scripts/prepare-nod-voice-fixture.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -84,8 +85,38 @@ jobs:
           docker network connect nod-runtime-public nod-runtime-browser
           docker exec --user 1000:1000 -e NOD_HA_BROWSER_REMOTE=1 -e NOD_HA_WORKSPACE_REMOTE=1 nod-runtime-server node --import tsx /app/check-workspace-runtime.mjs --ci | tee "$RUNNER_TEMP/nod-runtime.log"
           grep -q NOD_RUNTIME_ADAPTER_TASK_OK "$RUNNER_TEMP/nod-runtime.log"
+      - name: Verify the actual voice endpoint, turn and original recording
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Reuse the pinned upstream fixture from the existing build stage.
+          # The database is independent of the runtime server and is disposable.
+          docker build --target build -t nod-server:voice-fixture nod_native_preflight
+          source_id=$(docker create nod-server:voice-fixture)
+          fixture_dir="$RUNNER_TEMP/nod-voice-fixture"
+          mkdir -p "$fixture_dir"
+          docker cp "$source_id:/app/tests" "$fixture_dir/tests"
+          docker rm "$source_id"
+          node scripts/prepare-nod-voice-fixture.mjs "$fixture_dir/tests/thread.test.ts"
+          docker cp "$fixture_dir/tests" nod-runtime-server:/app/tests
+          docker run -d --name nod-runtime-voice-db --network nod-runtime-private \
+            -e POSTGRES_PASSWORD=ci-only-voice-fixture -e POSTGRES_DB=nod_voice postgres:17-bookworm
+          for attempt in {1..60}; do
+            if docker exec nod-runtime-voice-db pg_isready -h 127.0.0.1 -U postgres -d nod_voice; then break; fi
+            test "$attempt" -lt 60
+            sleep 1
+          done
+          docker exec --user 1000:1000 \
+            -e NOD_HA_WORKSPACE_REMOTE=1 -e NOD_HA_CI_VOICE_E2E=1 \
+            -e TEST_DATABASE_URL=postgresql://postgres:ci-only-voice-fixture@nod-runtime-voice-db:5432/nod_voice \
+            nod-runtime-server node --import tsx --test \
+            --test-name-pattern='one thread runs every turn in order on the same session and workspace' \
+            /app/tests/thread.test.ts | tee "$RUNNER_TEMP/nod-voice.log"
+          grep -q NOD_VOICE_API_NORMAL_STAGING_OK "$RUNNER_TEMP/nod-voice.log"
+          grep -q NOD_VOICE_API_CONFIRMED_COPY_FAILURE_RECOVERED "$RUNNER_TEMP/nod-voice.log"
+          grep -q NOD_VOICE_API_ORDINARY_ATTACHMENT_FAILS_CLOSED "$RUNNER_TEMP/nod-voice.log"
       - if: always()
         run: |
-          for name in server browser workspace fixture; do docker logs "nod-runtime-$name" 2>&1 || true; docker rm -f "nod-runtime-$name" 2>/dev/null || true; done
+          for name in server browser workspace fixture voice-db; do docker logs "nod-runtime-$name" 2>&1 || true; docker rm -f "nod-runtime-$name" 2>/dev/null || true; done
           docker volume rm nod-runtime-server nod-runtime-browser nod-runtime-workspace 2>/dev/null || true
           docker network rm nod-runtime-private nod-runtime-public 2>/dev/null || true
