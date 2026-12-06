@@ -1,5 +1,15 @@
 # Changelog / Historial de cambios
 
+## 1.2.1-beta.2
+
+### English
+
+- Fix the stop response button through the exact upstream cancellation route; retain administrator, account and write-marker checks. Includes all 1.2.1-beta.1 fixes.
+
+### Español
+
+- Corrige el botón de detener una respuesta mediante la ruta exacta original de cancelación; conserva los controles de administrador, cuenta y marcador de escritura. Incluye todas las correcciones de 1.2.1-beta.1.
+
 ## 1.2.1-beta.1
 
 ### English
