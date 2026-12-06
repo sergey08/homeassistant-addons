@@ -1,5 +1,5 @@
 name: "Nod Workspace"
-version: "1.1.0"
+version: "1.2.0-beta.1"
 slug: "nod_workspace_preflight"
 image: "ghcr.io/sergey08/nod-workspace-{arch}"
 description: "Isolated code and document workspace for Nod"
@@ -10,7 +10,7 @@ startup: application
 boot: manual
 init: false
 stdin: true
-stage: stable
+stage: experimental
 host_network: false
 host_pid: false
 host_ipc: false
