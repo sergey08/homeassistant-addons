@@ -1,5 +1,19 @@
 # Changelog / Historial de cambios
 
+## 1.1.1
+
+### English
+
+- Fix HTTP 405/404 when connecting custom MCP servers via Home Assistant Ingress; preserve the private credential dialog and administrator/account checks.
+- Browser-level Chromium and direct API regression tests cover Bearer setup; Obsidian MCP read access validated on a real Home Assistant installation. Full OAuth and write operations were not separately validated.
+- Browser and Workspace 1.1.0 remain compatible.
+
+### Español
+
+- Corrige HTTP 405/404 al conectar servidores MCP personalizados mediante Ingress; conserva el diálogo privado y los controles de administrador/cuenta.
+- Pruebas de regresión Chromium y API directa para autenticación Bearer; lectura real de Obsidian MCP validada en Home Assistant. OAuth completo y escritura no se han validado por separado.
+- Browser y Workspace 1.1.0 siguen siendo compatibles.
+
 ## 1.1.1-beta.2
 
 ### English
