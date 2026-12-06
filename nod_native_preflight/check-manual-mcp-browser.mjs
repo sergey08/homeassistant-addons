@@ -117,10 +117,15 @@ if(process.argv[2]==='relay'){
     }finally{
       // Use the fixed relay URL even if navigation left the app. Preserve the
       // original assertion in the log if cleanup also fails.
+      // Nod's DELETE route has no JSON body. Supplying a JSON content type
+      // with an empty body causes Fastify to reject the request.
       const removed=await page.request.delete(base+schedulePath+'/'+reminder.id,{
-        headers:{'content-type':'application/json','x-nod-ingress-request':'1'}
+        headers:{'x-nod-ingress-request':'1'}
       });
-      assert.ok(removed.ok(),'reminder cleanup HTTP '+removed.status());
+      assert.ok(removed.ok(),'reminder cleanup HTTP '+removed.status()+': '+await removed.text());
+      const remaining=await page.request.get(base+schedulePath);
+      assert.equal(remaining.status(),200);
+      assert.ok(!(await remaining.json()).some(row=>row.id===reminder.id),'deleted reminder must disappear');
     }
     console.log('NOD_SCHEDULE_BROWSER_INGRESS_OK');
   }finally{await browser.close();}
