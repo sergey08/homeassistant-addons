@@ -161,7 +161,8 @@ const artifactSites = [
   ['components/message.tsx', [["href={link.kind === 'external' ? href : link.href}", "href={link.kind === 'artifact' ? artifactRequestUrl(link.href) : link.kind === 'external' ? href : link.href}"], ['<img src={src} alt={alt', '<img src={artifactRequestUrl(src)} alt={alt']]],
   ['pages/prepared.tsx', [['href={link.href}', "href={link.kind === 'artifact' ? artifactRequestUrl(link.href) : link.href}"]]],
   ['components/file-actions.tsx', [["href={artifact.url}", "href={artifactRequestUrl(artifact.url)}"], ["new URL(artifact.url, location.origin)", "new URL(artifactRequestUrl(artifact.url), location.origin)"]]],
-  ['components/attachment-data.tsx', [["href={item.downloadUrl}", "href={artifactRequestUrl(item.downloadUrl)}"], ["fetch(item.url, {", "fetch(artifactRequestUrl(item.url), {"], ['<a href={link.href} target="_blank" rel="noopener noreferrer">', "<a href={link.kind === 'artifact' ? artifactRequestUrl(link.href) : link.href} target=\"_blank\" rel=\"noopener noreferrer\">"]]],
+  ['components/attachment-status.tsx', [["href={item.downloadUrl}", "href={artifactRequestUrl(item.downloadUrl)}"]]],
+  ['components/attachment-data.tsx', [["fetch(item.url, {", "fetch(artifactRequestUrl(item.url), {"], ['<a href={link.href} target="_blank" rel="noopener noreferrer">', "<a href={link.kind === 'artifact' ? artifactRequestUrl(link.href) : link.href} target=\"_blank\" rel=\"noopener noreferrer\">"]]],
   ['components/attachment-images.tsx', [["src={image.url}", "src={artifactRequestUrl(image.url)}"]]],
   ['components/artifact-drawer.tsx', [["src={item.url}", "src={artifactRequestUrl(item.url)}"], ["const url = link?.getAttribute('href');", "const href = link?.getAttribute('href');\n          const url = href?.replace(/^\\/api\\/hassio_ingress\\/[A-Za-z0-9_-]+(?=\\/|$)/, '');"]]],
   ['components/attachment-video.tsx', [["src={item.url}", "src={artifactRequestUrl(item.url)}"]]],
@@ -172,7 +173,7 @@ for (const [file, replacements] of artifactSites) {
   const target = '/app/src/web/' + file;
   let ui = readFileSync(target, 'utf8');
   for (const [before, after] of replacements) {
-    if (ui.split(before).length !== 2) throw Error('Unexpected artifact URL call site in ' + file);
+    if (ui.split(before).length !== 2) throw Error('Unexpected artifact URL call site in ' + file + ': ' + before);
     ui = ui.replace(before, () => after);
   }
   writeFileSync(target, "import { artifactRequestUrl } from '../lib/attachment-url';\n" + ui);

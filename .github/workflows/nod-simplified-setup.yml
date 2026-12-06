@@ -7,6 +7,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'nod_native_preflight/**'
+      - 'nod-upstream.json'
+      - 'scripts/test-nod-upstream-migration.sh'
       - '.github/workflows/nod-simplified-setup.yml'
 permissions:
   contents: read
@@ -207,6 +209,14 @@ jobs:
           docker exec -i nod-direct-server node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
           stop
 
+      - name: Verify upgrade and backup restoration from current stable
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./nod-upstream.json').migrationBaseline.serverVersion")
+          tag=$(node -p "require('./nod-upstream.json').migrationBaseline.releaseTag")
+          commit=$(node -p "require('./nod-upstream.json').migrationBaseline.releaseCommit")
+          bash scripts/test-nod-upstream-migration.sh "$version" "$tag" "$commit" nod-server:candidate
+
       - name: Publish only the validated image
         if: >-
           github.repository == 'sergey08/homeassistant-addons' &&
@@ -218,7 +228,9 @@ jobs:
           (github.event.pull_request.head.ref == 'fix/nod-mcp-browser-ingress-1.1.1-beta.2' &&
           github.event.pull_request.number == 168) ||
           (github.event.pull_request.head.ref == 'release/nod-1.1.1-stable' &&
-          github.event.pull_request.number == 169))
+          github.event.pull_request.number == 169) ||
+          (github.event.pull_request.head.ref == 'upgrade/nod-upstream-0.10.8' &&
+          github.event.pull_request.number == 170))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -229,8 +241,17 @@ jobs:
             167) [[ "$version" == "1.1.1-beta.1" ]] ;;
             168) [[ "$version" == "1.1.1-beta.2" ]] ;;
             169) [[ "$version" == "1.1.1" ]] ;;
+            170) [[ "$version" == "1.2.0-beta.1" ]] ;;
             *) exit 1 ;;
           esac
+          if [[ '${{ github.event.pull_request.number }}' == '170' ]]; then
+            python - <<'PY'
+          import yaml
+          for role in ("native", "browser", "workspace"):
+              app = yaml.safe_load(open(f"nod_{role}_preflight/config.yaml"))
+              assert app["version"] == "1.2.0-beta.1" and app["stage"] == "experimental", role
+          PY
+          fi
           image="ghcr.io/sergey08/nod-server-amd64:$version"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           if output=$(docker manifest inspect "$image" 2>&1); then
@@ -250,3 +271,4 @@ jobs:
           fi
           docker logout ghcr.io
           docker pull "$image"
+          docker image inspect --format '{{json .RepoDigests}}' "$image"

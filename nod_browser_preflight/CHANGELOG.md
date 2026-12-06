@@ -1,5 +1,15 @@
 # Changelog / Historial de cambios
 
+## 1.2.0-beta.1
+
+### English
+
+- Update the isolated worker to Nod upstream 0.10.8; keep the existing slug, private pairing and network isolation. Use with Server 1.2.0-beta.1.
+
+### Español
+
+- Actualiza el componente aislado a Nod upstream 0.10.8; conserva slug, emparejamiento privado y aislamiento de red. Utilizar con Server 1.2.0-beta.1.
+
 ## 1.1.0
 
 ### English

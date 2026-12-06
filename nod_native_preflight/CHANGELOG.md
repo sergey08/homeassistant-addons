@@ -1,5 +1,17 @@
 # Changelog / Historial de cambios
 
+## 1.2.0-beta.1
+
+### English
+
+- Update the bundled Nod server to upstream 0.10.8; retain Ingress and private pairing adaptations.
+- Add reusable upstream pin, migration/restore, joint runtime and scheduled-task regression checks. Real Home Assistant upgrade and reminder delivery require validation.
+
+### Español
+
+- Actualiza el servidor Nod a upstream 0.10.8; conserva Ingress y emparejamiento privado.
+- Añade comprobaciones reutilizables de referencias upstream, migración/restauración, runtime conjunto y tareas programadas. Pendiente validar actualización real en Home Assistant y entrega de recordatorios.
+
 ## 1.1.1
 
 ### English

@@ -72,5 +72,61 @@ if(process.argv[2]==='relay'){
     assert.ok(list.rows.some(row=>row.accountName==='CI browser account'));
     assert.ok(!JSON.stringify(list.rows).includes(key));
     console.log('NOD_MANUAL_MCP_BROWSER_INGRESS_OK');
+
+    // Exercise actual schedule CRUD through the same mounted UI and backend.
+    // Future-only fixture: no model calls, no notification delivery.
+    const scheduleTitle='CI Ingress reminder';
+    const schedulePath=mount+'/api/schedules';
+    const createSchedule=await page.evaluate(async ({path,title})=>{
+      const response=await fetch(path,{method:'POST',headers:{'content-type':'application/json','x-nod-ingress-request':'1'},body:JSON.stringify({title,prompt:'Synthetic reminder; do not execute in CI',kind:'once',runAt:new Date(Date.now()+86400000).toISOString(),timeZone:'Europe/Madrid'})});
+      return {status:response.status,body:await response.json()};
+    },{path:schedulePath,title:scheduleTitle});
+    assert.ok(createSchedule.status>=200&&createSchedule.status<300,JSON.stringify(createSchedule));
+    const schedules=await page.evaluate(async path=>{
+      const r=await fetch(path);return {status:r.status,body:await r.json()};
+    },schedulePath);
+    assert.equal(schedules.status,200);
+    const reminder=schedules.body.find(row=>row.title===scheduleTitle);
+    assert.ok(reminder,'scheduled reminder must be persisted');
+    assert.equal(reminder.timeZone,'Europe/Madrid');
+    try{
+      // Ingress intentionally serves the application shell only at its root.
+      // Use the real SPA navigation instead of a direct deep-link HTTP request.
+      await page.setViewportSize({width:1280,height:900});
+      const scheduled=page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Scheduled',exact:true});
+      await scheduled.waitFor({timeout:15000});
+      await scheduled.click();
+      await page.waitForURL(url=>url.pathname===mount+'/tasks',{timeout:15000});
+      await page.getByText(scheduleTitle,{exact:true}).first().waitFor({timeout:30000});
+      assert.equal(new URL(page.url()).pathname,mount+'/tasks');
+      const history=await page.evaluate(async ({prefix,id})=>{
+        const r=await fetch(prefix+'/api/schedule-runs?scheduleId='+encodeURIComponent(id)+'&limit=10');
+        return {status:r.status,body:await r.json()};
+      },{prefix:mount,id:reminder.id});
+      assert.equal(history.status,200);
+      const disabled=await page.evaluate(async ({path,id})=>{
+        const r=await fetch(path+'/'+id,{method:'PATCH',headers:{'content-type':'application/json','x-nod-ingress-request':'1'},body:JSON.stringify({enabled:false})});
+        return r.status;
+      },{path:schedulePath,id:reminder.id});
+      assert.ok(disabled>=200&&disabled<300);
+      const list=await page.evaluate(async path=>(await fetch(path)).json(),schedulePath);
+      assert.equal(list.find(row=>row.id===reminder.id).enabled,false);
+    }catch(error){
+      console.error('Schedule UI regression failed at',page.url(),error);
+      throw error;
+    }finally{
+      // Use the fixed relay URL even if navigation left the app. Preserve the
+      // original assertion in the log if cleanup also fails.
+      // Nod's DELETE route has no JSON body. Supplying a JSON content type
+      // with an empty body causes Fastify to reject the request.
+      const removed=await page.request.delete(base+schedulePath+'/'+reminder.id,{
+        headers:{'x-nod-ingress-request':'1'}
+      });
+      assert.ok(removed.ok(),'reminder cleanup HTTP '+removed.status()+': '+await removed.text());
+      const remaining=await page.request.get(base+schedulePath);
+      assert.equal(remaining.status(),200);
+      assert.ok(!(await remaining.json()).some(row=>row.id===reminder.id),'deleted reminder must disappear');
+    }
+    console.log('NOD_SCHEDULE_BROWSER_INGRESS_OK');
   }finally{await browser.close();}
 }
