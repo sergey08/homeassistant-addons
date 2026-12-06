@@ -230,6 +230,9 @@ const chatWrites = new Set(['/api/messages', '/api/account/welcome', '/api/onboa
 // Explicit method/path pairs for the pinned upstream UI. Never proxy webhooks.
 // Vault reveal operations retain upstream authorization and require the Ingress write marker.
 const settingsRoutes = [
+  // Interactive answer cards: upstream validates UUID, owner, thread and state.
+  ['POST', /^\/api\/interactions\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/(?:select|dismiss)$/],
+  ['POST', /^\/api\/messages\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/dismiss$/],
   // Manual MCP proposal; credentials are collected by the existing private setup flow.
   ['POST', /^\/api\/apps\/mcp$/],
   // Private discovery setup: UUID only; no public OAuth callback or arbitrary routes.
