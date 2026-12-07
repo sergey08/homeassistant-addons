@@ -1,6 +1,6 @@
 # Moonraker MCP Safe Print BETA — Changelog
 
-## Unreleased — candidate 0.1.5-beta.8
+## 0.1.5-beta.8
 
 - Distinguish an uncertain print-control outcome from a confirmed failure in the MCP gateway.
 - On a lost RESUME response, perform one read-only state check of the same G-code job; report observed `printing` or `complete` without claiming the POST was acknowledged.
@@ -8,7 +8,7 @@
 - Added offline regression scenarios for matching, completed, mismatched and still-paused jobs, plus readback failure.
 - Supervised beta.7 test: RESUME returned an error, but a later Moonraker snapshot confirmed the diagnostic job completed. This does not establish the underlying timeout cause.
 
-**Not released:** automated tests/CI must be verified before bumping the add-on version or installing it.
+**Validation:** offline GitHub Actions test suite passed (18 tests). Physical re-test of this beta remains pending.
 
 ## 0.1.5-beta.7 (candidate)
 
