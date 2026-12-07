@@ -107,6 +107,19 @@ def execute_print_action(moonraker_url, moonraker_api_key, action, confirmation,
     except (TimeoutError, urllib.error.URLError, ConnectionError) as exc:
         # POST may have reached Moonraker even if the reply was lost.
         # Never retry a non-idempotent print control action automatically.
+        # One read-only reconciliation is permitted; never repeat the POST.
+        # A changed state is an observation, not proof of command causality.
+        if action == "resume" and isinstance(stats.get("filename"), str) and stats["filename"]:
+            try:
+                observed = _state(base, moonraker_api_key, opener)
+                if (observed.get("filename") == stats["filename"]
+                        and observed.get("state") in ("printing", "complete")):
+                    return {"accepted": False, "action": action,
+                            "previous_state": state, "observed_state": observed["state"],
+                            "outcome": "response_lost_state_changed",
+                            "note": "Response lost; matching job is now printing or complete. Do not retry automatically."}
+            except (PrintControlError, TimeoutError, urllib.error.URLError, OSError):
+                pass
         raise PrintControlError("Control request outcome unknown; do not retry automatically") from exc
     if len(raw) > MAX_RESPONSE_BYTES:
         raise PrintControlError("Printer response too large")
