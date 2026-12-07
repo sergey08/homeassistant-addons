@@ -130,6 +130,30 @@ class PrintControlTests(unittest.TestCase):
         self.assertEqual(result["observed_state"], "printing")
         self.assertEqual(result["outcome"], "response_lost_state_changed")
 
+    def test_resume_timeout_matching_completed_job(self):
+        states = iter([{"state": "paused", "filename": "test.gcode"},
+                       {"state": "complete", "filename": "test.gcode"}])
+        calls = []
+        def fake_open(req, timeout=10):
+            calls.append(req.get_method())
+            raise TimeoutError("lost reply")
+        with patch("moonraker_print_control._state", side_effect=lambda *a: next(states)):
+            result = execute_print_action("http://127.0.0.1:7125", "", "resume",
+                                          "CONFIRM_RESUME", opener=fake_open)
+        self.assertEqual(calls, ["POST"])
+        self.assertEqual(result["observed_state"], "complete")
+        self.assertFalse(result["accepted"])
+
+    def test_resume_timeout_still_paused_is_unknown(self):
+        states = iter([{"state": "paused", "filename": "test.gcode"},
+                       {"state": "paused", "filename": "test.gcode"}])
+        def fake_open(req, timeout=10):
+            raise TimeoutError("lost reply")
+        with patch("moonraker_print_control._state", side_effect=lambda *a: next(states)):
+            with self.assertRaisesRegex(PrintControlError, "outcome unknown"):
+                execute_print_action("http://127.0.0.1:7125", "", "resume",
+                                     "CONFIRM_RESUME", opener=fake_open)
+
     def test_resume_timeout_different_job_is_not_confirmation(self):
         states = iter([{"state": "paused", "filename": "test.gcode"},
                        {"state": "printing", "filename": "other.gcode"}])
