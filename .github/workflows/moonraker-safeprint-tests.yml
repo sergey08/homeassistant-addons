@@ -1,0 +1,29 @@
+name: Moonraker Safe Print tests
+
+on:
+  push:
+    paths:
+      - "moonraker_mcp_safeprint_beta/**"
+      - ".github/workflows/moonraker-safeprint-tests.yml"
+  pull_request:
+    paths:
+      - "moonraker_mcp_safeprint_beta/**"
+      - ".github/workflows/moonraker-safeprint-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Python sources
+        run: python -m compileall -q moonraker_mcp_safeprint_beta
+      - name: Run offline unit tests (no printer access)
+        working-directory: moonraker_mcp_safeprint_beta
+        run: python -m unittest discover -v -p "test_*.py"
