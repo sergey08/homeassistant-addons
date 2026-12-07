@@ -114,5 +114,45 @@ class PrintControlTests(unittest.TestCase):
                                      "CONFIRM_RESUME", opener=fake_open)
         self.assertEqual(len(calls), 1)
 
+
+    def test_resume_timeout_readback_observes_matching_job(self):
+        calls = []
+        states = iter([{"state": "paused", "filename": "test.gcode"},
+                       {"state": "printing", "filename": "test.gcode"}])
+        def fake_open(req, timeout=10):
+            calls.append(req.get_method())
+            raise TimeoutError("lost reply")
+        with patch("moonraker_print_control._state", side_effect=lambda *a: next(states)):
+            result = execute_print_action("http://127.0.0.1:7125", "", "resume",
+                                          "CONFIRM_RESUME", opener=fake_open)
+        self.assertEqual(calls, ["POST"])
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["observed_state"], "printing")
+        self.assertEqual(result["outcome"], "response_lost_state_changed")
+
+    def test_resume_timeout_different_job_is_not_confirmation(self):
+        states = iter([{"state": "paused", "filename": "test.gcode"},
+                       {"state": "printing", "filename": "other.gcode"}])
+        def fake_open(req, timeout=10):
+            raise TimeoutError("lost reply")
+        with patch("moonraker_print_control._state", side_effect=lambda *a: next(states)):
+            with self.assertRaisesRegex(PrintControlError, "outcome unknown"):
+                execute_print_action("http://127.0.0.1:7125", "", "resume",
+                                     "CONFIRM_RESUME", opener=fake_open)
+
+    def test_resume_timeout_readback_failure_remains_unknown(self):
+        states = iter([{"state": "paused", "filename": "test.gcode"}])
+        def fake_open(req, timeout=10):
+            raise TimeoutError("lost reply")
+        def read_state(*args):
+            try:
+                return next(states)
+            except StopIteration:
+                raise PrintControlError("Printer state unavailable")
+        with patch("moonraker_print_control._state", side_effect=read_state):
+            with self.assertRaisesRegex(PrintControlError, "outcome unknown"):
+                execute_print_action("http://127.0.0.1:7125", "", "resume",
+                                     "CONFIRM_RESUME", opener=fake_open)
+
 if __name__ == "__main__":
     unittest.main()
