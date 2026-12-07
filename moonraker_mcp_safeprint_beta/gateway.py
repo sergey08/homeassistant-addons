@@ -731,6 +731,9 @@ class Handler(BaseHTTPRequestHandler):
                     print(json.dumps({"event": "safeprint_control_failed",
                                       "action": tool_name.rsplit("_", 1)[-1],
                                       "reason": reason}, sort_keys=True), flush=True)
+                    if isinstance(exc, PrintControlError) and "outcome unknown" in str(exc):
+                        return self.file_tool_error(message["id"],
+                            "Print control outcome unknown; do not retry automatically; check printer state")
                     return self.file_tool_error(message["id"], "Print control failed; printer state unverified")
                 tool_result = {"content": [{"type": "text",
                                            "text": json.dumps(result, ensure_ascii=False)}],
