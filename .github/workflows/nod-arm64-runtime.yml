@@ -17,7 +17,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nod-arm64-runtime-${{ github.head_ref || github.ref_name }}
+  group: nod-arm64-runtime-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
   runtime:
@@ -187,7 +187,7 @@ jobs:
 
   publish-candidate:
     needs: runtime
-    if: github.repository == 'sergey08/homeassistant-addons' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/nod-arm64'
+    if: github.repository == 'sergey08/homeassistant-addons' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/feature/nod-arm64'
     permissions:
       contents: read
       packages: write
