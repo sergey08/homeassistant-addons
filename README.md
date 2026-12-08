@@ -24,8 +24,6 @@ Existing branch-based installations have separate Supervisor identities and stor
 
 ### Nod in Home Assistant
 
-Development candidate 1.4.0-beta.1 adds native `aarch64` support alongside `amd64`. Native CI and image publication passed for both architectures; physical ARM Home Assistant installation is pending validation. The stable catalog remains 1.3.0 until release approval. Installation and integration setup are unchanged.
-
 Open [Nod, the original project by n8n](https://nod.n8n.io/), from the Home Assistant sidebar through Ingress. Chat, connect model providers and MCP tools, schedule tasks and download files generated in conversations.
 
 Install Nod Server and any optional apps manually from the [Nod app catalog](https://github.com/sergey08/homeassistant-addons). The [Nod integration](https://github.com/sergey08/nod-ha-integration#requirements-and-setup) adopts an installed Nod Server and shows the installed versions and configures optional workers from **Nod → Configure**.
@@ -34,9 +32,9 @@ Install Nod Server and any optional apps manually from the [Nod app catalog](htt
 - **Nod Browser** handles browsing and screenshots in an isolated worker.
 - **Nod Workspace** runs code and creates downloadable documents in an isolated worker.
 
-Nod for Home Assistant runs on Home Assistant OS on `amd64`. Enable **Start on boot** on each app you use and manage app updates in **Settings → Apps**. [Stable release 1.3.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.3.0)
+Nod for Home Assistant runs on Home Assistant OS on `amd64` and `aarch64` (64-bit ARM, including compatible Raspberry Pi and Banana Pi installations). Enable **Start on boot** on each app you use and manage app updates in **Settings → Apps**. [Stable release 1.4.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.4.0)
 
-Nod 1.3.0 updates upstream to [0.10.9](https://github.com/n8n-io/nod/releases/tag/nod-v0.10.9), adds the Artifacts library with PDF export and supports browser handoff for sign-in popups through Ingress. Workspace now has a dedicated process user to prevent Browser and Server threads from exhausting its attachment budget. Back up the installed Nod apps before updating in place. Restoring an older Workspace requires the pre-update backup.
+Nod 1.4.0 adds native ARM64 support and retains the existing functionality and installation procedure, including the Artifacts library, PDF export and browser handoff through Ingress. The original Nod version remains 0.10.9. Keep the existing app catalog and installed app identities when updating.
 
 ### Integrations and dashboard cards
 
@@ -79,8 +77,6 @@ Las instalaciones desde ramas antiguas tienen identidades y almacenamiento indep
 
 ### Nod en Home Assistant
 
-La candidata 1.4.0-beta.1 añade soporte nativo `aarch64` junto a `amd64`. Las pruebas CI nativas y la publicación de imágenes han sido satisfactorias en ambas arquitecturas; queda pendiente validar la instalación en Home Assistant ARM físico. El catálogo estable sigue en 1.3.0 hasta aprobar la liberación. El procedimiento de instalación y configuración de la integración no cambia.
-
 Abre [Nod, el proyecto original de n8n](https://nod.n8n.io/), desde el menú lateral de Home Assistant mediante Ingress. Puedes conversar, conectar proveedores de modelos y herramientas MCP, programar tareas y descargar archivos generados en las conversaciones.
 
 Instala Nod Server y las aplicaciones opcionales manualmente desde el [catálogo de aplicaciones de Nod](https://github.com/sergey08/homeassistant-addons). La [integración Nod](https://github.com/sergey08/nod-ha-integration#requisitos-e-instalación) adopta un Nod Server previamente instalado y muestra las versiones instaladas y configura los componentes opcionales desde **Nod → Configurar**.
@@ -89,9 +85,9 @@ Instala Nod Server y las aplicaciones opcionales manualmente desde el [catálogo
 - **Nod Browser** navega y hace capturas en un proceso aislado.
 - **Nod Workspace** ejecuta código y crea documentos descargables en un proceso aislado.
 
-Nod para Home Assistant funciona en Home Assistant OS sobre `amd64`. Activa **Iniciar en el arranque** en cada aplicación que uses y actualízalas desde **Configuración → Aplicaciones**. [Versión estable 1.3.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.3.0)
+Nod para Home Assistant funciona en Home Assistant OS sobre `amd64` y `aarch64` (ARM de 64 bits, incluidas instalaciones compatibles de Raspberry Pi y Banana Pi). Activa **Iniciar en el arranque** en cada aplicación que uses y actualízalas desde **Configuración → Aplicaciones**. [Versión estable 1.4.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.4.0)
 
-Nod 1.3.0 actualiza Nod original a [0.10.9](https://github.com/n8n-io/nod/releases/tag/nod-v0.10.9), incorpora la biblioteca de artefactos con exportación a PDF y permite tomar el control de ventanas de inicio de sesión desde Ingress. Workspace usa un usuario propio para que los hilos de Browser y Server no agoten su límite al preparar adjuntos. Haz copia de las aplicaciones Nod antes de actualizar. Para volver a una versión anterior de Workspace, restaura la copia previa.
+Nod 1.4.0 añade compatibilidad nativa ARM64 y conserva las funciones y el procedimiento de instalación existentes, incluida la biblioteca de artefactos, la exportación PDF y el control del navegador mediante Ingress. Nod original permanece en 0.10.9. Conserva el catálogo y las aplicaciones instaladas al actualizar.
 
 ### Integraciones y tarjetas para el panel
 
