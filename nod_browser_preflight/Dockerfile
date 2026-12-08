@@ -1,7 +1,7 @@
 FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS upstream
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-ARG NOD_UPSTREAM_REV=c3771194929c3579e9d57acdf2145a773ab3fda0
+ARG NOD_UPSTREAM_REV=3f8fcd767b60b8e60f6247f053eb1b2dbf6b85fd
 RUN git init && git remote add origin https://github.com/n8n-io/nod.git && git fetch --depth=1 origin "$NOD_UPSTREAM_REV" && git checkout --detach FETCH_HEAD && test "$(git rev-parse HEAD)" = "$NOD_UPSTREAM_REV"
 
 FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS build

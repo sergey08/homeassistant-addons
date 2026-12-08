@@ -16,10 +16,8 @@ function isAppIcon(path) {
   return /^\/api\/apps\/(?:catalog\/)?[A-Za-z0-9_-]{1,128}\/icon$/.test(path);
 }
 
-// Artifact bodies have a dedicated read-only handler. Never route arbitrary paths.
-function isArtifactRead(path) {
-  return /^\/api\/artifacts\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(path);
-}
+// Keep binary reads separate from JSON library operations.
+const artifactIdPath = /^\/api\/artifacts\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 function serveArtifact(req, res, port = 4310) {
   if (!['GET', 'HEAD'].includes(req.method)) {
@@ -254,9 +252,10 @@ async function serveMultipart(req, res, port = 4310) {
   upstream.end();
 }
 
-const uiFiles = new Set(['/', '/theme-init.js', '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png']);
+const uiPages = new Set(['/', '/artifacts']);
+const uiFiles = new Set(['/theme-init.js', '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png']);
 function isPanelRead(path) {
-  return uiFiles.has(path) || isBundleAsset(path) || isBundledLogo(path) || isAppIcon(path) || path === '/api/session';
+  return uiPages.has(path) || uiFiles.has(path) || isBundleAsset(path) || isBundledLogo(path) || isAppIcon(path) || path === '/api/session';
 }
 
 function servePanelRead(req, res, port = 4310) {
@@ -264,8 +263,9 @@ function servePanelRead(req, res, port = 4310) {
     res.writeHead(404).end();
     return;
   }
+  const page = uiPages.has(req.url);
   const upstream = http.request({
-    hostname: '127.0.0.1', port, path: req.url, method: req.method,
+    hostname: '127.0.0.1', port, path: page ? '/' : req.url, method: req.method,
     headers: { Host: upstreamHost, 'Accept-Encoding': 'identity',
       ...((req.url === '/api/session' || isAppIcon(req.url)) ? { Cookie: backendCookie } : {}),
     },
@@ -274,7 +274,7 @@ function servePanelRead(req, res, port = 4310) {
     const session = req.url === '/api/session';
     const logo = isBundledLogo(req.url);
     const icon = isAppIcon(req.url);
-    const validType = req.url === '/' ? type === 'text/html' :
+    const validType = page ? type === 'text/html' :
       session ? type === 'application/json' : logo ? type === 'image/svg+xml' :
       icon ? ['image/svg+xml', 'image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/x-icon', 'image/vnd.microsoft.icon'].includes(type) :
       type && type !== 'text/html';
@@ -339,7 +339,9 @@ const settingsRoutes = [
   ['GET', /^\/api\/apps\/discovery\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/],
   ['POST', /^\/api\/apps\/discovery\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/(?:complete|authorize)$/],
   ['POST', /^\/api\/apps\/setup-(?:status|cancel|complete)$/],
-  ['GET', /^\/api\/artifacts\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/metadata$/],
+  ['GET', /^\/api\/artifacts$/],
+  ['GET', /^\/api\/artifacts\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/(?:metadata|versions)$/],
+  ['DELETE', artifactIdPath],
   // Headless server exposes desktop capability status only, not desktop control.
   ['GET', /^\/api\/computer-use$/],
   // Upstream validates the exact failed turn and active thread; never clear history.
@@ -405,19 +407,19 @@ async function serveChat(req, res, port = 4310) {
     res.writeHead(405).end();
     return;
   }
-  // Supervisor ingress_stream forwards even a bodyless POST using chunked framing.
-  // Refresh is an exact, bodyless upstream action. Verify actual EOF before dispatch;
-  // never infer emptiness from the absence of Content-Length.
-  const bodylessRefresh = req.method === 'POST' &&
-    /^\/api\/models\/connections\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/refresh$/.test(path) &&
-    !req.headers['content-type'];
+  // ingress_stream can frame bodyless actions as chunked. Validate EOF before forwarding.
+  const artifactDelete = req.method === 'DELETE' && artifactIdPath.test(path);
+  const modelRefresh = req.method === 'POST' &&
+    /^\/api\/models\/connections\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/refresh$/.test(path);
+  const bodylessWrite = (modelRefresh || artifactDelete) && !req.headers['content-type'];
   if (write && (req.headers['x-nod-ingress-request'] !== '1' ||
+      (artifactDelete && !bodylessWrite) ||
       (req.headers['content-type'] && req.headers['content-type'].split(';')[0] !== 'application/json') ||
-      (!req.headers['content-type'] && (Number(req.headers['content-length'] || 0) > 0 || (!bodylessRefresh && req.headers['transfer-encoding']))))) {
+      (!req.headers['content-type'] && (Number(req.headers['content-length'] || 0) > 0 || (!bodylessWrite && req.headers['transfer-encoding']))))) {
     res.writeHead(403).end();
     return;
   }
-  if (bodylessRefresh) {
+  if (bodylessWrite) {
     // Reject any data, including an unexpected JSON body; do not forward partial data.
     // The global request deadline still applies. No buffering is required.
     const empty = await new Promise(resolve => {
@@ -448,7 +450,7 @@ async function serveChat(req, res, port = 4310) {
   }
   const headers = { Host: upstreamHost, Cookie: backendCookie };
   if (write && req.headers['content-type']) headers['Content-Type'] = 'application/json';
-  if (bodylessRefresh) headers['Content-Length'] = '0';
+  if (bodylessWrite) headers['Content-Length'] = '0';
   if (req.headers['x-nod-account']) headers['X-Nod-Account'] = req.headers['x-nod-account'];
   const upstream = http.request({ hostname: '127.0.0.1', port, path: req.url,
     method: req.method, headers }, reply => {
@@ -472,7 +474,7 @@ async function serveChat(req, res, port = 4310) {
   res.once('close', () => upstream.destroy());
   upstream.on('error', () => { if (!res.headersSent && !res.destroyed) res.writeHead(502).end(); });
   req.on('error', () => upstream.destroy());
-  if (write && !bodylessRefresh) req.pipe(upstream);
+  if (write && !bodylessWrite) req.pipe(upstream);
   else upstream.end();
 }
 
@@ -502,7 +504,7 @@ const server = http.createServer((req, res) => {
     void serveConnectorBridge(req,res).catch(()=>{if(!res.headersSent&&!res.destroyed)res.writeHead(502).end();else if(!res.destroyed)res.destroy();});
     return;
   }
-  if (isArtifactRead(req.url)) {
+  if (req.method !== 'DELETE' && artifactIdPath.test(req.url)) {
     serveArtifact(req, res);
     return;
   }
@@ -515,8 +517,9 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (isPanelRead(req.url)) {
-    if (req.url === '/') {
-      res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+    if (uiPages.has(req.url)) {
+      // Allow only the fixed upstream print script in the sandboxed PDF preview.
+      res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'sha256-/3mccPpr3ECzJVq0LVFc97jGg/WaogTIZFifsLO/5ME='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
     }
     servePanelRead(req, res);
     return;
