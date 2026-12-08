@@ -17,6 +17,10 @@ From **0.2.7-beta.1** the same MCP server can optionally be exposed with Bearer-
 
 It reuses files in Home Assistant's persistent `/app_configs/obsidian_bridge` directory. The MCP server starts before the tunnel client.
 
+**Meta Muse with Tailscale:** the maintainer reports successful access to Obsidian MCP integration v0.3.2 using private Tailscale connectivity and Bearer authentication. For the forthcoming app 0.2.7, the equivalent optional authenticated listener is port 8766, behind a trusted HTTPS proxy. App-specific Muse testing is pending; do not assume the stable app 0.2.6 supports remote authentication.
+
+**Meta Muse con Tailscale:** el mantenedor confirma acceso funcional a la integración Obsidian MCP v0.3.2 mediante Tailscale y autenticación Bearer. Para la futura aplicación 0.2.7, el servidor autenticado equivalente es opcional, en el puerto 8766, detrás de un proxy HTTPS de confianza. Pendiente probar Muse con la aplicación; la estable 0.2.6 no incorpora autenticación remota.
+
 ## Recommended companion add-on
 
 If you need a local CouchDB backend in Home Assistant, we recommend **[Obsidian Sync Server SSL by alexbelgium](https://github.com/alexbelgium/hassio-addons/tree/master/obsidian_syncserver_ssl)**. Install it separately from [alexbelgium's add-on repository](https://github.com/alexbelgium/hassio-addons), configure CouchDB credentials and trusted HTTPS certificates, then connect the Self-hosted LiveSync plugin in Obsidian. This does not automatically prepare the local MCP vault or the OpenAI tunnel. See the [full requirements and setup guide](DOCS.md#recommended-home-assistant-obsidian-server).
