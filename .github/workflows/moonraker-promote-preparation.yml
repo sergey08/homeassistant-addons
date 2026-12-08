@@ -1,0 +1,54 @@
+name: Prepare Moonraker stable integration
+on:
+  push:
+    branches: [release/moonraker-mcp-0.2.0-preparation]
+    paths: [.github/workflows/moonraker-promote-preparation.yml]
+permissions:
+  contents: write
+jobs:
+  prepare:
+    if: github.repository == 'sergey08/homeassistant-addons'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Integrate validated source preserving stable identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git branch --show-current)" = release/moonraker-mcp-0.2.0-preparation
+          git diff --no-index moonraker_mcp moonraker_mcp_safeprint_beta --stat || test "$?" = 1
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          src=Path("moonraker_mcp_safeprint_beta")
+          dst=Path("moonraker_mcp")
+          # Preserve stable documentation and existing files not present in the beta.
+          for f in src.rglob("*"):
+              if not f.is_file() or f.name in {"config.yaml","CHANGELOG.md","RELEASE_0.2.0_CHECKLIST.md"}:
+                  continue
+              target=dst/f.relative_to(src)
+              target.parent.mkdir(parents=True,exist_ok=True)
+              shutil.copy2(f,target)
+          manifest=(src/"config.yaml").read_text()
+          manifest=manifest.replace('name: "Moonraker MCP Safe Print BETA"','name: "Moonraker MCP"').replace('slug: "moonraker_mcp_safeprint_beta"','slug: "moonraker_mcp"').replace('version: "0.1.5-beta.13"','version: "0.2.0"')
+          assert 'slug: "moonraker_mcp"' in manifest
+          assert 'enable_write_actions: false' in manifest
+          (dst/"config.yaml").write_text(manifest)
+          gateway=dst/"gateway.py"
+          gateway.write_text(gateway.read_text().replace('ADDON_VERSION = "0.1.5-beta.13"','ADDON_VERSION = "0.2.0"'))
+          for f in dst.glob("test_*.py"):
+              s=f.read_text()
+              if '0.1.4' in s or '0.1.5-beta.13' in s:
+                  f.write_text(s.replace('0.1.4','0.2.0').replace('0.1.5-beta.13','0.2.0'))
+          (dst/"CHANGELOG.md").write_text("# Moonraker MCP — 0.2.0 candidate\n\n## English\nIntegrate Safe Print with opt-in print controls, UUID4 journal, read-only operation status and staged G-code upload. RESUME acknowledgement may time out; never retry automatically.\n\n## Español\nIntegra Safe Print con controles opcionales, registro UUID4, consulta de operaciones y subida de G-code por etapas. RESUME puede agotar la espera; nunca repetir automáticamente.\n\n"+(dst/"CHANGELOG.md").read_text())
+          PY
+          git diff --stat
+          python3 -m compileall -q moonraker_mcp
+          (cd moonraker_mcp && python3 -m unittest discover -v -p 'test_*.py')
+          git add moonraker_mcp
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Integrate Safe Print into canonical Moonraker MCP 0.2.0 candidate"
+          git push origin HEAD:refs/heads/release/moonraker-mcp-0.2.0-preparation
