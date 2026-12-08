@@ -252,12 +252,23 @@ jobs:
           (github.event.pull_request.head.ref == 'release/nod-1.2.1-stable' &&
           github.event.pull_request.number == 178) ||
           (github.event.pull_request.head.ref == 'upgrade/nod-upstream-0.10.9' &&
-          github.event.pull_request.number == 180))
+          github.event.pull_request.number == 180) ||
+          github.event.pull_request.head.ref == 'release/nod-1.3.0-stable')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           version=$(python -c 'import yaml; print(yaml.safe_load(open("nod_native_preflight/config.yaml"))["version"])')
+          if [[ '${{ github.event.pull_request.head.ref }}' == 'release/nod-1.3.0-stable' ]]; then
+            [[ "$version" == "1.3.0" ]]
+            python - <<'PY'
+          import yaml
+          for role in ('native', 'browser', 'workspace'):
+              app = yaml.safe_load(open(f'nod_{role}_preflight/config.yaml'))
+              assert app['version'] == '1.3.0' and app['stage'] == 'stable', role
+              assert '1.3.0' in app['breaking_versions'], role
+          PY
+          else
           case '${{ github.event.pull_request.number }}' in
             165) [[ "$version" == "1.1.0" ]] ;;
             167) [[ "$version" == "1.1.1-beta.1" ]] ;;
@@ -275,6 +286,7 @@ jobs:
             180) [[ "$version" == "1.3.0-beta.1" ]] ;;
             *) exit 1 ;;
           esac
+          fi
           if [[ '${{ github.event.pull_request.number }}' == '170' ]]; then
             python - <<'PY'
           import yaml
