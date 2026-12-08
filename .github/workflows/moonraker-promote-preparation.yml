@@ -42,6 +42,17 @@ jobs:
               s=f.read_text()
               if '0.1.4' in s or '0.1.5-beta.13' in s:
                   f.write_text(s.replace('0.1.4','0.2.0').replace('0.1.5-beta.13','0.2.0'))
+          p=dst/"test_gateway.py"
+          s=p.read_text()
+          old='args = {"confirmation": "CONFIRM_" + profile.rsplit("_", 1)[-1].upper()}'
+          assert old in s
+          s=s.replace(old,'args = {"confirmation": "CONFIRM_" + profile.rsplit("_", 1)[-1].upper(), "operation_id": "c54e5b92-8431-4d60-9e4b-18a7ac933021"}')
+          s=s.replace('for unsafe in ({**args, "confirmation": "NO"},','for unsafe in ({k: v for k, v in args.items() if k != "operation_id"},\n                           {**args, "operation_id": "invalid"},\n                           {**args, "confirmation": "NO"},')
+          p.write_text(s)
+          p=dst/"test_moonraker_print_control.py"
+          s=p.read_text()
+          assert "self.assertEqual(timeout, 10)" in s
+          p.write_text(s.replace("self.assertEqual(timeout, 10)",'self.assertEqual(timeout, 20 if action == "resume" and req.get_method() == "POST" else 10)'))
           (dst/"CHANGELOG.md").write_text("# Moonraker MCP — 0.2.0 candidate\n\n## English\nIntegrate Safe Print with opt-in print controls, UUID4 journal, read-only operation status and staged G-code upload. RESUME acknowledgement may time out; never retry automatically.\n\n## Español\nIntegra Safe Print con controles opcionales, registro UUID4, consulta de operaciones y subida de G-code por etapas. RESUME puede agotar la espera; nunca repetir automáticamente.\n\n"+(dst/"CHANGELOG.md").read_text())
           PY
           git diff --stat
