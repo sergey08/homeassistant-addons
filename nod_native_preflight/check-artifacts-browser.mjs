@@ -1,0 +1,173 @@
+// Disposable CI server only. Publish test files with the upstream artifact service.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { request } from 'node:http';
+
+const reportTitle = 'CI quarterly report';
+const csvTitle = 'CI budget CSV';
+const workbookTitle = 'CI budget workbook';
+const imageTitle = 'CI artifact thumbnail';
+const name = 'Version two content';
+const csv = 'Item,Total\nPaper,42\n';
+const absentId = '00000000-0000-4000-8000-000000000001';
+
+async function seedArtifacts() {
+  const root = '/data/nod-native-v1';
+  const [password, token] = readFileSync(root + '/secrets', 'utf8').split('\n');
+  assert.match(password, /^[0-9a-f]{64}$/);
+  assert.match(token, /^[0-9a-f]{64}$/);
+  const origin = 'http://localhost:4310';
+  Object.assign(process.env, {
+    NODE_ENV: 'production',
+    NOD_ENVIRONMENT: 'production',
+    NOD_HOST: '127.0.0.1',
+    NOD_PUBLIC_URL: origin,
+    NOD_DATA_ROOT: root + '/nod',
+    NOD_AUTH_TOKEN: token,
+    DATABASE_URL: 'postgresql://nod:' + password + '@127.0.0.1:5432/nod',
+  });
+  // Match the server UID so it can later read the stored artifact bytes.
+  process.setgid(1000);
+  process.setuid(1000);
+
+  const { localArtifacts } = await import('./src/server/artifacts.ts');
+  const { pool } = await import('./src/server/db.ts');
+  const { utils, write } = await import('@e965/xlsx');
+  try {
+    const response = await fetch(origin + '/api/messages', {
+      headers: { authorization: 'Bearer ' + token, origin },
+      signal: AbortSignal.timeout(10000),
+    });
+    assert.equal(response.status, 200);
+    const { rows } = await pool.query('SELECT id FROM threads WHERE archived_at IS NULL');
+    assert.equal(rows.length, 1);
+    const threadId = rows[0].id;
+    const publish = (file, title, bytes) =>
+      localArtifacts.publishArtifact(threadId, file, title, async () => Buffer.from(bytes));
+    const page = (heading) => '<!doctype html><title>' + reportTitle + '</title><h1>' + heading + '</h1>';
+    await publish('report.html', reportTitle, page('Version one content'));
+    await publish('report.html', reportTitle, page(name));
+    await publish('budget.csv', csvTitle, csv);
+    const workbook = utils.book_new();
+    utils.book_append_sheet(workbook, utils.aoa_to_sheet([['Item', 'Total'], ['Paper', 42]]), 'Budget');
+    await publish('budget.xlsx', workbookTitle, write(workbook, { type: 'buffer', bookType: 'xlsx' }));
+    await publish('thumbnail.png', imageTitle, Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQiZoOAAHTAR58gboBAAAAAElFTkSuQmCC',
+      'base64',
+    ));
+  } finally {
+    await localArtifacts.close();
+    await pool.end();
+  }
+}
+
+if (process.argv[2] === 'seed') await seedArtifacts();
+
+export async function checkArtifacts(page, base, mount) {
+  await page.addInitScript(() => {
+    if (location.href === 'about:srcdoc') {
+      // Intercept the native dialog in headless CI and verify the actual printed frame.
+      window.print = () => {
+        parent.postMessage({ kind: 'nod-ci-printed', heading: document.querySelector('h1')?.textContent }, '*');
+        window.dispatchEvent(new Event('afterprint'));
+      };
+    } else {
+      window.addEventListener('message', (event) => {
+        if (event.source === document.querySelector('iframe[title="Print"]')?.contentWindow &&
+            event.data?.kind === 'nod-ci-printed') window.nodCiPrintHeading = event.data.heading;
+      });
+    }
+  });
+  const result = await page.goto(base + mount + '/artifacts');
+  assert.equal(result.status(), 200);
+  const library = base + mount + '/api/artifacts';
+  const response = await page.request.get(library);
+  assert.equal(response.status(), 200);
+  const { artifacts } = await response.json();
+  const report = artifacts.find((entry) => entry.title === reportTitle);
+  const csvEntry = artifacts.find((entry) => entry.title === csvTitle);
+  const workbook = artifacts.find((entry) => entry.title === workbookTitle);
+  const image = artifacts.find((entry) => entry.title === imageTitle);
+  assert.ok(report && csvEntry && workbook && image);
+  assert.equal(report.version, 2);
+  const group = library + '/' + report.id;
+  const versionsResponse = await page.request.get(group + '/versions');
+  assert.equal(versionsResponse.status(), 200);
+  const { versions } = await versionsResponse.json();
+  assert.deepEqual(versions.map((item) => item.version), [2, 1]);
+  const missing = await page.request.get(library + '/' + absentId + '/versions');
+  assert.equal(missing.status(), 404);
+
+  const marker = { 'x-nod-ingress-request': '1' };
+  const wrongAccount = { 'x-nod-account': 'wrong-ci-owner' };
+  for (const url of [library, group + '/versions', base + mount + report.artifact.url]) {
+    assert.equal((await page.request.get(url, { headers: wrongAccount })).status(), 401);
+  }
+  assert.equal((await page.request.delete(group)).status(), 403);
+  assert.equal((await page.request.delete(group, { headers: { ...marker, ...wrongAccount } })).status(), 401);
+  assert.equal((await page.request.delete(group, { headers: marker, data: {} })).status(), 403);
+  assert.equal((await page.request.put(group)).status(), 405);
+  const emptyChunked = await new Promise((resolve, reject) => {
+    const req = request(library + '/' + absentId, {
+      method: 'DELETE', headers: { ...marker, 'Transfer-Encoding': 'chunked' },
+    }, (reply) => { reply.resume(); resolve(reply.statusCode); });
+    req.on('error', reject);
+    req.setTimeout(10000, () => req.destroy(new Error('Chunked DELETE did not finish')));
+    req.end();
+  });
+  assert.equal(emptyChunked, 404, 'Empty Supervisor-framed DELETE must reach the owner-scoped route');
+
+  const card = (title) => page.getByRole('button', { name: new RegExp('^' + title + ' ') });
+  await card(reportTitle).waitFor({ timeout: 30000 });
+  const thumbnail = card(imageTitle).locator('img');
+  await thumbnail.scrollIntoViewIfNeeded();
+  await thumbnail.evaluate((img) => img.decode());
+  assert.equal(await thumbnail.getAttribute('src'), mount + image.artifact.url);
+  await page.getByRole('searchbox', { name: 'Search by title' }).fill(reportTitle);
+  await card(csvTitle).waitFor({ state: 'hidden' });
+  await page.getByRole('searchbox', { name: 'Search by title' }).clear();
+  await card(csvTitle).waitFor();
+
+  const openDownload = () => page.getByRole('button', { name: /^Download CI / }).click();
+  async function download(format) {
+    await openDownload();
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('menuitem', { name: format, exact: true }).click(),
+    ]);
+    return { name: file.suggestedFilename(), bytes: readFileSync(await file.path()) };
+  }
+  const close = () => page.getByRole('button', { name: 'Close preview', exact: true }).click();
+
+  await card(reportTitle).click();
+  await page.getByRole('button', { name: 'Next file', exact: true }).click();
+  assert.equal(await page.getByRole('combobox', { name: 'Choose a file' }).inputValue(),
+    versions[1].artifact.id);
+  await page.getByRole('button', { name: 'Previous file', exact: true }).click();
+  await openDownload();
+  await page.getByRole('menuitem', { name: 'PDF', exact: true }).click();
+  await page.waitForFunction((expected) => window.nodCiPrintHeading === expected, name);
+  await close();
+
+  await card(csvTitle).click();
+  const xlsx = await download('Excel file');
+  assert.match(xlsx.name, /\.xlsx$/);
+  assert.equal(xlsx.bytes.subarray(0, 4).toString('hex'), '504b0304');
+  assert.ok(xlsx.bytes.includes('xl/workbook.xml'));
+  await close();
+
+  await card(workbookTitle).click();
+  const exportedCsv = await download('CSV file');
+  assert.match(exportedCsv.name, /\.csv$/);
+  assert.match(exportedCsv.bytes.toString('utf8'), /Item,Total\r?\nPaper,42/);
+  await close();
+
+  await page.getByRole('button', { name: 'Delete ' + reportTitle, exact: true }).click();
+  const deleted = page.waitForResponse((reply) => reply.url() === group && reply.request().method() === 'DELETE');
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  assert.equal((await deleted).status(), 200);
+  await card(reportTitle).waitFor({ state: 'hidden' });
+  assert.equal((await page.request.get(group + '/versions')).status(), 404);
+  assert.equal((await page.request.get(base + mount + report.artifact.url)).status(), 404);
+  console.log('NOD_ARTIFACTS_LIBRARY_VERSIONS_EXPORT_INGRESS_OK');
+}

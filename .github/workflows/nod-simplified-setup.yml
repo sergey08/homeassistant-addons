@@ -98,7 +98,8 @@ jobs:
           # Exercise the compiled UI at a mounted URL, not just the raw JSON API.
           browser_dir="$RUNNER_TEMP/nod-mcp-browser"
           mkdir -p "$browser_dir"
-          cp nod_native_preflight/check-manual-mcp-browser.mjs "$browser_dir/"
+          cp nod_native_preflight/check-manual-mcp-browser.mjs nod_native_preflight/check-artifacts-browser.mjs "$browser_dir/"
+          docker exec -i nod-ci-server node --import tsx --input-type=module - seed < nod_native_preflight/check-artifacts-browser.mjs
           npm install --prefix "$browser_dir" --no-audit --no-fund --save-exact playwright@1.56.1
           "$browser_dir/node_modules/.bin/playwright" install --with-deps chromium
           docker run -d --name nod-ci-browser-relay --network nod-ci --ip 172.30.32.2 \

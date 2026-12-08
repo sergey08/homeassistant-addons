@@ -182,5 +182,7 @@ if(process.argv[2]==='relay'){
       assert.ok(!(await remaining.json()).some(row=>row.id===reminder.id),'deleted reminder must disappear');
     }
     console.log('NOD_SCHEDULE_BROWSER_INGRESS_OK');
+    const { checkArtifacts } = await import('./check-artifacts-browser.mjs');
+    await checkArtifacts(page, base, mount);
   }finally{await browser.close();}
 }
