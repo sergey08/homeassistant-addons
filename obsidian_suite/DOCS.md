@@ -152,6 +152,14 @@ The Web UI is restricted to administrators through Supervisor Ingress; direct re
 
 La interfaz web se limita a administradores mediante Ingress de Supervisor; se rechazan conexiones directas desde otras IP. Las claves del túnel y Bearer guardadas no se incluyen en la página inicial, el diagnóstico ni los registros. Utiliza el botón explícito de consulta, selecciona y copia el valor y vuelve a ocultarlo. Usa HTTPS de confianza y no compartas capturas. Para sustituir una clave del túnel o ajustes LiveSync, desactiva el servicio en Configuración, reinicia y marca la confirmación de sustitución. La renovación de LiveSync admite exclusivamente cambios de usuario y contraseña de CouchDB para la misma configuración; debe superar la comprobación de metadatos de solo lectura antes de sustituir atómicamente el archivo privado. Reactiva el servicio, reinicia y verifica la conexión real. El Bearer se modifica en Configuración nativa; reinicia para aplicarlo. No hay migración ni reinicio automático de credenciales.
 
+### Unified diagnostics (upcoming 0.2.7)
+
+In the administrator-only Web UI select **Diagnostics**. The report checks the actual mounted vault, TCP listeners and supervised process IDs. A pending storage change is shown separately. Select **Check CouchDB** to perform a read-only metadata request. No secret values are included. A running process or accessible TCP port is not a verified external connection; test ChatGPT or another MCP client and a disposable replicated note separately. Use the EN/ES selector to switch language; detailed exceptional errors may require the English view.
+
+### Diagnóstico unificado (futura 0.2.7)
+
+En la interfaz web de administrador selecciona **Diagnóstico**. Se comprueba la bóveda realmente montada, los servidores TCP y los identificadores de procesos supervisados. Los cambios de almacenamiento pendientes se indican por separado. Pulsa **Comprobar CouchDB** para consultar metadatos en solo lectura. No se incluyen secretos. Un proceso iniciado o un puerto accesible no demuestran una conexión externa; prueba por separado ChatGPT u otro cliente MCP y una nota desechable replicada. Usa EN/ES para cambiar el idioma; algunos errores excepcionales detallados requieren la vista inglesa.
+
 ## Configuration explained
 
 | Field | Default | Description |
