@@ -24,10 +24,10 @@ ACTIONS = {
 MAX_RESPONSE_BYTES = 16384
 
 
-def _state(base, key, opener):
+def _state(base, key, opener, timeout=10):
     # Klipper ready + print_stats state must both be present. Fail closed.
     try:
-        response = _read_json(base + "/printer/objects/query?webhooks&print_stats", key, opener)
+        response = _read_json(base + "/printer/objects/query?webhooks&print_stats", key, opener, timeout=timeout)
     except (FileAccessError, ValueError) as exc:
         raise PrintControlError("Printer state unavailable") from exc
     if not isinstance(response, dict) or not isinstance(response.get("status"), dict):
@@ -108,7 +108,7 @@ def execute_print_action(moonraker_url, moonraker_api_key, action, confirmation,
     except (TimeoutError, urllib.error.URLError, ConnectionError) as exc:
         # POST may have reached Moonraker even if the reply was lost.
         # Never retry a non-idempotent print control action automatically.
-        # One read-only reconciliation is permitted; never repeat the POST.
+        # Read-only reconciliation is permitted; never repeat the POST.
         # A changed state is an observation, not proof of command causality.
         if action == "resume" and isinstance(stats.get("filename"), str) and stats["filename"]:
             # Allow Moonraker a short bounded window to expose the state
@@ -118,7 +118,7 @@ def execute_print_action(moonraker_url, moonraker_api_key, action, confirmation,
             while attempts < 4:
                 attempts += 1
                 try:
-                    observed = _state(base, moonraker_api_key, opener)
+                    observed = _state(base, moonraker_api_key, opener, timeout=max(0.1, min(1.0, deadline - time.monotonic())))
                     if observed.get("filename") != stats["filename"]:
                         break  # Another job must never confirm this resume.
                     if observed.get("state") in ("printing", "complete"):
