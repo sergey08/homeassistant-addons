@@ -57,3 +57,19 @@ class OperationJournal:
         with closing(self._connect()) as conn:
             conn.execute("UPDATE operations SET result=? WHERE id=? AND result IS NULL",
                          (json.dumps(result, ensure_ascii=False), operation_id))
+
+    def lookup(self, operation_id):
+        """Read an existing reservation without creating or changing any row."""
+        validate_operation_id(operation_id)
+        # Read-only connection: even a missing database is not created.
+        from pathlib import Path
+        uri = Path(self.path).resolve().as_uri() + "?mode=ro"
+        if not Path(self.path).exists():
+            return {"status": "not_found"}
+        with closing(sqlite3.connect(uri, uri=True, timeout=5)) as conn:
+            row = conn.execute("SELECT result FROM operations WHERE id=?", (operation_id,)).fetchone()
+        if row is None:
+            return {"status": "not_found"}
+        if row[0] is None:
+            return {"status": "pending_or_unknown"}
+        return {"status": "recorded", "original_result": json.loads(row[0])}

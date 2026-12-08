@@ -32,6 +32,8 @@ def extend_allowed(base, profiles):
     allowed = set(base)
     for profile in profiles:
         allowed.update(OPTIONAL_PROFILES[profile])
+    if any(p in ("print_pause", "print_resume", "print_cancel", "print_start") for p in profiles):
+        allowed.add("moonraker_safe_print_operation_status")
     return frozenset(allowed)
 
 

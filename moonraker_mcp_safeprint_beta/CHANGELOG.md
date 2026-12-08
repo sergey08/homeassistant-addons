@@ -1,5 +1,12 @@
 # Moonraker MCP Safe Print BETA — Changelog
 
+## 0.1.5-beta.13
+
+- Add read-only operation status by canonical UUID4, available when a print-control profile is enabled. Return the immutable recorded result separately from the current bounded printer-state observation; never send a physical POST or infer causality.
+- Unknown IDs do not create journal records or contact the printer. Existing reservations remain protected across upgrades.
+- Consulta de operaciones de solo lectura por UUID, sin repetir órdenes físicas ni modificar el resultado histórico. El estado actual no demuestra causalidad.
+- Beta.12 supervised test: all four controls exercised; RESUME acknowledgement timed out, later snapshot confirmed printing, replay returned the stored result and logs showed no duplicate POST. Beta.13 live validation pending.
+
 ## 0.1.5-beta.12
 
 - Require a canonical UUID4 operation_id for each newly approved physical print action; reuse the same ID only to recover its result. Persistent SQLite reservations prevent another execution of the same ID across concurrent requests and restarts. Different IDs are not deduplicated.

@@ -28,7 +28,7 @@ class GatewayOperationTests(unittest.TestCase):
         self.addCleanup(env.stop)
         class TestHandler(gateway.Handler):
             token = "offline-test-token"
-            allowed = frozenset(gateway.LOCAL_PRINT_WRITE_TOOLS)
+            allowed = frozenset(gateway.LOCAL_PRINT_WRITE_TOOLS) | {gateway.OPERATION_STATUS_TOOL}
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), TestHandler)
         self.addCleanup(self.server.server_close)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -39,6 +39,8 @@ class GatewayOperationTests(unittest.TestCase):
         args = {"confirmation": "CONFIRM_" + action.upper(),
                 "operation_id": operation_id or self.operation_id}
         args.update(extra or {})
+        if action == "operation_status":
+            args.pop("confirmation")
         request = urllib.request.Request(
             "http://127.0.0.1:%d/mcp" % self.server.server_port,
             data=json.dumps({"jsonrpc": "2.0", "id": rpc_id, "method": "tools/call",
@@ -90,6 +92,40 @@ class GatewayOperationTests(unittest.TestCase):
             self.assertEqual(second["outcome"], "unconfirmed")
             self.assertTrue(second["replayed"])
             execute.assert_called_once()
+
+    def test_status_preserves_original_and_never_executes(self):
+        with patch.object(gateway, "execute_print_action",
+                          side_effect=gateway.PrintControlError("outcome unknown")) as execute:
+            self.call(1)
+            with patch.object(gateway, "PRINT_JOURNAL", OperationJournal(self.path)), \
+                 patch.object(gateway, "print_snapshot", return_value={"state": "printing"}):
+                result = json.loads(self.call(2, action="operation_status")["content"][0]["text"])
+                self.assertEqual(result["status"], "recorded")
+                self.assertEqual(result["original_result"]["outcome"], "unconfirmed")
+                self.assertFalse(result["original_result"]["accepted"])
+                self.assertEqual(result["current_observation"]["state"], "printing")
+                self.assertFalse(result["current_observation"]["causality_confirmed"])
+                self.assertEqual(gateway.PRINT_JOURNAL.lookup(self.operation_id)["original_result"],
+                                 result["original_result"])
+            execute.assert_called_once()
+
+    def test_missing_status_does_not_create_journal_or_contact_printer(self):
+        with patch.object(gateway, "execute_print_action") as execute, \
+             patch.object(gateway, "print_snapshot") as snapshot:
+            result = json.loads(self.call(1, action="operation_status")["content"][0]["text"])
+            self.assertEqual(result["status"], "not_found")
+            self.assertFalse(Path(self.path).exists())
+            execute.assert_not_called()
+            snapshot.assert_not_called()
+
+    def test_pending_status_does_not_execute(self):
+        gateway.PRINT_JOURNAL.reserve(self.operation_id, "test")
+        with patch.object(gateway, "execute_print_action") as execute, \
+             patch.object(gateway, "print_snapshot", side_effect=TimeoutError):
+            result = json.loads(self.call(1, action="operation_status")["content"][0]["text"])
+            self.assertEqual(result["status"], "pending_or_unknown")
+            self.assertEqual(result["current_observation"]["state"], "unavailable")
+            execute.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()
