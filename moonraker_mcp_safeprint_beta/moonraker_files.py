@@ -73,7 +73,7 @@ def validate_base_url(base_url):
     return base_url.rstrip("/")
 
 
-def _read_json(url, api_key="", opener=None):
+def _read_json(url, api_key="", opener=None, timeout=10):
     parsed = urllib.parse.urlsplit(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
         raise FileAccessError("Invalid Moonraker URL")
@@ -83,7 +83,7 @@ def _read_json(url, api_key="", opener=None):
     req = urllib.request.Request(url, headers=headers, method="GET")
     if opener is None:
         opener = urllib.request.build_opener(_NoRedirect()).open
-    with opener(req, timeout=10) as response:
+    with opener(req, timeout=timeout) as response:
         raw = response.read(MAX_RESPONSE_BYTES + 1)
     if len(raw) > MAX_RESPONSE_BYTES:
         raise FileAccessError("Moonraker response too large")
