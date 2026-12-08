@@ -96,6 +96,32 @@ jobs:
             sleep 2
           done
           test "$ready" -eq 1
+          curl -fsS --max-time 10 http://127.0.0.1:18765/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' --data '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' > "$RUNNER_TEMP/obsidian-tools.json"
+          python3 - "$RUNNER_TEMP/obsidian-tools.json" <<'PY'
+          import json, sys
+          expected = {
+              "list_notes": (True, False, True),
+              "search_notes": (True, False, True),
+              "read_note": (True, False, True),
+              "read_note_with_revision": (True, False, True),
+              "note_revision": (True, False, True),
+              "write_note": (False, True, False),
+              "append_note": (False, False, False),
+              "rename_note": (False, True, True),
+              "delete_note": (False, True, True),
+          }
+          tools = json.load(open(sys.argv[1]))["result"]["tools"]
+          assert len(tools) == len(expected)
+          assert {tool["name"] for tool in tools} == set(expected)
+          for tool in tools:
+              hints = tool["annotations"]
+              read, destructive, idempotent = expected[tool["name"]]
+              assert hints["readOnlyHint"] is read
+              assert hints["destructiveHint"] is destructive
+              assert hints["idempotentHint"] is idempotent
+              assert hints["openWorldHint"] is False
+          print("Nine MCP tool annotations verified over HTTP")
+          PY
           printf '# Existing note\n' | cmp - "$RUNNER_TEMP/obsidian-smoke/share/new-vault/Existing.md"
           docker inspect -f '{{.State.Running}}' obsidian-smoke | grep -qx true
           docker logs obsidian-smoke 2>&1 | grep -q 'Using persistent vault at /share/new-vault'
