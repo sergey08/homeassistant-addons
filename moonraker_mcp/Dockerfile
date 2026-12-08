@@ -61,7 +61,11 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -buildvcs=fal
     -o /tmp/tunnel-client ./cmd/client
 
 FROM docker.io/library/alpine:3.22@sha256:bfe7ceb9f09ec0566c48fb93356e45a47a00be5a1dd14fa5b909e7709c66b034
-RUN apk add --no-cache ca-certificates jq python3 su-exec \
+# Require patched Alpine packages; fail the build if fixes are unavailable.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
+        'busybox>=1.37.0-r21' 'busybox-binsh>=1.37.0-r21' 'ssl_client>=1.37.0-r21' \
+        ca-certificates jq python3 su-exec \
     && python3 -c 'import sqlite3; sqlite3.connect(":memory:").execute("SELECT 1")'
 COPY --from=upstream /mcp-raker /usr/local/bin/mcp-raker
 COPY --from=tunnel_vendor /tmp/tunnel-client /opt/moonraker-mcp/vendor/tunnel-client
