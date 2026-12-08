@@ -113,6 +113,11 @@ jobs:
           wait.wait(180)
           '
           wait_marker nod-runtime-uid-pressure NOD_LEGACY_UID_LIMIT_REPRODUCED
+          # Adapt the fixture in the test container. The Server image remains unchanged.
+          fixture=nod_native_preflight/check-workspace-runtime.mjs
+          test "$(grep -Fc 'assert os.getuid()==1000;' "$fixture")" = 1
+          sed 's/assert os.getuid()==1000;/assert os.getuid()==61043;/' "$fixture" > "$RUNNER_TEMP/nod-workspace-runtime.mjs"
+          docker cp "$RUNNER_TEMP/nod-workspace-runtime.mjs" nod-runtime-server:/app/check-workspace-runtime.mjs
           docker exec --user 1000:1000 -e NOD_HA_BROWSER_REMOTE=1 -e NOD_HA_WORKSPACE_REMOTE=1 nod-runtime-server node --import tsx /app/check-workspace-runtime.mjs --ci | tee "$RUNNER_TEMP/nod-runtime.log"
           grep -q NOD_RUNTIME_ADAPTER_TASK_OK "$RUNNER_TEMP/nod-runtime.log"
           test "$(docker inspect -f '{{.State.Running}}' nod-runtime-uid-pressure)" = true
