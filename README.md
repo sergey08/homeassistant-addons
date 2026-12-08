@@ -24,6 +24,8 @@ Existing branch-based installations have separate Supervisor identities and stor
 
 ### Nod in Home Assistant
 
+Development candidate 1.4.0-beta.1 adds native `aarch64` support alongside `amd64`. Native CI and image publication passed for both architectures; physical ARM Home Assistant installation is pending validation. The stable catalog remains 1.3.0 until release approval. Installation and integration setup are unchanged.
+
 Open [Nod, the original project by n8n](https://nod.n8n.io/), from the Home Assistant sidebar through Ingress. Chat, connect model providers and MCP tools, schedule tasks and download files generated in conversations.
 
 Install Nod Server and any optional apps manually from the [Nod app catalog](https://github.com/sergey08/homeassistant-addons). The [Nod integration](https://github.com/sergey08/nod-ha-integration#requirements-and-setup) adopts an installed Nod Server and shows the installed versions and configures optional workers from **Nod → Configure**.
@@ -76,6 +78,8 @@ En Home Assistant OS, ve a **Configuración → Aplicaciones → Tienda de aplic
 Las instalaciones desde ramas antiguas tienen identidades y almacenamiento independientes en Supervisor. Haz copia de los datos y la configuración antes de migrar; no desinstales la aplicación antigua hasta verificar la nueva. Se conservan las ramas antiguas por compatibilidad; la migración no es automática. [Política de mantenimiento](./CATALOG-MAINTENANCE.md).
 
 ### Nod en Home Assistant
+
+La candidata 1.4.0-beta.1 añade soporte nativo `aarch64` junto a `amd64`. Las pruebas CI nativas y la publicación de imágenes han sido satisfactorias en ambas arquitecturas; queda pendiente validar la instalación en Home Assistant ARM físico. El catálogo estable sigue en 1.3.0 hasta aprobar la liberación. El procedimiento de instalación y configuración de la integración no cambia.
 
 Abre [Nod, el proyecto original de n8n](https://nod.n8n.io/), desde el menú lateral de Home Assistant mediante Ingress. Puedes conversar, conectar proveedores de modelos y herramientas MCP, programar tareas y descargar archivos generados en las conversaciones.
 
