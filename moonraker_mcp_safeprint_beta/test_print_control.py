@@ -200,5 +200,35 @@ class PrintControlTests(unittest.TestCase):
                 execute_print_action("http://127.0.0.1:7125", "", "resume",
                                      "CONFIRM_RESUME", opener=fake_open)
 
+    def test_resume_longer_timeout_only_for_resume(self):
+        for action, state, expected_timeout in (("resume", "paused", 20),
+                                                  ("pause", "printing", 10)):
+            calls = []
+            def fake_open(req, timeout=10):
+                calls.append((req.get_method(), timeout))
+                return Response({"result": "ok"})
+            with patch("moonraker_print_control._state", return_value={
+                "state": state, "filename": "test.gcode"
+            }):
+                result = execute_print_action("http://127.0.0.1:7125", "", action,
+                                              "CONFIRM_" + action.upper(), opener=fake_open)
+            self.assertTrue(result["accepted"])
+            self.assertEqual(calls, [("POST", expected_timeout)])
+
+    def test_resume_observes_late_transition_on_sixth_read(self):
+        paused = {"state": "paused", "filename": "test.gcode"}
+        states = iter([paused] * 6 + [{"state": "printing", "filename": "test.gcode"}])
+        calls = []
+        def fake_open(req, timeout=10):
+            calls.append((req.get_method(), timeout))
+            raise TimeoutError("lost reply")
+        with patch("moonraker_print_control._state", side_effect=lambda *a, **kw: next(states)), \
+             patch("moonraker_print_control.time.sleep", return_value=None):
+            result = execute_print_action("http://127.0.0.1:7125", "", "resume",
+                                          "CONFIRM_RESUME", opener=fake_open)
+        self.assertEqual(calls, [("POST", 20)])
+        self.assertEqual(result["observation_attempts"], 6)
+        self.assertFalse(result["accepted"])
+
 if __name__ == "__main__":
     unittest.main()
