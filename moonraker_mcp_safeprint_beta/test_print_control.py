@@ -125,7 +125,7 @@ class PrintControlTests(unittest.TestCase):
         def fake_open(req, timeout=10):
             methods.append(req.get_method())
             raise TimeoutError("lost reply")
-        with patch("moonraker_print_control._state", side_effect=lambda *a: next(states)), \
+        with patch("moonraker_print_control._state", side_effect=lambda *a, **kw: next(states)), \
              patch("moonraker_print_control.time.sleep", return_value=None):
             result = execute_print_action("http://127.0.0.1:7125", "", "resume",
                                           "CONFIRM_RESUME", opener=fake_open)
@@ -141,7 +141,7 @@ class PrintControlTests(unittest.TestCase):
         def fake_open(req, timeout=10):
             calls.append(req.get_method())
             raise TimeoutError("lost reply")
-        with patch("moonraker_print_control._state", side_effect=lambda *a: next(states)):
+        with patch("moonraker_print_control._state", side_effect=lambda *a, **kw: next(states)):
             result = execute_print_action("http://127.0.0.1:7125", "", "resume",
                                           "CONFIRM_RESUME", opener=fake_open)
         self.assertEqual(calls, ["POST"])
@@ -156,7 +156,7 @@ class PrintControlTests(unittest.TestCase):
         def fake_open(req, timeout=10):
             calls.append(req.get_method())
             raise TimeoutError("lost reply")
-        with patch("moonraker_print_control._state", side_effect=lambda *a: next(states)):
+        with patch("moonraker_print_control._state", side_effect=lambda *a, **kw: next(states)):
             result = execute_print_action("http://127.0.0.1:7125", "", "resume",
                                           "CONFIRM_RESUME", opener=fake_open)
         self.assertEqual(calls, ["POST"])
@@ -169,7 +169,7 @@ class PrintControlTests(unittest.TestCase):
         def fake_open(req, timeout=10):
             raise TimeoutError("lost reply")
         with patch("moonraker_print_control.time.sleep", return_value=None), \
-             patch("moonraker_print_control._state", side_effect=lambda *a: next(states, {"state": "paused", "filename": "test.gcode"})):
+             patch("moonraker_print_control._state", side_effect=lambda *a, **kw: next(states, {"state": "paused", "filename": "test.gcode"})):
             with self.assertRaisesRegex(PrintControlError, "outcome unknown"):
                 execute_print_action("http://127.0.0.1:7125", "", "resume",
                                      "CONFIRM_RESUME", opener=fake_open)
@@ -180,7 +180,7 @@ class PrintControlTests(unittest.TestCase):
         def fake_open(req, timeout=10):
             raise TimeoutError("lost reply")
         with patch("moonraker_print_control.time.sleep", return_value=None), \
-             patch("moonraker_print_control._state", side_effect=lambda *a: next(states, {"state": "paused", "filename": "test.gcode"})):
+             patch("moonraker_print_control._state", side_effect=lambda *a, **kw: next(states, {"state": "paused", "filename": "test.gcode"})):
             with self.assertRaisesRegex(PrintControlError, "outcome unknown"):
                 execute_print_action("http://127.0.0.1:7125", "", "resume",
                                      "CONFIRM_RESUME", opener=fake_open)
@@ -189,7 +189,7 @@ class PrintControlTests(unittest.TestCase):
         states = iter([{"state": "paused", "filename": "test.gcode"}])
         def fake_open(req, timeout=10):
             raise TimeoutError("lost reply")
-        def read_state(*args):
+        def read_state(*args, **kwargs):
             try:
                 return next(states)
             except StopIteration:
