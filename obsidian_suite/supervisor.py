@@ -69,7 +69,12 @@ def main():
         else:
             p.symlink_to(source, target_is_directory=True)
 
-    start("onboarding", ["/opt/venv/bin/python", "/opt/obsidian/onboarding.py"])
+    # Rotation decisions must use the running configuration, not options edited
+    # in Supervisor but not yet applied by an app restart.
+    onboarding_env = {**os.environ,
+                      "OBSIDIAN_RUNNING_LIVESYNC": "1" if run_livesync else "0",
+                      "OBSIDIAN_RUNNING_TUNNEL": "1" if options.get("enable_tunnel", True) else "0"}
+    start("onboarding", ["/opt/venv/bin/python", "/opt/obsidian/onboarding.py"], env=onboarding_env)
     start("mcp", ["/opt/venv/bin/python", "/opt/obsidian/server.py"])
     if enable_remote:
         start("remote_mcp", ["/opt/venv/bin/python", "/opt/obsidian/server.py", "--remote"])
