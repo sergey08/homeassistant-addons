@@ -6,6 +6,7 @@ import signal
 import subprocess
 from preflight import main as check_prerequisites
 from vault_selection import select_storage
+from remote_auth import remote_token
 import sys
 import time
 import socket
@@ -45,6 +46,7 @@ def required(path, executable=False):
 
 def main():
     options = json.loads((DATA / "options.json").read_text(encoding="utf-8"))
+    enable_remote = remote_token(options) is not None
     mode, vault, run_livesync = select_storage(options, BASE / "vault")
     configured_vault = mode == "local"
     trash = BASE / "mcp-trash"
@@ -69,6 +71,8 @@ def main():
 
     start("onboarding", ["/opt/venv/bin/python", "/opt/obsidian/onboarding.py"])
     start("mcp", ["/opt/venv/bin/python", "/opt/obsidian/server.py"])
+    if enable_remote:
+        start("remote_mcp", ["/opt/venv/bin/python", "/opt/obsidian/server.py", "--remote"])
     if run_livesync:
         settings = BASE / "settings/livesync-operativo.json"
         required(settings)
