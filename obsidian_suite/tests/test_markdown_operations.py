@@ -12,17 +12,23 @@ server_path = Path(__file__).resolve().parents[1] / "server.py"
 fake_mcp = types.ModuleType("mcp")
 fake_server = types.ModuleType("mcp.server")
 fake_fastmcp = types.ModuleType("mcp.server.fastmcp")
+fake_types = types.ModuleType("mcp.types")
+fake_types.ToolAnnotations = lambda **kwargs: kwargs
+annotations_by_tool = {}
 
 class FakeFastMCP:
     def __init__(self, *args, **kwargs):
         pass
-    def tool(self):
-        return lambda func: func
+    def tool(self, *, annotations=None):
+        def register(func):
+            annotations_by_tool[func.__name__] = annotations
+            return func
+        return register
 
 fake_fastmcp.FastMCP = FakeFastMCP
 fake_server.fastmcp = fake_fastmcp
 fake_mcp.server = fake_server
-with patch.dict(sys.modules, {"mcp": fake_mcp, "mcp.server": fake_server, "mcp.server.fastmcp": fake_fastmcp}):
+with patch.dict(sys.modules, {"mcp": fake_mcp, "mcp.server": fake_server, "mcp.server.fastmcp": fake_fastmcp, "mcp.types": fake_types}):
     spec = importlib.util.spec_from_file_location("notes_under_test", server_path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -39,6 +45,28 @@ class MarkdownOperationsTests(unittest.TestCase):
         self.trash.mkdir()
         module.ROOT = self.vault.resolve()
         module.TRASH = self.trash.resolve()
+
+    def test_tool_annotations_match_integration_contract(self):
+        expected = {
+            "list_notes": (True, False, True),
+            "search_notes": (True, False, True),
+            "read_note": (True, False, True),
+            "read_note_with_revision": (True, False, True),
+            "note_revision": (True, False, True),
+            "write_note": (False, True, False),
+            "append_note": (False, False, False),
+            "rename_note": (False, True, True),
+            "delete_note": (False, True, True),
+        }
+        self.assertEqual(set(annotations_by_tool), set(expected))
+        for name, (read, destructive, idempotent) in expected.items():
+            with self.subTest(tool=name):
+                self.assertEqual(annotations_by_tool[name], {
+                    "readOnlyHint": read,
+                    "destructiveHint": destructive,
+                    "idempotentHint": idempotent,
+                    "openWorldHint": False,
+                })
 
     def test_create_read_search_append_rename_delete_and_recovery(self):
         module.write_note("Projects/first.md", "# Test note\nimportant")
