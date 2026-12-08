@@ -5,6 +5,7 @@ fresh read of Klipper's current state before posting to a fixed endpoint.
 No arbitrary HTTP paths, G-code, filenames with traversal or upload/delete.
 """
 import json
+import logging
 import time
 import urllib.error
 import urllib.parse
@@ -22,6 +23,13 @@ ACTIONS = {
     "start": {"allowed": frozenset(("standby", "complete", "cancelled")), "endpoint": "/printer/print/start"},
 }
 MAX_RESPONSE_BYTES = 16384
+_LOGGER = logging.getLogger(__name__)
+
+
+def _diagnostic(event, action, started, **fields):
+    _LOGGER.warning(json.dumps({"event": event, "action": action,
+                                "elapsed_ms": round((time.monotonic() - started) * 1000),
+                                **fields}))
 
 
 def _state(base, key, opener, timeout=10):
@@ -102,10 +110,13 @@ def execute_print_action(moonraker_url, moonraker_api_key, action, confirmation,
     if moonraker_api_key:
         headers["X-Api-Key"] = moonraker_api_key
     req = urllib.request.Request(base + endpoint, data=b"", headers=headers, method="POST")
+    post_started = time.monotonic()
     try:
         with opener(req, timeout=10) as response:
             raw = response.read(MAX_RESPONSE_BYTES + 1)
     except (TimeoutError, urllib.error.URLError, ConnectionError) as exc:
+        _diagnostic("safeprint_post_exception", action, post_started,
+                    exception_type=type(exc).__name__)
         # POST may have reached Moonraker even if the reply was lost.
         # Never retry a non-idempotent print control action automatically.
         # Read-only reconciliation is permitted; never repeat the POST.
@@ -120,8 +131,12 @@ def execute_print_action(moonraker_url, moonraker_api_key, action, confirmation,
                 if remaining <= 0:
                     break
                 attempts += 1
+                read_started = time.monotonic()
                 try:
                     observed = _state(base, moonraker_api_key, opener, timeout=min(1.0, remaining))
+                    _diagnostic("safeprint_readback", action, read_started,
+                                attempt=attempts, state=observed["state"] if observed["state"] in ("printing", "paused", "complete", "cancelled", "standby", "error") else "other",
+                                filename_matches=observed.get("filename") == stats["filename"])
                     if observed.get("filename") != stats["filename"]:
                         break  # Another job must never confirm this resume.
                     if observed.get("state") in ("printing", "complete"):
@@ -130,13 +145,15 @@ def execute_print_action(moonraker_url, moonraker_api_key, action, confirmation,
                                 "outcome": "response_lost_state_changed",
                                 "observation_attempts": attempts,
                                 "note": "Response lost; matching job is now printing or complete. Do not retry automatically."}
-                except (PrintControlError, TimeoutError, urllib.error.URLError, OSError):
-                    pass
+                except (PrintControlError, TimeoutError, urllib.error.URLError, OSError) as read_exc:
+                    _diagnostic("safeprint_readback_exception", action, read_started,
+                                attempt=attempts, exception_type=type(read_exc).__name__)
                 remaining = deadline - time.monotonic()
                 if remaining <= 0 or attempts >= 4:
                     break
                 time.sleep(min(0.5, remaining))
         raise PrintControlError("Control request outcome unknown; do not retry automatically") from exc
+    _diagnostic("safeprint_post_response", action, post_started)
     if len(raw) > MAX_RESPONSE_BYTES:
         raise PrintControlError("Printer response too large")
     try:
