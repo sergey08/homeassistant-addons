@@ -1,6 +1,6 @@
 # Moonraker MCP for Home Assistant
 
-**Version 0.1.4 · AMD64 and ARM64 · Read-only MCP bridge by default**
+**Version 0.2.0 candidate · AMD64 and ARM64 · Read-only MCP bridge by default**
 
 Moonraker MCP connects an OpenAI-compatible MCP client (optionally ChatGPT through a **Secure MCP Tunnel**) to a 3D printer's **Moonraker API**. The app runs in Home Assistant OS / Supervised, but connects **directly to Moonraker**, not through Home Assistant printer entities. The initial installation builds the container locally from pinned sources.
 
@@ -73,7 +73,7 @@ Official documentation: [Moonraker authorization endpoints](https://moonraker.re
 
 ### 5. Every configuration option
 
-These are the **13 options in config.yaml**. Values shown are the initial defaults; optional capabilities are off initially.
+These are the **20 options in config.yaml**. Values shown are the initial defaults; optional capabilities are off initially.
 
 | Home Assistant option | Default | Purpose / instructions |
 | --- | --- | --- |
@@ -90,8 +90,15 @@ These are the **13 options in config.yaml**. Values shown are the initial defaul
 | **enable_sensors** | false | Enables extra **sensor/status** information beyond the five default tools |
 | **enable_spoolman** | false | Enables optional **Spoolman filament/inventory-related** functionality where available |
 | **enable_power** | false | Enables optional **power-related** information/capabilities; review tool permissions before enabling |
+| **enable_u1_status** | false | Live print snapshot and filament slot status |
+| **enable_write_actions** | false | Master opt-in for physical controls and upload |
+| **allow_print_pause** | false | Permit pause with explicit approval |
+| **allow_print_resume** | false | Permit resume with explicit approval |
+| **allow_print_cancel** | false | Permit cancel with explicit approval and matching filename |
+| **allow_print_start** | false | Permit start of an existing validated G-code file with explicit approval |
+| **allow_gcode_upload** | false | Permit staged G-code upload with explicit approval; upload never starts printing |
 
-**Security model:** the seven optional profiles in this version are restricted by an explicit allowlist to **read-only tools**. They expand the information visible to your MCP client, but do not authorize starting/stopping jobs, deleting files, sending G-code or switching power. They may disclose filenames, print history, spool information, sensor values and printer configuration; enable only the profiles you actually want to share.
+**Security model:** the optional read-only profiles are restricted by an explicit allowlist to **read-only tools**. They expand the information visible to your MCP client, but do not authorize starting/stopping jobs, deleting files, sending G-code or switching power. They may disclose filenames, print history, spool information, sensor values and printer configuration; enable only the profiles you actually want to share.
 
 **Example questions with optional profiles enabled:**
 
@@ -102,16 +109,22 @@ These are the **13 options in config.yaml**. Values shown are the initial defaul
 | **Klipper objects** | `moonraker_objects_list`, `moonraker_objects_query` | “What Klipper objects are available, and what is the current state?” |
 | **History** | `moonraker_history_list`, `moonraker_history_job`, `moonraker_history_totals` | “Show recent print jobs and the available history totals.” |
 | **Sensors** | `moonraker_sensors_info`, `moonraker_sensors_list`, `moonraker_sensors_measurements` | “Which additional sensors report measurements?” |
-| **Spoolman** | `moonraker_spoolman_status`, `moonraker_spoolman_get_spool`, `moonraker_spoolman_inventory` (v0.1.1 candidate) | “List my filament spools and show the remaining grams of PLA.” |
+| **Spoolman** | `moonraker_spoolman_status`, `moonraker_spoolman_get_spool`, `moonraker_spoolman_inventory` | “List my filament spools and show the remaining grams of PLA.” |
 | **Power status** | `moonraker_power_status` | “What is the current state of Moonraker-managed power devices?” |
 
-**Spoolman inventory (v0.1.1):** the new `moonraker_spoolman_inventory` tool uses Moonraker's fixed, read-only Spoolman proxy to list up to 100 spools. It returns sanitized spool ID, manufacturer, material, color, archived state, and remaining/used weight when available. It does not modify filament stock or use arbitrary proxy requests. **Moonraker must have a working [spoolman] integration**; having a separate Spoolman app in Home Assistant alone is not enough. Upgrade the Home Assistant add-on to v0.1.1 to use this inventory tool.
+**Spoolman inventory (v0.1.1):** the new `moonraker_spoolman_inventory` tool uses Moonraker's fixed, read-only Spoolman proxy to list up to 100 spools. It returns sanitized spool ID, manufacturer, material, color, archived state, and remaining/used weight when available. It does not modify filament stock or use arbitrary proxy requests. **Moonraker must have a working [spoolman] integration**; having a separate Spoolman app in Home Assistant alone is not enough.
 
 An enabled profile **does not guarantee the tools exist** in your Moonraker server: the gateway only exposes tools implemented by the configured upstream. The power profile checks status; **it cannot turn anything on or off**.
 
 **Network:** Home Assistant lists **8765/tcp**, but it is **unpublished by default**. Keep it that way unless you deliberately configure private, authenticated local access. Never forward it on your router.
 
 **Startup:** default **manual**. Start the app from Home Assistant after saving its configuration.
+
+### Safe Print and upgrade
+
+Version 0.2.0 integrates Safe Print into the original `moonraker_mcp` add-on. Existing stable users upgrade in place; keep configuration and review every permission before enabling writes. Refresh MCP tool schemas after updating. Each approved START, PAUSE, RESUME or CANCEL needs a fresh canonical UUID4 `operation_id` and matching confirmation; reuse the ID only to recover its original result. `moonraker_safe_print_operation_status` reads that result and separately observes current state. An uncertain RESUME may already have executed: never retry automatically or infer causality from current state. Different UUIDs are not deduplicated. Staged G-code upload does not start printing. The persistent journal fails closed when capacity is exhausted.
+
+Safe Print BETA uses a separate storage identity. Stop it before starting the stable app with the same tunnel. Do not delete the beta or its journal until the migration/rollback is verified; historical beta IDs are not automatically transferred. Keep write permissions disabled during migration. No public binary image is distributed.
 
 ### 6. Create an OpenAI Secure MCP Tunnel (optional)
 
@@ -223,7 +236,7 @@ Documentación: [autenticación de Moonraker](https://moonraker.readthedocs.io/e
 
 ### 5. Explicación de todas las opciones de configuración
 
-Estas son las **13 opciones reales de config.yaml**:
+Estas son las **20 opciones reales de config.yaml**:
 
 | Opción de Home Assistant | Valor inicial | Explicación |
 | --- | --- | --- |
@@ -240,8 +253,15 @@ Estas son las **13 opciones reales de config.yaml**:
 | **enable_sensors** | false | Permite consultar **sensores y estados** adicionales a los cinco métodos básicos |
 | **enable_spoolman** | false | Habilita la funcionalidad opcional de **bobinas, filamentos e inventario Spoolman**, cuando está disponible |
 | **enable_power** | false | Habilita el perfil opcional relativo a **energía/alimentación**; comprueba los permisos concretos antes de activarlo |
+| **enable_u1_status** | false | Estado de impresión y filamento por ranura |
+| **enable_write_actions** | false | Permiso maestro para controles físicos y subida |
+| **allow_print_pause** | false | Pausa con autorización expresa |
+| **allow_print_resume** | false | Reanudación con autorización expresa |
+| **allow_print_cancel** | false | Cancelación con autorización expresa y nombre de archivo coincidente |
+| **allow_print_start** | false | Inicio de un G-code existente validado con autorización expresa |
+| **allow_gcode_upload** | false | Subida por etapas con autorización expresa; nunca inicia impresión |
 
-**Seguridad:** los siete perfiles opcionales de esta versión están limitados mediante una lista explícita a herramientas **de solo lectura**. Amplían la información que ChatGPT puede consultar, pero no permiten iniciar o detener trabajos, borrar archivos, ejecutar G-code ni activar enchufes. Pueden mostrar nombres de ficheros, historial, bobinas, sensores y datos técnicos de la impresora; activa solo los perfiles cuya información quieras compartir.
+**Seguridad:** los perfiles opcionales de consulta están limitados mediante una lista explícita a herramientas **de solo lectura**. Amplían la información que ChatGPT puede consultar, pero no permiten iniciar o detener trabajos, borrar archivos, ejecutar G-code ni activar enchufes. Pueden mostrar nombres de ficheros, historial, bobinas, sensores y datos técnicos de la impresora; activa solo los perfiles cuya información quieras compartir.
 
 **Ejemplos de preguntas con las opciones adicionales activadas:**
 
@@ -262,6 +282,12 @@ Que un perfil esté activado **no garantiza que esas herramientas existan** en e
 **Red:** el puerto **8765/tcp** figura en el complemento, pero **no se publica inicialmente**. No lo abras al exterior ni lo redirijas en el router.
 
 **Arranque:** el complemento viene con arranque **manual**. Inícialo tras guardar la configuración.
+
+### Safe Print y actualización
+
+La versión 0.2.0 integra Safe Print en el complemento original `moonraker_mcp`. Los usuarios de la estable actualizan sin desinstalar; conservan su configuración y revisan cada permiso antes de habilitar escritura. Actualiza los esquemas MCP. Cada START, PAUSE, RESUME o CANCEL autorizado requiere un UUID4 canónico `operation_id` nuevo y confirmación correspondiente; reutiliza el ID solo para recuperar el resultado original. `moonraker_safe_print_operation_status` consulta ese resultado y observa por separado el estado actual. Una reanudación incierta puede haberse ejecutado: nunca repetir automáticamente ni atribuir causalidad al estado actual. UUID distintos no se deduplican. La subida de G-code por etapas no inicia la impresión. El registro persistente bloquea órdenes al alcanzar su capacidad.
+
+Safe Print BETA tiene almacenamiento separado. Detén la beta antes de iniciar la estable con el mismo túnel. No elimines la beta ni su registro hasta verificar migración y reversión; los UUID históricos no se transfieren automáticamente. Mantén la escritura desactivada durante la migración. No se distribuye una imagen binaria pública.
 
 ### 6. Crear el túnel seguro de OpenAI paso a paso (opcional)
 
