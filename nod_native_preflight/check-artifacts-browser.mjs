@@ -32,7 +32,6 @@ async function seedArtifacts() {
 
   const { localArtifacts } = await import('./src/server/artifacts.ts');
   const { pool } = await import('./src/server/db.ts');
-  const { utils, write } = await import('@e965/xlsx');
   try {
     const response = await fetch(origin + '/api/messages', {
       headers: { authorization: 'Bearer ' + token, origin },
@@ -48,9 +47,31 @@ async function seedArtifacts() {
     await publish('report.html', reportTitle, page('Version one content'));
     await publish('report.html', reportTitle, page(name));
     await publish('budget.csv', csvTitle, csv);
-    const workbook = utils.book_new();
-    utils.book_append_sheet(workbook, utils.aoa_to_sheet([['Item', 'Total'], ['Paper', 42]]), 'Budget');
-    await publish('budget.xlsx', workbookTitle, write(workbook, { type: 'buffer', bookType: 'xlsx' }));
+    // Minimal XLSX with the same two rows as the CSV. The container only
+    // ships the production server modules; the spreadsheet parser is in Vite.
+    const workbook = Buffer.from([
+      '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',
+    ].join(''), 'base64');
+    await publish('budget.xlsx', workbookTitle, workbook);
     await publish('thumbnail.png', imageTitle, Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQiZoOAAHTAR58gboBAAAAAElFTkSuQmCC',
       'base64',
@@ -117,7 +138,7 @@ export async function checkArtifacts(page, base, mount) {
   });
   assert.equal(emptyChunked, 404, 'Empty Supervisor-framed DELETE must reach the owner-scoped route');
 
-  const card = (title) => page.getByRole('button', { name: new RegExp('^' + title + ' ') });
+  const card = (title) => page.locator('.artifacts-card-open').filter({ hasText: title });
   await card(reportTitle).waitFor({ timeout: 30000 });
   const thumbnail = card(imageTitle).locator('img');
   await thumbnail.scrollIntoViewIfNeeded();
