@@ -204,6 +204,35 @@ if(process.argv[2]==='serve'){
   assert.equal(stopped.status,200);
   assert.equal((await stopped.json()).ok,true);
   console.log('NOD_THREAD_STOP_INGRESS_OK');
+  // No active browser in this fixture. Check that the exact routes reach the
+  // original lifecycle checks, while private handoff requests fail closed.
+  const handoff='/api/browser-handoff';
+  const turnId='00000000-0000-4000-8000-000000000093';
+  const view='ci-private-browser';
+  const stream=`${handoff}/stream?turnId=${turnId}&view=${view}`;
+  const handoffHeaders={...marked, origin:'https://home-assistant.example', 'sec-fetch-site':'same-origin'};
+  assert.equal((await request(stream,'GET',undefined,admin)).status,403);
+  assert.equal((await request(stream,'GET',undefined,{...handoffHeaders,'x-remote-user-groups':'system-users'})).status,403);
+  assert.equal((await request(stream,'GET',undefined,{...handoffHeaders,'x-nod-account':'wrong-account'})).status,401);
+  assert.equal((await request(stream,'GET',undefined,handoffHeaders)).status,423);
+  assert.equal((await request(handoff+'/stream/extra','GET',undefined,handoffHeaders)).status,404);
+  const handoffRequests=[
+    ['', {turnId, inputs:[{type:'key',key:'Tab'}]}, 423],
+    ['/frame-ack', {turnId,view}, 409],
+    ['/navigate', {turnId,action:'back'}, 423],
+    ['/done', {turnId}, 423],
+    ['/save-login', {turnId}, 409],
+  ];
+  for (const [suffix,body,status] of handoffRequests) {
+    const path=handoff+suffix;
+    assert.equal((await request(path,'POST',body,marked)).status,403);
+    assert.equal((await request(path,'POST',body,{...handoffHeaders,origin:'http://home-assistant.example'})).status,403);
+    assert.equal((await request(path,'POST',body,{...handoffHeaders,'sec-fetch-site':'cross-site'})).status,403);
+    assert.equal((await request(path,'POST',body,{...handoffHeaders,'x-nod-account':'wrong-account'})).status,401);
+    assert.equal((await request(path,'POST',body,handoffHeaders)).status,status);
+    assert.equal((await request(path+'/extra','POST',body,handoffHeaders)).status,405);
+  }
+  console.log('NOD_BROWSER_HANDOFF_ROUTES_INGRESS_OK');
   const feedback='/api/feedback';
   const absentDraft=feedback+'/drafts/00000000-0000-4000-8000-000000000091';
   const absentReceipt=feedback+'/00000000-0000-4000-8000-000000000092';

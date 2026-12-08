@@ -81,7 +81,16 @@ jobs:
           docker logs nod-runtime-server 2>&1 | grep NOD_WORKSPACE_CLIENT_CONFIGURED
           # Browser enforces a single interface at startup. Attach the isolated synthetic
           # public-looking network only after firewall startup, as in previous CI.
-          docker run -d --name nod-runtime-fixture --network nod-runtime-public --ip 93.184.216.34 --entrypoint node nod-server:runtime -e 'require("node:http").createServer((q,r)=>r.end("<html><title>Nod runtime browser fixture</title><h1>Nod runtime browser fixture</h1></html>")).listen(80,"0.0.0.0")'
+          docker run -d --name nod-runtime-fixture --network nod-runtime-public --ip 93.184.216.34 --entrypoint node nod-server:runtime -e '
+            const {createServer}=require("node:http");
+            function button(label,script){
+              return "<button style=\"position:fixed;inset:0;width:100vw;height:100vh\" onclick=\""+script+"\">"+label+"</button>";
+            }
+            createServer((q,r)=>r.end(q.url==="/handoff"
+              ? button("Open sign-in popup","window.open(\x27http://93.184.216.34:443/\x27)")
+              : "<html><title>Nod runtime browser fixture</title><h1>Nod runtime browser fixture</h1></html>")).listen(80,"0.0.0.0");
+            createServer((q,r)=>r.end(button("Return to Nod","window.close()"))).listen(443,"0.0.0.0");
+          '
           docker network connect nod-runtime-public nod-runtime-browser
           docker exec --user 1000:1000 -e NOD_HA_BROWSER_REMOTE=1 -e NOD_HA_WORKSPACE_REMOTE=1 nod-runtime-server node --import tsx /app/check-workspace-runtime.mjs --ci | tee "$RUNNER_TEMP/nod-runtime.log"
           grep -q NOD_RUNTIME_ADAPTER_TASK_OK "$RUNNER_TEMP/nod-runtime.log"
