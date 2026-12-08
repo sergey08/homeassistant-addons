@@ -5,6 +5,7 @@ fresh read of Klipper's current state before posting to a fixed endpoint.
 No arbitrary HTTP paths, G-code, filenames with traversal or upload/delete.
 """
 import json
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -110,16 +111,28 @@ def execute_print_action(moonraker_url, moonraker_api_key, action, confirmation,
         # One read-only reconciliation is permitted; never repeat the POST.
         # A changed state is an observation, not proof of command causality.
         if action == "resume" and isinstance(stats.get("filename"), str) and stats["filename"]:
-            try:
-                observed = _state(base, moonraker_api_key, opener)
-                if (observed.get("filename") == stats["filename"]
-                        and observed.get("state") in ("printing", "complete")):
-                    return {"accepted": False, "action": action,
-                            "previous_state": state, "observed_state": observed["state"],
-                            "outcome": "response_lost_state_changed",
-                            "note": "Response lost; matching job is now printing or complete. Do not retry automatically."}
-            except (PrintControlError, TimeoutError, urllib.error.URLError, OSError):
-                pass
+            # Allow Moonraker a short bounded window to expose the state
+            # transition. GET only: never replay the physical POST.
+            deadline = time.monotonic() + 3.0
+            attempts = 0
+            while attempts < 4:
+                attempts += 1
+                try:
+                    observed = _state(base, moonraker_api_key, opener)
+                    if observed.get("filename") != stats["filename"]:
+                        break  # Another job must never confirm this resume.
+                    if observed.get("state") in ("printing", "complete"):
+                        return {"accepted": False, "action": action,
+                                "previous_state": state, "observed_state": observed["state"],
+                                "outcome": "response_lost_state_changed",
+                                "observation_attempts": attempts,
+                                "note": "Response lost; matching job is now printing or complete. Do not retry automatically."}
+                except (PrintControlError, TimeoutError, urllib.error.URLError, OSError):
+                    pass
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or attempts >= 4:
+                    break
+                time.sleep(min(0.5, remaining))
         raise PrintControlError("Control request outcome unknown; do not retry automatically") from exc
     if len(raw) > MAX_RESPONSE_BYTES:
         raise PrintControlError("Printer response too large")
