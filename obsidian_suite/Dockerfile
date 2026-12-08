@@ -8,6 +8,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
 RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir "mcp==1.30.0" "uvicorn==0.54.0"
 COPY server.py /opt/obsidian/server.py
 COPY remote_auth.py /opt/obsidian/remote_auth.py
+COPY private_files.py /opt/obsidian/private_files.py
+COPY credential_management.py /opt/obsidian/credential_management.py
 COPY supervisor.py /opt/obsidian/supervisor.py
 COPY vault_selection.py /opt/obsidian/vault_selection.py
 COPY shared_vault_preflight.py /opt/obsidian/shared_vault_preflight.py
