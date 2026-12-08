@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
-"""Read-only, local onboarding status page for Home Assistant Ingress.
-
-No secrets or note contents are returned. Supervisor Ingress provides access
-control; this server must never be published as a host port.
-"""
+"""Administrator-only Home Assistant Ingress setup and credential management."""
 import html
 import json
 import os
 import secrets
 from urllib.parse import parse_qs
-from settings_import import import_settings_json, SettingsImportError
+from settings_import import SettingsImportError
 from couchdb_check import check_couchdb, CouchCheckError
-from tunnel_key import store_runtime_key, TunnelKeyError
+from tunnel_key import TunnelKeyError
+from credential_management import saved_tunnel, saved_bearer, renew_tunnel, renew_settings
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from vault_selection import select_storage
@@ -19,7 +16,8 @@ from vault_selection import select_storage
 DATA = Path("/data")
 LEGACY = Path("/app_configs/obsidian_bridge")
 CSRF_TOKEN = secrets.token_urlsafe(32)
-MAX_REQUEST = 180000
+MAX_REQUEST = 450000
+INGRESS_PEER = "172.30.32.2"
 
 def collect_status(data=DATA, legacy=LEGACY):
     base = legacy if (legacy / "vault").is_dir() else data
@@ -54,9 +52,11 @@ def collect_status(data=DATA, legacy=LEGACY):
         "tunnel_id": bool(str(options.get("tunnel_id", "")).strip()),
         "tunnel_binary": (base / "tunnel/bin/tunnel-client").is_file() and os.access(base / "tunnel/bin/tunnel-client", os.X_OK),
         "tunnel_key": exists(base / "tunnel/api-key"),
+        "bearer_saved": bool(options.get("remote_mcp_api_key")),
+        "remote_enabled": bool(options.get("enable_remote_mcp", False)),
     }
 
-def render_page(status, message=""):
+def render_page(status, message="", revealed=None):
     items = [
         ("Markdown vault (" + status["storage_mode"] + ")", status["vault"],
          status["vault_error"] or "Check vault_path in Configuration if using local mode"),
@@ -67,6 +67,7 @@ def render_page(status, message=""):
         ("Tunnel runtime key", status["tunnel_key"], "Private key file present; does not prove validity"),
         ("Tunnel ID set", status["tunnel_id"], "Copy the tunnel ID into Configuration"),
         ("Tunnel enabled", status["tunnel_enabled"], "Enable after provisioning credentials"),
+        ("Remote Bearer token", status["bearer_saved"], "Manage in the native Configuration tab"),
     ]
     rows = "".join(
         "<tr><td>"+html.escape(label)+"</td><td>"+("Ready" if ready else "Not configured")+
@@ -78,40 +79,39 @@ def render_page(status, message=""):
                      "(" + html.escape(status["vault_origin"]) + ")</p>")
     message_html = ("<p role='status'>" + html.escape(message) + "</p>") if message else ""
     setup_form = ""
-    if status["storage_mode"] == "livesync" and not status["sync_settings"] and not status["sync_enabled"]:
-        setup_form = (
-            "<h2>Import existing LiveSync CLI settings</h2>"
-            "<p>Paste the contents of a trusted, pre-exported LiveSync CLI settings JSON file. "
-            "Do not paste the Obsidian setup URI here. The JSON remains private and is never returned by this page.</p>"
-            "<form method='post' action='./'>"
-            "<input type='hidden' name='csrf' value='" + CSRF_TOKEN + "'>"
-            "<label for='settings'>LiveSync CLI settings JSON</label>"
-            "<textarea id='settings' name='settings' rows='8' required autocomplete='off' spellcheck='false' "
-            "style='display:block;width:100%;max-width:100%;margin:.5em 0;background:#282b38;color:white'></textarea>"
-            "<button type='submit'>Import settings once</button></form>"
-        )
-    if status["storage_mode"] == "livesync" and status["sync_settings"]:
-        setup_form += (
-            "<h2>Check CouchDB connection</h2>"
-            "<p>Read-only: checks authentication, database metadata and TLS. Never starts synchronization.</p>"
-            "<form method='post' action='./'>"
-            "<input type='hidden' name='csrf' value='" + CSRF_TOKEN + "'>"
-            "<input type='hidden' name='action' value='check_couchdb'>"
-            "<button type='submit'>Check CouchDB</button></form>"
-        )
-    if not status["tunnel_key"] and not status["tunnel_enabled"]:
-        setup_form += (
-            "<h2>Secure MCP tunnel runtime key</h2>"
-            "<p>Only enter an OpenAI tunnel runtime API key from your own organization. "
-            "The key is stored locally and never displayed again. Do not paste your tunnel ID here.</p>"
-            "<form method='post' action='./'>"
-            "<input type='hidden' name='csrf' value='" + CSRF_TOKEN + "'>"
-            "<input type='hidden' name='action' value='save_tunnel_key'>"
-            "<label for='tunnel_key'>Runtime API key</label>"
-            "<input id='tunnel_key' type='password' name='tunnel_key' required "
-            "autocomplete='new-password' style='display:block;width:100%;max-width:100%;margin:.5em 0'>"
-            "<button type='submit'>Store private key</button></form>"
-        )
+    csrf = "<input type='hidden' name='csrf' value='" + CSRF_TOKEN + "'>"
+    def form(action, fields, label):
+        return ("<form method='post' action='./'>" + csrf
+                + "<input type='hidden' name='action' value='" + action + "'>"
+                + fields + "<button type='submit'>" + label + "</button></form>")
+    if status["storage_mode"] == "livesync":
+        setup_form += "<h2>LiveSync credentials</h2>"
+        if status["sync_settings"]:
+            setup_form += form("check_couchdb", "", "Check CouchDB")
+        if status["sync_enabled"]:
+            setup_form += "<p>Disable LiveSync in Configuration and restart the app before replacing its settings.</p>"
+        else:
+            confirm = ("<label><input type='checkbox' name='replace' value='yes' required> Confirm replacement of existing CouchDB credentials</label><p>Only username and password changes for the same database and replication settings are accepted.</p>"
+                       if status["sync_settings"] else "")
+            setup_form += form("save_settings", confirm + "<label for='settings'>LiveSync CLI JSON</label><textarea id='settings' name='settings' rows='8' required autocomplete='off' spellcheck='false' style='display:block;width:100%'></textarea>", "Save LiveSync settings")
+    setup_form += "<h2>Access credentials</h2>"
+    if status["tunnel_key"]:
+        setup_form += form("reveal_tunnel", "", "View saved tunnel key")
+    if status["tunnel_enabled"]:
+        setup_form += "<p>Disable the tunnel in Configuration and restart the app before renewing its key.</p>"
+    else:
+        confirm = ("<label><input type='checkbox' name='replace' value='yes' required> Confirm replacement of saved tunnel key</label>"
+                   if status["tunnel_key"] else "")
+        setup_form += form("save_tunnel_key", confirm + "<label for='tunnel_key'>Runtime API key</label><input id='tunnel_key' type='password' name='tunnel_key' required autocomplete='new-password' style='display:block;width:100%'>", "Save private key")
+    if status["bearer_saved"]:
+        setup_form += form("reveal_bearer", "", "View saved Bearer token")
+    setup_form += "<p>Set or renew the Bearer token in the native Configuration tab and restart the app. Ingress never rewrites Supervisor options.</p>"
+    if revealed is not None:
+        label, value = revealed
+        setup_form += ("<h3>" + html.escape(label) + "</h3>"
+                       "<p>Visible only after your explicit request. Select and copy the value; reload to hide it.</p>"
+                       "<textarea readonly rows='3' autocomplete='off' spellcheck='false' style='display:block;width:100%'>"
+                       + html.escape(value) + "</textarea><p><a href='./'>Hide credential</a></p>")
     return ("<!doctype html><html lang='en'><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
         "<title>Obsidian MCP setup</title>"
@@ -120,7 +120,7 @@ def render_page(status, message=""):
         "td,th{padding:12px;border-bottom:1px solid #444;text-align:left}"
         "h1{color:#bda3ff}.hint{color:#bac0d3}</style>"
         "<h1>Obsidian MCP for Home Assistant</h1>"
-        "<p>Setup checklist: file presence is not proof of secure installation or working connectivity. No secrets or note contents are displayed.</p>"
+        "<p>Setup checklist: file presence is not proof of secure installation or working connectivity. Saved access credentials are shown only on explicit request. Note contents are never displayed.</p>"
         "<table><thead><tr><th>Requirement</th><th>Status</th><th>Next step</th></tr></thead>"
         "<tbody>"+rows+"</tbody></table>"+vault_details+message_html+setup_form
         +"<p class='hint'>CouchDB connection and end-to-end synchronization have not been verified by this checklist.</p>"
@@ -128,7 +128,15 @@ def render_page(status, message=""):
         " target='_blank' rel='noopener noreferrer'>Setup documentation</a></p></html>")
 
 class Handler(BaseHTTPRequestHandler):
+    def _allowed(self):
+        if self.client_address[0] != INGRESS_PEER:
+            self.send_error(403)
+            return False
+        return True
+
     def do_GET(self):
+        if not self._allowed():
+            return
         if self.path.split("?", 1)[0] not in ("/", "/index.html"):
             self.send_error(404)
             return
@@ -142,6 +150,11 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(content)
     def do_POST(self):
+        if not self._allowed():
+            return
+        if self.path.split("?", 1)[0] not in ("/", "/index.html"):
+            self.send_error(404)
+            return
         # CSRF-protected Ingress-only action; no request contents in logs/errors.
         length = self.headers.get("Content-Length", "")
         if not length.isdecimal() or not 0 < int(length) <= MAX_REQUEST:
@@ -159,30 +172,36 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         status = collect_status()
-        if data.get("action") == ["save_tunnel_key"]:
-            base = LEGACY if (LEGACY / "vault").is_dir() else DATA
-            if status["tunnel_enabled"] or status["tunnel_key"]:
-                message = "Import refused: tunnel is enabled or key already exists."
-            else:
-                try:
-                    message = store_runtime_key(data.get("tunnel_key", [""])[0], base)
-                except TunnelKeyError as exc:
-                    message = str(exc)
-        elif data.get("action") == ["check_couchdb"]:
-            base = LEGACY if (LEGACY / "vault").is_dir() else DATA
-            try:
+        base = LEGACY if (LEGACY / "vault").is_dir() else DATA
+        revealed = None
+        message = ""
+        action = data.get("action", ["save_settings"])
+        replacement = data.get("replace") == ["yes"]
+        try:
+            if action == ["reveal_tunnel"]:
+                revealed = ("Saved tunnel runtime key", saved_tunnel(base))
+            elif action == ["reveal_bearer"]:
+                revealed = ("Saved remote Bearer token", saved_bearer(DATA))
+            elif action == ["save_tunnel_key"]:
+                if status["tunnel_enabled"]:
+                    message = "Disable the tunnel and restart before renewing the key."
+                else:
+                    message = renew_tunnel(base, data.get("tunnel_key", [""])[0], replace=replacement)
+            elif action == ["check_couchdb"]:
                 message = check_couchdb(base / "settings/livesync-operativo.json")
-            except CouchCheckError as exc:
-                message = str(exc)
-        elif status["sync_enabled"] or status["sync_settings"]:
-            message = "Import refused: LiveSync is enabled or settings already exist."
-        else:
-            base = LEGACY if (LEGACY / "vault").is_dir() else DATA
-            try:
-                message = import_settings_json(data.get("settings", [""])[0].encode("utf-8"), base)
-            except SettingsImportError as exc:
-                message = str(exc)
-        content = render_page(collect_status(), message).encode("utf-8")
+            elif action == ["save_settings"]:
+                if status["sync_enabled"] or status["storage_mode"] != "livesync":
+                    message = "Disable LiveSync and restart before replacing its settings."
+                else:
+                    message = renew_settings(base, data.get("settings", [""])[0].encode("utf-8"), replace=replacement)
+            else:
+                self.send_error(400)
+                return
+        except (TunnelKeyError, SettingsImportError, CouchCheckError) as exc:
+            message = str(exc)
+        except (OSError, ValueError, UnicodeError):
+            message = "Credential unavailable or unsafe credential path."
+        content = render_page(collect_status(), message, revealed).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
