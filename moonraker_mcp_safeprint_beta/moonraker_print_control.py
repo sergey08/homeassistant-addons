@@ -116,9 +116,12 @@ def execute_print_action(moonraker_url, moonraker_api_key, action, confirmation,
             deadline = time.monotonic() + 3.0
             attempts = 0
             while attempts < 4:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
                 attempts += 1
                 try:
-                    observed = _state(base, moonraker_api_key, opener, timeout=max(0.1, min(1.0, deadline - time.monotonic())))
+                    observed = _state(base, moonraker_api_key, opener, timeout=min(1.0, remaining))
                     if observed.get("filename") != stats["filename"]:
                         break  # Another job must never confirm this resume.
                     if observed.get("state") in ("printing", "complete"):
