@@ -136,6 +136,14 @@ You can now ask Grok to list, search or edit notes in your Obsidian vault. The s
 
 Any client that speaks **Streamable HTTP** (or SSE) and can send a Bearer token works the same way: Claude Desktop / Claude Code, Cursor, Continue, custom agents, etc.
 
+### Meta Muse via Tailscale — planned app 0.2.7
+
+The maintainer reports working Meta Muse access with the **integration v0.3.2** over Tailscale and Bearer authentication. The app equivalent is under development. Enable authenticated remote MCP, configure a unique random token of at least 32 characters and route a trusted HTTPS reverse proxy privately to the app's optional port 8766. Configure the Streamable HTTP URL `https://<your-private-proxy-host>/mcp` (or the path configured in your proxy) and the `Authorization: Bearer <token>` header in the client. The process making MCP requests must be able to reach that private URL. Keep port 8765 private; no public forwarding or Funnel is needed for a tailnet-only connection. Restrict access to authorized tailnet devices/users, verify with a disposable note and never publish real tokens or private URLs. This is not yet a validated app-specific setup.
+
+### Meta Muse mediante Tailscale — futura aplicación 0.2.7
+
+El mantenedor confirma que Muse accede a la **integración v0.3.2** mediante Tailscale y Bearer. El equivalente para la aplicación está en desarrollo. Activa MCP remoto autenticado, configura un token aleatorio exclusivo de al menos 32 caracteres y dirige un proxy inverso HTTPS de confianza, de forma privada, al puerto opcional 8766 de la aplicación. Configura la URL Streamable HTTP `https://<tu-proxy-privado>/mcp` (o la ruta definida en tu proxy) y la cabecera `Authorization: Bearer <token>` en el cliente. El proceso que realiza las peticiones MCP debe poder acceder a esa URL privada. Mantén el puerto 8765 privado; no hace falta publicar puertos ni usar Funnel para una conexión interna a la tailnet. Restringe el acceso a dispositivos y usuarios autorizados, verifica con una nota de prueba y no publiques tokens ni URLs privadas. Pendiente de validar específicamente con la aplicación.
+
 ## Configuration explained
 
 | Field | Default | Description |
