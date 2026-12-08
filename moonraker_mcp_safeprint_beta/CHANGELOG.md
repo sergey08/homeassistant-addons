@@ -1,5 +1,10 @@
 # Moonraker MCP Safe Print BETA — Changelog
 
+## 0.1.5-beta.11
+
+- Increase RESUME-only socket timeout to 20 seconds and nominal read-only reconciliation to 4 seconds / 6 attempts. Never replay a physical POST. Transport and hardware validation pending.
+- Amplía exclusivamente la espera de reanudación y las consultas de comprobación, sin repetir órdenes físicas.
+
 ## 0.1.5-beta.10
 
 - Record POST and readback elapsed times, exception types and bounded observed states without credentials or filenames.

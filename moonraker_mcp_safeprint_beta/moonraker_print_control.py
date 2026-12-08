@@ -23,6 +23,9 @@ ACTIONS = {
     "start": {"allowed": frozenset(("standby", "complete", "cancelled")), "endpoint": "/printer/print/start"},
 }
 MAX_RESPONSE_BYTES = 16384
+RESUME_POST_TIMEOUT = 20
+RESUME_OBSERVATION_SECONDS = 4.0
+RESUME_OBSERVATION_ATTEMPTS = 6
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -112,7 +115,7 @@ def execute_print_action(moonraker_url, moonraker_api_key, action, confirmation,
     req = urllib.request.Request(base + endpoint, data=b"", headers=headers, method="POST")
     post_started = time.monotonic()
     try:
-        with opener(req, timeout=10) as response:
+        with opener(req, timeout=RESUME_POST_TIMEOUT if action == "resume" else 10) as response:
             raw = response.read(MAX_RESPONSE_BYTES + 1)
     except (TimeoutError, urllib.error.URLError, ConnectionError) as exc:
         _diagnostic("safeprint_post_exception", action, post_started,
@@ -124,9 +127,9 @@ def execute_print_action(moonraker_url, moonraker_api_key, action, confirmation,
         if action == "resume" and isinstance(stats.get("filename"), str) and stats["filename"]:
             # Allow Moonraker a short bounded window to expose the state
             # transition. GET only: never replay the physical POST.
-            deadline = time.monotonic() + 3.0
+            deadline = time.monotonic() + RESUME_OBSERVATION_SECONDS
             attempts = 0
-            while attempts < 4:
+            while attempts < RESUME_OBSERVATION_ATTEMPTS:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     break
@@ -149,7 +152,7 @@ def execute_print_action(moonraker_url, moonraker_api_key, action, confirmation,
                     _diagnostic("safeprint_readback_exception", action, read_started,
                                 attempt=attempts, exception_type=type(read_exc).__name__)
                 remaining = deadline - time.monotonic()
-                if remaining <= 0 or attempts >= 4:
+                if remaining <= 0 or attempts >= RESUME_OBSERVATION_ATTEMPTS:
                     break
                 time.sleep(min(0.5, remaining))
         raise PrintControlError("Control request outcome unknown; do not retry automatically") from exc
