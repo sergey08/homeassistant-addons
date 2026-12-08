@@ -12,7 +12,7 @@ from mcp.types import ToolAnnotations
 ROOT = Path("/vault").resolve()
 TRASH = Path("/trash").resolve()
 NOTE_WRITE_LOCK = threading.RLock()
-mcp = FastMCP("Obsidian HA", host="0.0.0.0", port=8765, stateless_http=True, json_response=True)
+mcp = FastMCP("Obsidian HA", host="127.0.0.1", port=8765, stateless_http=True, json_response=True)
 
 @contextmanager
 def vault_write_lock():
@@ -193,4 +193,22 @@ def delete_note(name: str, expected_sha256: str = "") -> str:
     
 
 if __name__ == "__main__":
-    mcp.run(transport="streamable-http")
+    import sys
+    if sys.argv[1:] == ["--remote"]:
+        import json
+        import uvicorn
+        from remote_auth import BearerOnly, remote_token
+        from mcp.server.transport_security import TransportSecuritySettings
+
+        token = remote_token(json.loads(Path("/data/options.json").read_text(encoding="utf-8")))
+        if token is None:
+            raise RuntimeError("Remote MCP is disabled")
+        # This listener always requires Bearer and rejects browser Origin headers.
+        # The private listener retains the SDK's localhost DNS-rebinding protection.
+        mcp.settings.transport_security = TransportSecuritySettings(enable_dns_rebinding_protection=False)
+        app = BearerOnly(mcp.streamable_http_app(), token)
+        uvicorn.run(app, host="0.0.0.0", port=8766, proxy_headers=False, access_log=False)
+    elif not sys.argv[1:]:
+        mcp.run(transport="streamable-http")
+    else:
+        raise RuntimeError("Invalid MCP listener mode")
