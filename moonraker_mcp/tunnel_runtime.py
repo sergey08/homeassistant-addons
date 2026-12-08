@@ -18,6 +18,9 @@ UPSTREAM = "http://127.0.0.1:8765/mcp"
 ALLOWED_HEADERS = ("Accept", "Content-Type", "MCP-Protocol-Version", "Mcp-Session-Id")
 RETURN_HEADERS = ("Content-Type", "Mcp-Session-Id", "MCP-Protocol-Version", "Allow")
 MAX_LENGTH = 1024 * 1024
+# Gateway operations can include a preflight GET, a slow POST and readback.
+# This is a socket timeout, not a guaranteed wall-clock deadline.
+GATEWAY_SOCKET_TIMEOUT = 45
 
 
 class Bridge(http.server.BaseHTTPRequestHandler):
@@ -54,7 +57,7 @@ class Bridge(http.server.BaseHTTPRequestHandler):
         req = urllib.request.Request(UPSTREAM, data=body, headers=headers, method=self.command)
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         try:
-            with opener.open(req, timeout=20) as response:
+            with opener.open(req, timeout=GATEWAY_SOCKET_TIMEOUT) as response:
                 status, payload, response_headers = response.status, response.read(MAX_LENGTH + 1), response.headers
         except urllib.error.HTTPError as exc:
             status, payload, response_headers = exc.code, exc.read(MAX_LENGTH + 1), exc.headers

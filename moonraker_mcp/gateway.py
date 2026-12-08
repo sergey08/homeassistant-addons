@@ -4,6 +4,9 @@ Only selected JSON-RPC methods are forwarded. tools/list is filtered and
 tools/call is independently authorized. No unauthenticated upstream access.
 """
 import json
+import hashlib
+import sqlite3
+from print_operation_journal import OperationJournal, OperationError, validate_operation_id
 import hmac
 import os
 import re
@@ -11,6 +14,9 @@ import urllib.error
 import urllib.request
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from moonraker_staging import read_staged_gcode
+from moonraker_chunk_staging import stage_chunk, abort_staged_chunk
+from moonraker_upload import UploadError, upload_gcode
 from moonraker_files import FileAccessError, list_gcodes, gcode_metadata, gcode_preview
 from moonraker_spoolman import SpoolmanReadError, list_spoolman_inventory
 from moonraker_snapshot import SnapshotError, print_snapshot, filament_slots
@@ -77,6 +83,42 @@ LOCAL_U1_TOOLS = {
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
 }
+RESERVED_UPLOAD_TOOL = "moonraker_safe_gcode_upload"
+STAGE_CHUNK_TOOL = "moonraker_safe_gcode_stage_chunk"
+ABORT_STAGE_TOOL = "moonraker_safe_gcode_abort_stage"
+LOCAL_ABORT_STAGE_DEFINITION = {
+    "name": ABORT_STAGE_TOOL,
+    "description": "Abort one incomplete staged G-code transfer only. Never deletes completed files or contacts a printer. Requires CONFIRM_ABORT_STAGE.",
+    "inputSchema": {"type": "object", "properties": {
+        "filename": {"type": "string"},
+        "sha256": {"type": "string"},
+        "confirmation": {"type": "string", "enum": ["CONFIRM_ABORT_STAGE"]}},
+        "required": ["filename", "sha256", "confirmation"],
+        "additionalProperties": False},
+}
+LOCAL_STAGE_CHUNK_DEFINITION = {
+    "name": STAGE_CHUNK_TOOL,
+    "description": "Stage one bounded G-code chunk locally. Never uploads or starts a print. Requires explicit CONFIRM_STAGE.",
+    "inputSchema": {"type": "object", "properties": {
+        "filename": {"type": "string"},
+        "sha256": {"type": "string"},
+        "offset": {"type": "integer", "minimum": 0},
+        "chunk_b64": {"type": "string"},
+        "final": {"type": "boolean"},
+        "confirmation": {"type": "string", "enum": ["CONFIRM_STAGE"]}},
+        "required": ["filename", "sha256", "offset", "chunk_b64", "final", "confirmation"],
+        "additionalProperties": False},
+}
+LOCAL_UPLOAD_DEFINITION = {
+    "name": RESERVED_UPLOAD_TOOL,
+    "description": "Upload a pre-staged G-code only after explicit approval; NEVER prints.",
+    "inputSchema": {"type": "object",
+                    "properties": {"filename": {"type": "string"},
+                                   "sha256": {"type": "string"},
+                                   "confirmation": {"type": "string", "enum": ["CONFIRM_UPLOAD"]}},
+                    "required": ["filename", "sha256", "confirmation"],
+                    "additionalProperties": False},
+}
 LOCAL_PRINT_WRITE_TOOLS = {
     "moonraker_safe_print_pause": {
         "name": "moonraker_safe_print_pause",
@@ -119,9 +161,27 @@ LOCAL_PRINT_WRITE_TOOLS = {
                         "additionalProperties": False},
     },
 }
+for definition in LOCAL_PRINT_WRITE_TOOLS.values():
+    definition["description"] += " Supply a fresh UUID4 operation_id for each newly approved action; reuse the same ID only to recover its result, never to repeat the physical command."
+    definition["inputSchema"]["properties"]["operation_id"] = {"type": "string", "format": "uuid"}
+    definition["inputSchema"]["required"].append("operation_id")
+
+OPERATION_STATUS_TOOL = "moonraker_safe_print_operation_status"
+OPERATION_STATUS_DEFINITION = {
+    "name": OPERATION_STATUS_TOOL,
+    "description": ("Read a stored print operation by UUID4 and separately observe current printer state. "
+                    "Never sends physical commands, never changes the original result, "
+                    "and current state does not establish causality."),
+    "inputSchema": {"type": "object",
+                    "properties": {"operation_id": {"type": "string", "format": "uuid"}},
+                    "required": ["operation_id"], "additionalProperties": False},
+}
+
+PRINT_JOURNAL = OperationJournal("/data/safe-print-journal/operations.sqlite3")
+
 SAFE_HEADER_VALUE = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 SUPPORTED_PROTOCOL_VERSIONS = frozenset(("2025-03-26", "2025-06-18"))
-ADDON_VERSION = "0.1.4"
+ADDON_VERSION = "0.2.0"
 MODERN_PROTOCOL = "2026-07-28"
 # A newer client may propose 2025-11-25 during initialize. Negotiate back
 # to the upstream-compatible 2025-06-18; do not claim 2025-11-25 support.
@@ -244,6 +304,31 @@ def check_message(message, allowed):
             raise PolicyError("Tool arguments too large")
         authorize_call(params.get("name"), allowed)
         name = params.get("name")
+        if name == ABORT_STAGE_TOOL:
+            if set(arguments) != {"filename", "sha256", "confirmation"} or any(
+                    type(value) is not str for value in arguments.values()):
+                raise PolicyError("Invalid staging abort arguments")
+            if arguments["confirmation"] != "CONFIRM_ABORT_STAGE":
+                raise PolicyError("Explicit staging abort confirmation required")
+        if name == STAGE_CHUNK_TOOL:
+            if set(arguments) != {"filename", "sha256", "offset", "chunk_b64", "final", "confirmation"} or (
+                    any(type(arguments[k]) is not str for k in ("filename", "sha256", "chunk_b64", "confirmation")) or
+                    type(arguments["offset"]) is not int or type(arguments["final"]) is not bool or
+                    arguments["confirmation"] != "CONFIRM_STAGE"):
+                raise PolicyError("Invalid G-code staging arguments or missing confirmation")
+        if name == RESERVED_UPLOAD_TOOL:
+            if set(arguments) != {"filename", "sha256", "confirmation"} or any(
+                    type(value) is not str for value in arguments.values()):
+                raise PolicyError("Invalid G-code upload arguments")
+            if arguments["confirmation"] != "CONFIRM_UPLOAD":
+                raise PolicyError("Explicit upload confirmation required")
+        if name == OPERATION_STATUS_TOOL:
+            if set(arguments) != {"operation_id"}:
+                raise PolicyError("Invalid operation status arguments")
+            try:
+                validate_operation_id(arguments["operation_id"])
+            except OperationError as exc:
+                raise PolicyError(str(exc)) from exc
         if name in LOCAL_FILE_TOOLS or name in LOCAL_U1_TOOLS or name in LOCAL_PRINT_WRITE_TOOLS or name in (LOCAL_STATUS_TOOL, LOCAL_SPOOLMAN_TOOL):
             schema = (LOCAL_STATUS_DEFINITION if name == LOCAL_STATUS_TOOL
                       else LOCAL_SPOOLMAN_DEFINITION if name == LOCAL_SPOOLMAN_TOOL
@@ -260,6 +345,10 @@ def check_message(message, allowed):
             if name in LOCAL_PRINT_WRITE_TOOLS:
                 if any(len(value) > 512 for value in arguments.values()):
                     raise PolicyError("Print control argument too long")
+                try:
+                    validate_operation_id(arguments["operation_id"])
+                except OperationError as exc:
+                    raise PolicyError(str(exc)) from exc
                 expected = "CONFIRM_" + name.rsplit("_", 1)[-1].upper()
                 if arguments["confirmation"] != expected:
                     raise PolicyError("Explicit action confirmation required")
@@ -365,12 +454,24 @@ def filter_reply(method, response, allowed, cursor=None):
                    [tool for name, tool in LOCAL_FILE_TOOLS.items() if name in allowed] +
                    ([LOCAL_SPOOLMAN_DEFINITION] if LOCAL_SPOOLMAN_TOOL in allowed else []) +
                    [tool for name, tool in LOCAL_U1_TOOLS.items() if name in allowed] +
-                   [tool for name, tool in LOCAL_PRINT_WRITE_TOOLS.items() if name in allowed]
+                   [tool for name, tool in LOCAL_PRINT_WRITE_TOOLS.items() if name in allowed] +
+                   ([OPERATION_STATUS_DEFINITION] if OPERATION_STATUS_TOOL in allowed else []) +
+                   ([LOCAL_UPLOAD_DEFINITION] if RESERVED_UPLOAD_TOOL in allowed else []) +
+                   ([LOCAL_STAGE_CHUNK_DEFINITION] if STAGE_CHUNK_TOOL in allowed else []) +
+                   ([LOCAL_ABORT_STAGE_DEFINITION] if ABORT_STAGE_TOOL in allowed else [])
                    if cursor is None else [])
     safe_result = {key: value for key, value in result.items()
                    if key in ("tools", "nextCursor")}
     response["result"] = dict(safe_result, tools=[tool for tool in filter_tools(result.get("tools"), allowed)
-                                                        if tool["name"] not in LOCAL_FILE_TOOLS and tool["name"] not in LOCAL_U1_TOOLS and tool["name"] not in LOCAL_PRINT_WRITE_TOOLS and tool["name"] not in (LOCAL_STATUS_TOOL, LOCAL_SPOOLMAN_TOOL)] + local_tools)
+                                                        if tool["name"] not in (RESERVED_UPLOAD_TOOL, STAGE_CHUNK_TOOL, ABORT_STAGE_TOOL, OPERATION_STATUS_TOOL) and tool["name"] not in LOCAL_FILE_TOOLS and tool["name"] not in LOCAL_U1_TOOLS and tool["name"] not in LOCAL_PRINT_WRITE_TOOLS and tool["name"] not in (LOCAL_STATUS_TOOL, LOCAL_SPOOLMAN_TOOL)] + local_tools)
+    if cursor is None:
+        published_names = sorted(tool["name"] for tool in response["result"]["tools"])
+        safeprint_names = [name for name in published_names if name.startswith("moonraker_safe_")]
+        print(json.dumps({"event": "mcp_tools_catalog", "count": len(published_names),
+                          "safeprint_count": len(safeprint_names),
+                          "safeprint_tools": safeprint_names,
+                          "write_profile_enabled": bool(safeprint_names)},
+                         sort_keys=True), flush=True)
     for tool in response["result"]["tools"]:
         if tool["name"] == PRIVACY_SAFE_PRINTER_INFO:
             tool["description"] = ("Read printer state and software version only. "
@@ -600,14 +701,112 @@ class Handler(BaseHTTPRequestHandler):
                     response_result["resultType"] = "complete"
                 return self.reply(200, {"jsonrpc": "2.0", "id": message["id"],
                                         "result": response_result})
+            if method == "tools/call" and message["params"]["name"] == ABORT_STAGE_TOOL:
+                args = message["params"]["arguments"]
+                try:
+                    result = abort_staged_chunk(args["filename"], args["sha256"])
+                except (UploadError, OSError):
+                    return self.file_tool_error(message["id"], "G-code staging abort failed")
+                tool_result = {"content": [{"type": "text",
+                                           "text": json.dumps(result, ensure_ascii=False)}],
+                               "isError": False}
+                if is_modern:
+                    tool_result["resultType"] = "complete"
+                return self.reply(200, {"jsonrpc": "2.0", "id": message["id"],
+                                        "result": tool_result})
+            if method == "tools/call" and message["params"]["name"] == STAGE_CHUNK_TOOL:
+                args = message["params"]["arguments"]
+                try:
+                    result = stage_chunk(args["filename"], args["sha256"], args["offset"],
+                                         args["chunk_b64"], args["final"])
+                except (UploadError, OSError) as exc:
+                    # Keep client errors generic; log only a bounded, known-safe reason.
+                    reason = str(exc) if isinstance(exc, UploadError) else type(exc).__name__
+                    print(json.dumps({"event": "safeprint_staging_failed", "reason": reason}, sort_keys=True), flush=True)
+                    return self.file_tool_error(message["id"], "G-code staging failed")
+                tool_result = {"content": [{"type": "text",
+                                           "text": json.dumps(result, ensure_ascii=False)}],
+                               "isError": False}
+                if is_modern:
+                    tool_result["resultType"] = "complete"
+                return self.reply(200, {"jsonrpc": "2.0", "id": message["id"],
+                                        "result": tool_result})
+            if method == "tools/call" and message["params"]["name"] == RESERVED_UPLOAD_TOOL:
+                args = message["params"]["arguments"]
+                try:
+                    content = read_staged_gcode(args["filename"], args["sha256"])
+                    result = upload_gcode(os.environ["MOONRAKER_URL"], args["filename"],
+                                          content, args["sha256"],
+                                          os.environ.get("MOONRAKER_API_KEY", ""))
+                except (UploadError, urllib.error.URLError, TimeoutError, OSError) as exc:
+                    reason = str(exc) if isinstance(exc, UploadError) else type(exc).__name__
+                    print(json.dumps({"event": "safeprint_upload_failed", "reason": reason}, sort_keys=True), flush=True)
+                    return self.file_tool_error(message["id"], "G-code upload failed; printer state unverified")
+                tool_result = {"content": [{"type": "text",
+                                           "text": json.dumps(result, ensure_ascii=False)}],
+                               "isError": False}
+                if is_modern:
+                    tool_result["resultType"] = "complete"
+                return self.reply(200, {"jsonrpc": "2.0", "id": message["id"],
+                                        "result": tool_result})
+            if method == "tools/call" and message["params"]["name"] == OPERATION_STATUS_TOOL:
+                operation_id = message["params"]["arguments"]["operation_id"]
+                try:
+                    result = PRINT_JOURNAL.lookup(operation_id)
+                except (OperationError, sqlite3.Error, OSError, ValueError):
+                    return self.file_tool_error(message["id"], "Operation journal unavailable")
+                if result["status"] != "not_found":
+                    try:
+                        snapshot = print_snapshot(os.environ["MOONRAKER_URL"],
+                                                  os.environ.get("MOONRAKER_API_KEY", ""))
+                        state = snapshot.get("state")
+                        result["current_observation"] = {
+                            "state": state if state in ("standby", "printing", "paused", "complete", "cancelled", "error") else "unknown",
+                            "causality_confirmed": False}
+                    except (SnapshotError, urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError):
+                        result["current_observation"] = {"state": "unavailable", "causality_confirmed": False}
+                result["note"] = "Historical result is immutable; current observation does not prove execution of this operation. Do not retry physical commands automatically."
+                output = {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}],
+                          "isError": False}
+                if is_modern:
+                    output["resultType"] = "complete"
+                return self.reply(200, {"jsonrpc": "2.0", "id": message["id"], "result": output})
             if method == "tools/call" and message["params"]["name"] in LOCAL_PRINT_WRITE_TOOLS:
                 tool_name = message["params"]["name"]
                 arguments = message["params"].get("arguments", {})
-                result = execute_print_action(
-                    os.environ["MOONRAKER_URL"], os.environ.get("MOONRAKER_API_KEY", ""),
-                    tool_name.rsplit("_", 1)[-1], arguments["confirmation"],
-                    filename=arguments.get("filename"),
-                    expected_filename=arguments.get("expected_filename"))
+                operation_id = arguments["operation_id"]
+                fingerprint = hashlib.sha256(json.dumps(
+                    [tool_name, arguments], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+                try:
+                    fresh, saved = PRINT_JOURNAL.reserve(operation_id, fingerprint)
+                except (OperationError, sqlite3.Error, OSError, ValueError):
+                    return self.file_tool_error(message["id"], "Operation journal rejected request; no physical action sent")
+                if not fresh:
+                    result = saved if saved is not None else {
+                        "accepted": False, "outcome": "pending_or_unknown",
+                        "note": "Operation already reserved. Check printer state; do not retry with a new identifier."}
+                    result = dict(result, replayed=True)
+                else:
+                    try:
+                        result = execute_print_action(
+                            os.environ["MOONRAKER_URL"], os.environ.get("MOONRAKER_API_KEY", ""),
+                            tool_name.rsplit("_", 1)[-1], arguments["confirmation"],
+                            filename=arguments.get("filename"),
+                            expected_filename=arguments.get("expected_filename"))
+                    except (PrintControlError, FileAccessError, urllib.error.URLError,
+                            TimeoutError, OSError, ValueError) as exc:
+                        reason = str(exc) if isinstance(exc, PrintControlError) else type(exc).__name__
+                        print(json.dumps({"event": "safeprint_control_failed",
+                                          "action": tool_name.rsplit("_", 1)[-1],
+                                          "reason": reason}, sort_keys=True), flush=True)
+                        result = {"accepted": False, "outcome": "unconfirmed",
+                                  "note": "Check printer state; do not retry automatically."}
+                    try:
+                        PRINT_JOURNAL.finish(operation_id, result)
+                    except (sqlite3.Error, OSError, ValueError):
+                        result = {"accepted": False, "outcome": "pending_or_unknown",
+                                  "note": "Result not persisted; check printer state. Do not retry."}
+                    result = dict(result, replayed=False)
                 tool_result = {"content": [{"type": "text",
                                            "text": json.dumps(result, ensure_ascii=False)}],
                                "isError": False}

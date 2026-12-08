@@ -21,6 +21,7 @@ OPTIONAL_PROFILES = {
     "print_resume": frozenset(("moonraker_safe_print_resume",)),
     "print_cancel": frozenset(("moonraker_safe_print_cancel",)),
     "print_start": frozenset(("moonraker_safe_print_start",)),
+    "gcode_upload": frozenset(("moonraker_safe_gcode_upload", "moonraker_safe_gcode_stage_chunk", "moonraker_safe_gcode_abort_stage")),
 }
 
 
@@ -31,6 +32,8 @@ def extend_allowed(base, profiles):
     allowed = set(base)
     for profile in profiles:
         allowed.update(OPTIONAL_PROFILES[profile])
+    if any(p in ("print_pause", "print_resume", "print_cancel", "print_start") for p in profiles):
+        allowed.add("moonraker_safe_print_operation_status")
     return frozenset(allowed)
 
 

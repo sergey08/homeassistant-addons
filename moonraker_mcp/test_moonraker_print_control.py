@@ -16,7 +16,7 @@ class PrintControlTests(unittest.TestCase):
         calls = []
         def opener(req, timeout):
             calls.append((req.get_method(), req.full_url))
-            self.assertEqual(timeout, 10)
+            self.assertEqual(timeout, 20 if action == "resume" and req.get_method() == "POST" else 10)
             if req.get_method() == "GET" and "/server/files/metadata?" in req.full_url:
                 return Reply({"result": {"size": 12345}})
             if req.get_method() == "GET":

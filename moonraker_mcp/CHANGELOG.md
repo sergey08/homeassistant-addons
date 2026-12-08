@@ -1,3 +1,11 @@
+# Moonraker MCP — 0.2.0 candidate
+
+## English
+Integrate Safe Print with opt-in print controls, UUID4 journal, read-only operation status and staged G-code upload. RESUME acknowledgement may time out; never retry automatically.
+
+## Español
+Integra Safe Print con controles opcionales, registro UUID4, consulta de operaciones y subida de G-code por etapas. RESUME puede agotar la espera; nunca repetir automáticamente.
+
 # Moonraker MCP — Changelog / Historial de cambios
 
 Updates are described in English first and then in Spanish.

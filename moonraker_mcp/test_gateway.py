@@ -10,10 +10,10 @@ class GatewayTests(unittest.TestCase):
 
     def test_modern_discovery_reports_current_addon_version(self):
         from gateway import modern_discovery, ADDON_VERSION
-        self.assertEqual(ADDON_VERSION, "0.1.4")
+        self.assertEqual(ADDON_VERSION, "0.2.0")
         request = {"jsonrpc": "2.0", "id": 123}
         response = modern_discovery(request)
-        self.assertEqual(response["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["version"], "0.1.4")
+        self.assertEqual(response["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["version"], "0.2.0")
         self.assertEqual(response["id"], 123)
 
     def test_legacy_mcp_client_identity_matches_gateway(self):
@@ -22,7 +22,7 @@ class GatewayTests(unittest.TestCase):
         source = (Path(__file__).parent / "gateway.py").read_text(encoding="utf-8")
         self.assertIn('"version": ADDON_VERSION', source)
         self.assertNotIn('"version": "0.1.0-dev7"', source)
-        self.assertEqual(ADDON_VERSION, "0.1.4")
+        self.assertEqual(ADDON_VERSION, "0.2.0")
 
     def test_upstream_redirect_does_not_forward_bearer_token(self):
         import urllib.error
@@ -396,7 +396,7 @@ class GatewayTests(unittest.TestCase):
             listed = filter_reply("tools/list", {"result": {"tools": []}}, selected)
             listed_names = [t["name"] for t in listed["result"]["tools"]]
             self.assertEqual(set(listed_names) & set(mapping.values()), {tool})
-            args = {"confirmation": "CONFIRM_" + profile.rsplit("_", 1)[-1].upper()}
+            args = {"confirmation": "CONFIRM_" + profile.rsplit("_", 1)[-1].upper(), "operation_id": "c54e5b92-8431-4d60-9e4b-18a7ac933021"}
             if profile == "print_cancel":
                 args["expected_filename"] = "model.gcode"
             if profile == "print_start":
@@ -406,7 +406,9 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(check_message(request, selected), "tools/call")
             with self.assertRaises(PolicyError):
                 check_message(request, self.allowed)
-            for unsafe in ({**args, "confirmation": "NO"},
+            for unsafe in ({k: v for k, v in args.items() if k != "operation_id"},
+                           {**args, "operation_id": "invalid"},
+                           {**args, "confirmation": "NO"},
                            {**args, "script": "M112"},
                            {**args, "url": "https://unsafe.example"}):
                 with self.subTest(tool=tool, unsafe=unsafe), self.assertRaises(PolicyError):
