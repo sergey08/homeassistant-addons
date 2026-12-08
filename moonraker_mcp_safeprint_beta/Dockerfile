@@ -61,7 +61,8 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -buildvcs=fal
     -o /tmp/tunnel-client ./cmd/client
 
 FROM docker.io/library/alpine:3.22@sha256:bfe7ceb9f09ec0566c48fb93356e45a47a00be5a1dd14fa5b909e7709c66b034
-RUN apk add --no-cache ca-certificates jq python3 py3-sqlite3 su-exec
+RUN apk add --no-cache ca-certificates jq python3 su-exec \
+    && python3 -c 'import sqlite3; sqlite3.connect(":memory:").execute("SELECT 1")'
 COPY --from=upstream /mcp-raker /usr/local/bin/mcp-raker
 COPY --from=tunnel_vendor /tmp/tunnel-client /opt/moonraker-mcp/vendor/tunnel-client
 # Ship reproducible dependency deltas and exact pinned upstream commit references.
