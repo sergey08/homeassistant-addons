@@ -39,6 +39,8 @@ def collect_status(data=DATA, legacy=LEGACY):
         vault_error = str(exc)
         vault_location = "not available"
         sync = False
+    running_sync = os.environ.get("OBSIDIAN_RUNNING_LIVESYNC")
+    running_tunnel = os.environ.get("OBSIDIAN_RUNNING_TUNNEL")
     return {
         "vault": vault_ready,
         "vault_location": vault_location,
@@ -46,9 +48,9 @@ def collect_status(data=DATA, legacy=LEGACY):
         "storage_mode": mode,
         "vault_error": vault_error,
         "trash": (base / "mcp-trash").is_dir(),
-        "sync_enabled": sync,
+        "sync_enabled": sync or running_sync == "1",
         "sync_settings": exists(base / "settings/livesync-operativo.json"),
-        "tunnel_enabled": tunnel,
+        "tunnel_enabled": tunnel or running_tunnel == "1",
         "tunnel_id": bool(str(options.get("tunnel_id", "")).strip()),
         "tunnel_binary": (base / "tunnel/bin/tunnel-client").is_file() and os.access(base / "tunnel/bin/tunnel-client", os.X_OK),
         "tunnel_key": exists(base / "tunnel/api-key"),
