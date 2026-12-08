@@ -2,6 +2,7 @@
 # Offline by default. Optional authenticated fixed-command probe, no general execution.
 set -eu
 export XTABLES_LOCKFILE=/tmp/nod-workspace-xtables.lock
+workspace_uid=$(id -u node)
 [ "$(ls /sys/class/net | sort | tr '\n' ' ')" = 'eth0 lo ' ] || { echo 'FAIL: unexpected workspace network interfaces'; exit 1; }
 rm -rf /run/nod-workspace-gateway /run/nod-workspace
 peer_config=$(timeout --kill-after=5s 160s node /app/prepare-config.mjs) || exit 1
@@ -37,9 +38,17 @@ fi
 for dir in /data/workspaces /data/workspace-home; do
     [ ! -L "$dir" ] || exit 1
     mkdir -p "$dir"
-    chown 1000:1000 "$dir"
     chmod 0700 "$dir"
 done
+# This runs before starting the worker. Follow neither symlinks nor mounts,
+# and preserve group ownership. An interrupted migration can run again.
+migration=/data/.workspace-uid-61043
+[ ! -L "$migration" ] || exit 1
+if [ ! -f "$migration" ]; then
+    find /data/workspaces /data/workspace-home -xdev -uid 1000 -exec chown -h -- "$workspace_uid" {} +
+    (umask 077; : > "$migration")
+fi
+chown "$workspace_uid:1000" /data/workspaces /data/workspace-home
 if [ -L /workspace ]; then
     [ "$(readlink /workspace)" = /data/workspaces ] || exit 1
 else
@@ -51,7 +60,7 @@ fi
 # Preserve the image home; use a separate private persistent HOME.
 cd /workspace
 as_worker() {
-    env -i PATH=/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin HOME=/data/workspace-home LANG=C.UTF-8 setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs --bounding-set=-all --inh-caps=-all --ambient-caps=-all "$@"
+    env -i PATH=/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin HOME=/data/workspace-home LANG=C.UTF-8 setpriv --reuid="$workspace_uid" --regid=1000 --clear-groups --no-new-privs --bounding-set=-all --inh-caps=-all --ambient-caps=-all "$@"
 }
 if [ -z "$peer" ]; then
     {
@@ -65,7 +74,7 @@ if [ -z "$peer" ]; then
 fi
 as_worker /opt/nod-artifacts/bin/python /opt/nod-workspace-selftest.py --once
 mkdir -m 0750 /run/nod-workspace
-chown 1000:1000 /run/nod-workspace
+chown "$workspace_uid:1000" /run/nod-workspace
 worker_pid=
 gateway_pid=
 pairing_pid=
@@ -84,7 +93,7 @@ trap 'exit 0' TERM INT
     node /app/pairing-receiver.mjs <&3 3<&- &
     pairing_pid=$!
 } 3<&0
-env -i PATH=/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin HOME=/data/workspace-home LANG=C.UTF-8 setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs --bounding-set=-all --inh-caps=-all --ambient-caps=-all node /app/probe-worker.mjs "$command_flag" &
+env -i PATH=/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin HOME=/data/workspace-home LANG=C.UTF-8 setpriv --reuid="$workspace_uid" --regid=1000 --clear-groups --no-new-privs --bounding-set=-all --inh-caps=-all --ambient-caps=-all node /app/probe-worker.mjs "$command_flag" &
 worker_pid=$!
 for i in $(seq 1 15); do
     if as_worker test -S /run/nod-workspace/control.sock; then break; fi

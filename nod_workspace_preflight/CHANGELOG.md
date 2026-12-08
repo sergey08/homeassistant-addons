@@ -1,5 +1,15 @@
 # Changelog / Historial de cambios
 
+## 1.3.0-beta.2
+
+### English
+
+- Give Workspace its own process user and retain the existing thread limit. Move ownership of existing workspace files at first boot. Restore the pre-update Workspace backup if reverting to an older version.
+
+### Español
+
+- Asigna un usuario de procesos propio a Workspace y conserva el límite de hilos. Migra el propietario de los archivos existentes al arrancar. Si vuelves a una versión anterior, restaura la copia de Workspace hecha antes de actualizar.
+
 ## 1.2.0
 
 ### English

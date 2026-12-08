@@ -92,8 +92,30 @@ jobs:
             createServer((q,r)=>r.end(button("Return to Nod","window.close()"))).listen(443,"0.0.0.0");
           '
           docker network connect nod-runtime-public nod-runtime-browser
+          # Reproduce the old UID's 256-thread limit in a disposable, offline container.
+          docker run -d --name nod-runtime-uid-pressure --network none --user 1000:1000 \
+            --pids-limit 320 --memory 128m --cpus .5 --entrypoint /usr/bin/python3 nod-workspace:runtime -I -c '
+          import errno, resource, subprocess, threading
+          wait = threading.Event()
+          threading.stack_size(131072)
+          threads = [threading.Thread(target=wait.wait, daemon=True) for _ in range(256)]
+          for thread in threads:
+              thread.start()
+          resource.setrlimit(resource.RLIMIT_NPROC, (256, 256))
+          try:
+              subprocess.run(["/usr/bin/true"], check=True, start_new_session=True)
+          except OSError as error:
+              if error.errno != errno.EAGAIN:
+                  raise
+          else:
+              raise SystemExit("The legacy UID limit did not reproduce")
+          print("NOD_LEGACY_UID_LIMIT_REPRODUCED", flush=True)
+          wait.wait(180)
+          '
+          wait_marker nod-runtime-uid-pressure NOD_LEGACY_UID_LIMIT_REPRODUCED
           docker exec --user 1000:1000 -e NOD_HA_BROWSER_REMOTE=1 -e NOD_HA_WORKSPACE_REMOTE=1 nod-runtime-server node --import tsx /app/check-workspace-runtime.mjs --ci | tee "$RUNNER_TEMP/nod-runtime.log"
           grep -q NOD_RUNTIME_ADAPTER_TASK_OK "$RUNNER_TEMP/nod-runtime.log"
+          test "$(docker inspect -f '{{.State.Running}}' nod-runtime-uid-pressure)" = true
       - name: Verify the actual voice endpoint, turn and original recording
         shell: bash
         run: |
@@ -126,6 +148,6 @@ jobs:
           grep -q NOD_VOICE_API_ORDINARY_ATTACHMENT_FAILS_CLOSED "$RUNNER_TEMP/nod-voice.log"
       - if: always()
         run: |
-          for name in server browser workspace fixture voice-db; do docker logs "nod-runtime-$name" 2>&1 || true; docker rm -f "nod-runtime-$name" 2>/dev/null || true; done
+          for name in server browser workspace fixture voice-db uid-pressure; do docker logs "nod-runtime-$name" 2>&1 || true; docker rm -f "nod-runtime-$name" 2>/dev/null || true; done
           docker volume rm nod-runtime-server nod-runtime-browser nod-runtime-workspace 2>/dev/null || true
           docker network rm nod-runtime-private nod-runtime-public 2>/dev/null || true

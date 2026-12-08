@@ -119,7 +119,7 @@ const agent={
             const invoke=async(tool,args)=>options.runTool(tool.name,args,()=>tool.execute('fixture-'+randomUUID(),args,signal,undefined,{cwd:options.workspace.path}));
             const result=await invoke(bash,{command:'printf runtime-fixture-ok'});
             assert.match(JSON.stringify(result),/runtime-fixture-ok/);
-            const guard=await invoke(bash,{command:'/usr/bin/python3 -I -c '+quote('import os,pathlib,resource; s=pathlib.Path("/proc/self/status").read_text(); assert os.getuid()==1000; assert "SUPERVISOR_TOKEN" not in os.environ; assert not os.access("/run/nod-workspace-gateway/settings.json",os.R_OK); assert resource.getrlimit(resource.RLIMIT_NOFILE)==(128,128); assert resource.getrlimit(resource.RLIMIT_NPROC)==(256,256); assert "CapEff:\\t0000000000000000" in s; print("limits-verified")')});
+            const guard=await invoke(bash,{command:'/usr/bin/python3 -I -c '+quote('import os,pathlib,resource; s=pathlib.Path("/proc/self/status").read_text(); assert os.getuid()==61043; assert "SUPERVISOR_TOKEN" not in os.environ; assert not os.access("/run/nod-workspace-gateway/settings.json",os.R_OK); assert resource.getrlimit(resource.RLIMIT_NOFILE)==(128,128); assert resource.getrlimit(resource.RLIMIT_NPROC)==(256,256); assert "CapEff:\\t0000000000000000" in s; print("limits-verified")')});
             assert.match(JSON.stringify(guard),/limits-verified/);
             console.log('NOD_RUNTIME_WORKSPACE_EXEC_AND_GUARDS_OK');
             const path=options.workspace.path+'/drafts/fixture.txt';
