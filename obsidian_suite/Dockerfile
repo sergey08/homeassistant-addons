@@ -10,6 +10,7 @@ COPY server.py /opt/obsidian/server.py
 COPY remote_auth.py /opt/obsidian/remote_auth.py
 COPY private_files.py /opt/obsidian/private_files.py
 COPY credential_management.py /opt/obsidian/credential_management.py
+COPY diagnostics.py /opt/obsidian/diagnostics.py
 COPY supervisor.py /opt/obsidian/supervisor.py
 COPY vault_selection.py /opt/obsidian/vault_selection.py
 COPY shared_vault_preflight.py /opt/obsidian/shared_vault_preflight.py
