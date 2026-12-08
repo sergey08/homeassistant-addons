@@ -115,6 +115,24 @@ class PrintControlTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)
 
 
+    def test_resume_delayed_transition_is_observed_without_repost(self):
+        states = iter([{"state": "paused", "filename": "test.gcode"},
+                       {"state": "paused", "filename": "test.gcode"},
+                       {"state": "paused", "filename": "test.gcode"},
+                       {"state": "printing", "filename": "test.gcode"}])
+        methods = []
+        def fake_open(req, timeout=10):
+            methods.append(req.get_method())
+            raise TimeoutError("lost reply")
+        with patch("moonraker_print_control._state", side_effect=lambda *a: next(states)), \
+             patch("moonraker_print_control.time.sleep", return_value=None):
+            result = execute_print_action("http://127.0.0.1:7125", "", "resume",
+                                          "CONFIRM_RESUME", opener=fake_open)
+        self.assertEqual(methods, ["POST"])
+        self.assertEqual(result["observed_state"], "printing")
+        self.assertEqual(result["observation_attempts"], 3)
+        self.assertFalse(result["accepted"])
+
     def test_resume_timeout_readback_observes_matching_job(self):
         calls = []
         states = iter([{"state": "paused", "filename": "test.gcode"},
