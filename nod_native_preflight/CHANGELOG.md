@@ -1,5 +1,19 @@
 # Changelog / Historial de cambios
 
+## 1.4.0
+
+### English
+
+- Add native ARM64 (`aarch64`) images alongside AMD64, retaining the existing app identity, configuration, permissions and installation procedure.
+- Keep Nod upstream 0.10.9 and existing runtime functionality.
+- Native CI passed on both architectures for the beta; installation and operation on Raspberry Pi were confirmed by the user. Stable image validation is performed separately.
+
+### Español
+
+- Añade imágenes ARM64 (`aarch64`) nativas junto a AMD64, conservando la identidad, configuración, permisos y procedimiento de instalación.
+- Mantiene Nod original 0.10.9 y las funciones existentes.
+- La beta superó CI nativa en ambas arquitecturas y el usuario confirmó su instalación y funcionamiento en Raspberry Pi. Las imágenes estables se validan por separado.
+
 ## 1.3.0
 
 ### English
