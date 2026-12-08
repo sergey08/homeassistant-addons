@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import sys
 import shutil
 import datetime
 import hashlib
@@ -7,11 +8,15 @@ import threading
 import fcntl
 from contextlib import contextmanager
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 
 ROOT = Path("/vault").resolve()
 TRASH = Path("/trash").resolve()
 NOTE_WRITE_LOCK = threading.RLock()
-mcp = FastMCP("Obsidian HA", host="0.0.0.0", port=8765, stateless_http=True, json_response=True)
+# Each listener runs in a separate process with the same cooperative vault lock.
+REMOTE_MODE = __name__ == "__main__" and sys.argv[1:] == ["--remote"]
+mcp = FastMCP("Obsidian HA", host="0.0.0.0" if REMOTE_MODE else "127.0.0.1",
+              port=8766 if REMOTE_MODE else 8765, stateless_http=True, json_response=True)
 
 @contextmanager
 def vault_write_lock():
@@ -52,7 +57,9 @@ def note_path(name: str, must_exist: bool = False) -> Path:
     return dest
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False,
+))
 def list_notes() -> list[str]:
     """List Markdown notes in the Obsidian vault."""
     return sorted(
@@ -63,7 +70,9 @@ def list_notes() -> list[str]:
     )
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False,
+))
 def search_notes(text: str, max_results: int = 30) -> list[dict]:
     """Search note contents and return matching line excerpts."""
     if not text or len(text) > 200:
@@ -79,13 +88,17 @@ def search_notes(text: str, max_results: int = 30) -> list[dict]:
     return found
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False,
+))
 def read_note(name: str) -> str:
     """Read the complete contents of a Markdown note."""
     return note_path(name, True).read_text(encoding="utf-8")
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False,
+))
 def read_note_with_revision(name: str) -> dict:
     """Read a note with its SHA-256 revision. Pass sha256 as expected_sha256 when editing."""
     with vault_write_lock():
@@ -94,7 +107,9 @@ def read_note_with_revision(name: str) -> dict:
                 "sha256": hashlib.sha256(content).hexdigest()}
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False,
+))
 def note_revision(name: str) -> str:
     """Return SHA-256 of a note for safe optimistic updates."""
     return hashlib.sha256(note_path(name, True).read_bytes()).hexdigest()
@@ -107,7 +122,9 @@ def check_revision(path: Path, expected_sha256: str) -> None:
         raise RuntimeError("Note changed since it was read; refusing modification")
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False,
+))
 def write_note(name: str, content: str, overwrite: bool = False, expected_sha256: str = "") -> str:
     """Create a Markdown note. Replacing an existing note requires overwrite=True."""
     with vault_write_lock():
@@ -137,7 +154,9 @@ def write_note(name: str, content: str, overwrite: bool = False, expected_sha256
         return f"Saved: {name}"
     
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False,
+))
 def append_note(name: str, content: str, expected_sha256: str = "") -> str:
     """Append content to an existing Markdown note."""
     with vault_write_lock():
@@ -148,7 +167,9 @@ def append_note(name: str, content: str, expected_sha256: str = "") -> str:
         return f"Updated: {name}"
     
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False,
+))
 def rename_note(source: str, destination: str, expected_sha256: str = "") -> str:
     """Move or rename a note without overwriting an existing destination."""
     with vault_write_lock():
@@ -161,7 +182,9 @@ def rename_note(source: str, destination: str, expected_sha256: str = "") -> str
         return f"Moved: {source} -> {destination}"
     
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False,
+))
 def delete_note(name: str, expected_sha256: str = "") -> str:
     """Move a note to private recoverable trash instead of permanently deleting it."""
     with vault_write_lock():
@@ -174,4 +197,19 @@ def delete_note(name: str, expected_sha256: str = "") -> str:
     
 
 if __name__ == "__main__":
-    mcp.run(transport="streamable-http")
+    if REMOTE_MODE:
+        import json
+        import uvicorn
+        from remote_auth import BearerOnly, remote_token
+
+        token = remote_token(json.loads(Path("/data/options.json").read_text(encoding="utf-8")))
+        if token is None:
+            raise RuntimeError("Remote MCP is disabled")
+        # This listener always requires Bearer and rejects browser Origin headers.
+        # The private listener retains the SDK's localhost DNS-rebinding protection.
+        app = BearerOnly(mcp.streamable_http_app(), token)
+        uvicorn.run(app, host="0.0.0.0", port=8766, proxy_headers=False, access_log=False)
+    elif not sys.argv[1:]:
+        mcp.run(transport="streamable-http")
+    else:
+        raise RuntimeError("Invalid MCP listener mode")

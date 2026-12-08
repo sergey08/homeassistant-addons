@@ -1,5 +1,5 @@
 name: "Obsidian MCP for Home Assistant"
-version: "0.2.6"
+version: "0.2.7-beta.2"
 slug: "obsidian_suite"
 description: "One Home Assistant app for Obsidian notes, ChatGPT MCP access and LiveSync synchronization"
 url: "https://github.com/sergey08/homeassistant-addons"
@@ -8,8 +8,13 @@ arch:
   - aarch64
 startup: application
 ingress: true
+panel_admin: true
 ingress_port: 8099
 ingress_entry: /
+ports:
+  8766/tcp: null
+ports_description:
+  8766/tcp: "Optional authenticated MCP (use a trusted HTTPS proxy)"
 boot: manual
 init: false
 map:
@@ -25,6 +30,8 @@ options:
   vault_path: ""
   storage_mode: "livesync"
   livesync_shared_vault_path: ""
+  enable_remote_mcp: false
+  remote_mcp_api_key: ""
 schema:
   tunnel_id: str
   enable_tunnel: bool
@@ -33,3 +40,5 @@ schema:
   vault_path: str
   storage_mode: list(livesync|local)
   livesync_shared_vault_path: str
+  enable_remote_mcp: bool
+  remote_mcp_api_key: password

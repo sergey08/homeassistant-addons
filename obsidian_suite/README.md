@@ -17,6 +17,18 @@ From **0.2.7-beta.1** the same MCP server can optionally be exposed with Bearer-
 
 It reuses files in Home Assistant's persistent `/app_configs/obsidian_bridge` directory. The MCP server starts before the tunnel client.
 
+**Meta Muse with Tailscale:** the maintainer reports successful access to Obsidian MCP integration v0.3.2 using private Tailscale connectivity and Bearer authentication. For the forthcoming app 0.2.7, the equivalent optional authenticated listener is port 8766, behind a trusted HTTPS proxy. App-specific Muse testing is pending; do not assume the stable app 0.2.6 supports remote authentication.
+
+**Meta Muse con Tailscale:** el mantenedor confirma acceso funcional a la integración Obsidian MCP v0.3.2 mediante Tailscale y autenticación Bearer. Para la futura aplicación 0.2.7, el servidor autenticado equivalente es opcional, en el puerto 8766, detrás de un proxy HTTPS de confianza. Pendiente probar Muse con la aplicación; la estable 0.2.6 no incorpora autenticación remota.
+
+**Upcoming 0.2.7 credential management:** open the app's administrator-only Web UI to check whether the tunnel key and remote Bearer token are saved, explicitly reveal either credential, and copy it when needed. To renew the tunnel or LiveSync settings, first disable the respective service and restart the app. Existing LiveSync replacement requires explicit confirmation, the same database/replication settings and a successful CouchDB metadata check. Change the Bearer token in the native Configuration tab and restart; Ingress does not modify Supervisor options.
+
+**Gestión de credenciales de la futura 0.2.7:** abre la interfaz web de la aplicación, reservada a administradores, para comprobar si la clave del túnel y el token Bearer están guardados, consultarlos de forma explícita y copiarlos. Para renovar la clave del túnel o los ajustes LiveSync, desactiva primero el servicio correspondiente y reinicia. La sustitución de LiveSync exige confirmación, conservar la misma base y parámetros de replicación y superar una comprobación de metadatos de CouchDB. Cambia el Bearer en Configuración nativa y reinicia; Ingress no modifica las opciones de Supervisor.
+
+**Upcoming 0.2.7 Web UI:** the administrator-only Ingress interface separates Credentials from Diagnostics, with English and Spanish navigation. Diagnostics checks the active vault, private and optional remote TCP listeners, LiveSync and tunnel process state, and optionally CouchDB metadata. Local process/listener status is not proof of remote connectivity or replication.
+
+**Interfaz web de la futura 0.2.7:** Ingress, reservado a administradores, separa Credenciales de Diagnóstico con navegación en inglés y español. El diagnóstico comprueba la bóveda activa, los servidores TCP privado y remoto opcional, el estado de los procesos LiveSync y túnel y, a petición, los metadatos de CouchDB. El estado local no demuestra conectividad externa ni replicación.
+
 ## Recommended companion add-on
 
 If you need a local CouchDB backend in Home Assistant, we recommend **[Obsidian Sync Server SSL by alexbelgium](https://github.com/alexbelgium/hassio-addons/tree/master/obsidian_syncserver_ssl)**. Install it separately from [alexbelgium's add-on repository](https://github.com/alexbelgium/hassio-addons), configure CouchDB credentials and trusted HTTPS certificates, then connect the Self-hosted LiveSync plugin in Obsidian. This does not automatically prepare the local MCP vault or the OpenAI tunnel. See the [full requirements and setup guide](DOCS.md#recommended-home-assistant-obsidian-server).

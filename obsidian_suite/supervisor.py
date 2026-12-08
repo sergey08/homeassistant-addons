@@ -6,6 +6,7 @@ import signal
 import subprocess
 from preflight import main as check_prerequisites
 from vault_selection import select_storage
+from remote_auth import remote_token
 import sys
 import time
 import socket
@@ -45,6 +46,7 @@ def required(path, executable=False):
 
 def main():
     options = json.loads((DATA / "options.json").read_text(encoding="utf-8"))
+    enable_remote = remote_token(options) is not None
     mode, vault, run_livesync = select_storage(options, BASE / "vault")
     configured_vault = mode == "local"
     trash = BASE / "mcp-trash"
@@ -67,8 +69,14 @@ def main():
         else:
             p.symlink_to(source, target_is_directory=True)
 
-    start("onboarding", ["/opt/venv/bin/python", "/opt/obsidian/onboarding.py"])
+    # Rotation decisions must use the running configuration, not options edited
+    # in Supervisor but not yet applied by an app restart.
+    onboarding_env = {**os.environ,
+                      "OBSIDIAN_RUNNING_LIVESYNC": "1" if run_livesync else "0",
+                      "OBSIDIAN_RUNNING_TUNNEL": "1" if options.get("enable_tunnel", True) else "0"}
     start("mcp", ["/opt/venv/bin/python", "/opt/obsidian/server.py"])
+    if enable_remote:
+        start("remote_mcp", ["/opt/venv/bin/python", "/opt/obsidian/server.py", "--remote"])
     if run_livesync:
         settings = BASE / "settings/livesync-operativo.json"
         required(settings)
@@ -111,6 +119,9 @@ def main():
             "--health.listen-addr", "127.0.0.1:0",
             "--health.url-file", str(run_dir / "health.url")
         ])
+    onboarding_env.update({"OBSIDIAN_PID_" + name.upper(): str(proc.pid)
+                           for name, proc in CHILDREN.items()})
+    start("onboarding", ["/opt/venv/bin/python", "/opt/obsidian/onboarding.py"], env=onboarding_env)
     while not STOPPING:
         for name, proc in CHILDREN.items():
             code = proc.poll()

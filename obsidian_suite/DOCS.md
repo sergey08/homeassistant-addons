@@ -136,6 +136,30 @@ You can now ask Grok to list, search or edit notes in your Obsidian vault. The s
 
 Any client that speaks **Streamable HTTP** (or SSE) and can send a Bearer token works the same way: Claude Desktop / Claude Code, Cursor, Continue, custom agents, etc.
 
+### Meta Muse via Tailscale — planned app 0.2.7
+
+The maintainer reports working Meta Muse access with the **integration v0.3.2** over Tailscale and Bearer authentication. The app equivalent is under development. Enable authenticated remote MCP, configure a unique random token of at least 32 characters and route a trusted HTTPS reverse proxy privately to the app's optional port 8766. Configure the Streamable HTTP URL `https://<your-private-proxy-host>/mcp` (or the path configured in your proxy) and the `Authorization: Bearer <token>` header in the client. The process making MCP requests must be able to reach that private URL. Keep port 8765 private; no public forwarding or Funnel is needed for a tailnet-only connection. Restrict access to authorized tailnet devices/users, verify with a disposable note and never publish real tokens or private URLs. This is not yet a validated app-specific setup.
+
+### Meta Muse mediante Tailscale — futura aplicación 0.2.7
+
+El mantenedor confirma que Muse accede a la **integración v0.3.2** mediante Tailscale y Bearer. El equivalente para la aplicación está en desarrollo. Activa MCP remoto autenticado, configura un token aleatorio exclusivo de al menos 32 caracteres y dirige un proxy inverso HTTPS de confianza, de forma privada, al puerto opcional 8766 de la aplicación. Configura la URL Streamable HTTP `https://<tu-proxy-privado>/mcp` (o la ruta definida en tu proxy) y la cabecera `Authorization: Bearer <token>` en el cliente. El proceso que realiza las peticiones MCP debe poder acceder a esa URL privada. Mantén el puerto 8765 privado; no hace falta publicar puertos ni usar Funnel para una conexión interna a la tailnet. Restringe el acceso a dispositivos y usuarios autorizados, verifica con una nota de prueba y no publiques tokens ni URLs privadas. Pendiente de validar específicamente con la aplicación.
+
+### Credential management (upcoming 0.2.7)
+
+The Web UI is restricted to administrators through Supervisor Ingress; direct requests from other IP addresses are refused. Saved tunnel and Bearer values are not included in the initial page, diagnostics or logs. Use the explicit view button, select/copy the value and hide it immediately. Only do this using trusted HTTPS and do not share screenshots. To replace a tunnel key or LiveSync settings, disable the service in Configuration, restart the app, and use the explicit replacement checkbox. LiveSync renewal permits only CouchDB username/password changes to the same existing configuration; the new credentials must pass a read-only metadata check before the private file is replaced atomically. Re-enable the service and restart, then verify actual connectivity. Bearer changes remain in the native Configuration tab; restart to apply them. There is no automatic migration or credential reset.
+
+### Gestión de credenciales (futura 0.2.7)
+
+La interfaz web se limita a administradores mediante Ingress de Supervisor; se rechazan conexiones directas desde otras IP. Las claves del túnel y Bearer guardadas no se incluyen en la página inicial, el diagnóstico ni los registros. Utiliza el botón explícito de consulta, selecciona y copia el valor y vuelve a ocultarlo. Usa HTTPS de confianza y no compartas capturas. Para sustituir una clave del túnel o ajustes LiveSync, desactiva el servicio en Configuración, reinicia y marca la confirmación de sustitución. La renovación de LiveSync admite exclusivamente cambios de usuario y contraseña de CouchDB para la misma configuración; debe superar la comprobación de metadatos de solo lectura antes de sustituir atómicamente el archivo privado. Reactiva el servicio, reinicia y verifica la conexión real. El Bearer se modifica en Configuración nativa; reinicia para aplicarlo. No hay migración ni reinicio automático de credenciales.
+
+### Unified diagnostics (upcoming 0.2.7)
+
+In the administrator-only Web UI select **Diagnostics**. The report checks the actual mounted vault, TCP listeners and supervised process IDs. A pending storage change is shown separately. Select **Check CouchDB** to perform a read-only metadata request. No secret values are included. A running process or accessible TCP port is not a verified external connection; test ChatGPT or another MCP client and a disposable replicated note separately. Use the EN/ES selector to switch language; detailed exceptional errors may require the English view.
+
+### Diagnóstico unificado (futura 0.2.7)
+
+En la interfaz web de administrador selecciona **Diagnóstico**. Se comprueba la bóveda realmente montada, los servidores TCP y los identificadores de procesos supervisados. Los cambios de almacenamiento pendientes se indican por separado. Pulsa **Comprobar CouchDB** para consultar metadatos en solo lectura. No se incluyen secretos. Un proceso iniciado o un puerto accesible no demuestran una conexión externa; prueba por separado ChatGPT u otro cliente MCP y una nota desechable replicada. Usa EN/ES para cambiar el idioma; algunos errores excepcionales detallados requieren la vista inglesa.
+
 ## Configuration explained
 
 | Field | Default | Description |

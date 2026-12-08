@@ -18,3 +18,10 @@ configuration:
   storage_mode:
     name: Modo de almacenamiento
     description: "LiveSync utiliza tu bóveda habitual sincronizada con CouchDB. Local utiliza una carpeta Markdown existente indicada en Carpeta Markdown local, sin LiveSync."
+
+  enable_remote_mcp:
+    name: Activar MCP remoto autenticado
+    description: "Servidor opcional independiente protegido con Bearer en el puerto 8766. Usa HTTPS de confianza mediante proxy inverso; no se publica ningún puerto del host por defecto."
+  remote_mcp_api_key:
+    name: Token Bearer del MCP remoto
+    description: "Token aleatorio de al menos 32 caracteres. Obligatorio si activas MCP remoto. No lo compartas."

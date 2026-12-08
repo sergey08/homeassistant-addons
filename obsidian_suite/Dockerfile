@@ -1,5 +1,5 @@
 FROM ghcr.io/vrtmrz/livesync-cli:1.0.39-cli
-ARG BUILD_VERSION=0.2.6
+ARG BUILD_VERSION=0.2.7-beta.2
 ARG BUILD_ARCH
 LABEL io.hass.version="${BUILD_VERSION}" io.hass.type="app" io.hass.arch="${BUILD_ARCH}"
 USER root
@@ -7,6 +7,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
   && rm -rf /var/lib/apt/lists/*
 RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir "mcp==1.30.0" "uvicorn==0.54.0"
 COPY server.py /opt/obsidian/server.py
+COPY remote_auth.py /opt/obsidian/remote_auth.py
+COPY private_files.py /opt/obsidian/private_files.py
+COPY credential_management.py /opt/obsidian/credential_management.py
+COPY diagnostics.py /opt/obsidian/diagnostics.py
 COPY supervisor.py /opt/obsidian/supervisor.py
 COPY vault_selection.py /opt/obsidian/vault_selection.py
 COPY shared_vault_preflight.py /opt/obsidian/shared_vault_preflight.py

@@ -18,3 +18,10 @@ configuration:
   storage_mode:
     name: Storage mode
     description: "LiveSync uses your existing Obsidian vault synchronized with CouchDB. Local uses an existing Markdown directory specified in Local Markdown folder, without LiveSync."
+
+  enable_remote_mcp:
+    name: Enable authenticated remote MCP
+    description: "Optional independent Bearer-protected listener on port 8766. Use trusted HTTPS through a reverse proxy; no host port is published by default."
+  remote_mcp_api_key:
+    name: Remote MCP Bearer token
+    description: "Random token, at least 32 characters. Required when remote MCP is enabled. Never share it."
