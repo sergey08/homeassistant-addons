@@ -166,6 +166,17 @@ for definition in LOCAL_PRINT_WRITE_TOOLS.values():
     definition["inputSchema"]["properties"]["operation_id"] = {"type": "string", "format": "uuid"}
     definition["inputSchema"]["required"].append("operation_id")
 
+OPERATION_STATUS_TOOL = "moonraker_safe_print_operation_status"
+OPERATION_STATUS_DEFINITION = {
+    "name": OPERATION_STATUS_TOOL,
+    "description": ("Read a stored print operation by UUID4 and separately observe current printer state. "
+                    "Never sends physical commands, never changes the original result, "
+                    "and current state does not establish causality."),
+    "inputSchema": {"type": "object",
+                    "properties": {"operation_id": {"type": "string", "format": "uuid"}},
+                    "required": ["operation_id"], "additionalProperties": False},
+}
+
 PRINT_JOURNAL = OperationJournal("/data/safe-print-journal/operations.sqlite3")
 
 SAFE_HEADER_VALUE = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
@@ -311,6 +322,13 @@ def check_message(message, allowed):
                 raise PolicyError("Invalid G-code upload arguments")
             if arguments["confirmation"] != "CONFIRM_UPLOAD":
                 raise PolicyError("Explicit upload confirmation required")
+        if name == OPERATION_STATUS_TOOL:
+            if set(arguments) != {"operation_id"}:
+                raise PolicyError("Invalid operation status arguments")
+            try:
+                validate_operation_id(arguments["operation_id"])
+            except OperationError as exc:
+                raise PolicyError(str(exc)) from exc
         if name in LOCAL_FILE_TOOLS or name in LOCAL_U1_TOOLS or name in LOCAL_PRINT_WRITE_TOOLS or name in (LOCAL_STATUS_TOOL, LOCAL_SPOOLMAN_TOOL):
             schema = (LOCAL_STATUS_DEFINITION if name == LOCAL_STATUS_TOOL
                       else LOCAL_SPOOLMAN_DEFINITION if name == LOCAL_SPOOLMAN_TOOL
@@ -437,6 +455,7 @@ def filter_reply(method, response, allowed, cursor=None):
                    ([LOCAL_SPOOLMAN_DEFINITION] if LOCAL_SPOOLMAN_TOOL in allowed else []) +
                    [tool for name, tool in LOCAL_U1_TOOLS.items() if name in allowed] +
                    [tool for name, tool in LOCAL_PRINT_WRITE_TOOLS.items() if name in allowed] +
+                   ([OPERATION_STATUS_DEFINITION] if OPERATION_STATUS_TOOL in allowed else []) +
                    ([LOCAL_UPLOAD_DEFINITION] if RESERVED_UPLOAD_TOOL in allowed else []) +
                    ([LOCAL_STAGE_CHUNK_DEFINITION] if STAGE_CHUNK_TOOL in allowed else []) +
                    ([LOCAL_ABORT_STAGE_DEFINITION] if ABORT_STAGE_TOOL in allowed else [])
@@ -444,7 +463,7 @@ def filter_reply(method, response, allowed, cursor=None):
     safe_result = {key: value for key, value in result.items()
                    if key in ("tools", "nextCursor")}
     response["result"] = dict(safe_result, tools=[tool for tool in filter_tools(result.get("tools"), allowed)
-                                                        if tool["name"] not in (RESERVED_UPLOAD_TOOL, STAGE_CHUNK_TOOL, ABORT_STAGE_TOOL) and tool["name"] not in LOCAL_FILE_TOOLS and tool["name"] not in LOCAL_U1_TOOLS and tool["name"] not in LOCAL_PRINT_WRITE_TOOLS and tool["name"] not in (LOCAL_STATUS_TOOL, LOCAL_SPOOLMAN_TOOL)] + local_tools)
+                                                        if tool["name"] not in (RESERVED_UPLOAD_TOOL, STAGE_CHUNK_TOOL, ABORT_STAGE_TOOL, OPERATION_STATUS_TOOL) and tool["name"] not in LOCAL_FILE_TOOLS and tool["name"] not in LOCAL_U1_TOOLS and tool["name"] not in LOCAL_PRINT_WRITE_TOOLS and tool["name"] not in (LOCAL_STATUS_TOOL, LOCAL_SPOOLMAN_TOOL)] + local_tools)
     if cursor is None:
         published_names = sorted(tool["name"] for tool in response["result"]["tools"])
         safeprint_names = [name for name in published_names if name.startswith("moonraker_safe_")]
@@ -730,6 +749,28 @@ class Handler(BaseHTTPRequestHandler):
                     tool_result["resultType"] = "complete"
                 return self.reply(200, {"jsonrpc": "2.0", "id": message["id"],
                                         "result": tool_result})
+            if method == "tools/call" and message["params"]["name"] == OPERATION_STATUS_TOOL:
+                operation_id = message["params"]["arguments"]["operation_id"]
+                try:
+                    result = PRINT_JOURNAL.lookup(operation_id)
+                except (OperationError, sqlite3.Error, OSError, ValueError):
+                    return self.file_tool_error(message["id"], "Operation journal unavailable")
+                if result["status"] != "not_found":
+                    try:
+                        snapshot = print_snapshot(os.environ["MOONRAKER_URL"],
+                                                  os.environ.get("MOONRAKER_API_KEY", ""))
+                        state = snapshot.get("state")
+                        result["current_observation"] = {
+                            "state": state if state in ("standby", "printing", "paused", "complete", "cancelled", "error") else "unknown",
+                            "causality_confirmed": False}
+                    except (SnapshotError, urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError):
+                        result["current_observation"] = {"state": "unavailable", "causality_confirmed": False}
+                result["note"] = "Historical result is immutable; current observation does not prove execution of this operation. Do not retry physical commands automatically."
+                output = {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}],
+                          "isError": False}
+                if is_modern:
+                    output["resultType"] = "complete"
+                return self.reply(200, {"jsonrpc": "2.0", "id": message["id"], "result": output})
             if method == "tools/call" and message["params"]["name"] in LOCAL_PRINT_WRITE_TOOLS:
                 tool_name = message["params"]["name"]
                 arguments = message["params"].get("arguments", {})
