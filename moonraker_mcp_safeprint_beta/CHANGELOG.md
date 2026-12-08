@@ -1,5 +1,13 @@
 # Moonraker MCP Safe Print BETA — Changelog
 
+## 0.1.5-beta.9
+
+- After a lost RESUME response, observe matching filename and state with up to four read-only queries within a nominal three-second observation budget; never start a new query after the deadline.
+- Limit each observation HTTP timeout to the remaining budget (maximum one second). Socket timeouts are not a strict wall-clock guarantee.
+- Report observed printing or completion without claiming command acknowledgement or causality. A different filename, unchanged or unavailable state remains uncertain. Never replay the POST.
+- Added regression coverage for delayed state transitions. PR #184 CI passed; physical validation of beta.9 remains pending.
+- Prueba supervisada beta.8: la impresión se reanudó pese a la respuesta incierta. Beta.9 amplía la observación de solo lectura sin repetir órdenes físicas.
+
 ## 0.1.5-beta.8
 
 - Distinguish an uncertain print-control outcome from a confirmed failure in the MCP gateway.
