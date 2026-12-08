@@ -51,14 +51,30 @@ jobs:
             const fs = require("node:fs");
             fs.writeFileSync("/data/options.json", JSON.stringify({remote_enabled:false,remote_key:"",server_host:"",command_enabled:false}));
             fs.writeFileSync("/data/synthetic-marker", "persistent");
-          '
+            if (process.argv[1] === "workspace") {
+              const task = "/data/workspaces/legacy";
+              fs.mkdirSync(task, { recursive: true, mode: 0o700 });
+              fs.chownSync(task, 1000, 1000);
+              fs.writeFileSync(task + "/.file", "existing data", { mode: 0o600 });
+              fs.chownSync(task + "/.file", 1000, 1000);
+              fs.mkdirSync("/data/workspace-home", { mode: 0o700 });
+              fs.writeFileSync("/data/workspace-home/.cache", "old cache");
+              fs.chownSync("/data/workspace-home/.cache", 1000, 1000);
+              fs.writeFileSync("/data/outside", "leave in place");
+              fs.chownSync("/data/outside", 1000, 1000);
+              fs.symlinkSync("/data/outside", task + "/link");
+              fs.lchownSync(task + "/link", 1000, 1000);
+            }
+          ' "$worker"
           start_worker() {
             docker run -di --name nod-worker-test --network nod-test --cap-drop ALL \
               --cap-add NET_ADMIN --cap-add CHOWN --cap-add SETUID --cap-add SETGID \
               --cap-add DAC_OVERRIDE --cap-add SETPCAP --cap-add FOWNER --cap-add KILL \
               --security-opt no-new-privileges -v nod-worker-data:/data nod-worker:ci
+            local marker=NOD_BROWSER_FIREWALL_READY
+            if [[ "$worker" == workspace ]]; then marker=NOD_WORKSPACE_UNPRIVILEGED_READY; fi
             for attempt in {1..60}; do
-              if docker logs nod-worker-test 2>&1 | grep -q "NOD_$(echo "$worker" | tr '[:lower:]' '[:upper:]')_.*FIREWALL_READY"; then return; fi
+              if docker logs nod-worker-test 2>&1 | grep -q "$marker"; then return; fi
               test "$(docker inspect -f '{{.State.Running}}' nod-worker-test)" = true
               sleep 2
             done
@@ -67,7 +83,7 @@ jobs:
           }
           trap 'docker logs nod-worker-test 2>&1 || true; docker rm -f nod-worker-test nod-private-fixture 2>/dev/null || true' EXIT
           start_worker
-          docker exec --user 1000:1000 nod-worker-test node -e '
+          docker exec --user node nod-worker-test node -e '
             const a = require("assert/strict");
             fetch("http://10.221.90.34", {signal:AbortSignal.timeout(2000)})
               .then(()=>process.exit(1)).catch(()=>console.log("private network blocked"));
@@ -79,9 +95,28 @@ jobs:
             assert.equal(state.remote_enabled, false);
             assert.equal(fs.statSync("/data/nod-pairing-legacy.json").mode & 0o777, 0o600);
           '
+          check_workspace_owners() {
+            if [[ "$worker" != workspace ]]; then return; fi
+            docker exec --user node nod-worker-test node -e '
+              const fs = require("node:fs"), assert = require("assert/strict");
+              const task = "/data/workspaces/legacy";
+              const uid = process.getuid();
+              assert.equal(uid, 61043);
+              assert.equal(fs.statSync(task).uid, uid);
+              assert.equal(fs.statSync(task + "/.file").uid, uid);
+              assert.equal(fs.statSync(task + "/.file").mode & 0o777, 0o600);
+              assert.equal(fs.readFileSync(task + "/.file", "utf8"), "existing data");
+              assert.equal(fs.lstatSync(task + "/link").uid, uid);
+              assert.equal(fs.statSync(task + "/link").uid, 1000);
+              assert.equal(fs.statSync("/data/workspace-home/.cache").uid, uid);
+              assert.equal(fs.readFileSync("/data/workspace-home/.cache", "utf8"), "old cache");
+            '
+          }
+          check_workspace_owners
           docker stop -t 30 nod-worker-test
           docker rm nod-worker-test
           start_worker
+          check_workspace_owners
           docker exec nod-worker-test node -e '
             const fs = require("fs"), assert = require("assert/strict");
             assert.equal(fs.readFileSync("/data/synthetic-marker", "utf8"), "persistent");
@@ -223,7 +258,10 @@ jobs:
           (github.event.pull_request.number == 173 &&
           github.event.pull_request.head.ref == 'release/nod-1.2.0-stable') ||
           (github.event.pull_request.number == 180 &&
-          github.event.pull_request.head.ref == 'upgrade/nod-upstream-0.10.9'))
+          github.event.pull_request.head.ref == 'upgrade/nod-upstream-0.10.9') ||
+          (github.event.pull_request.number == 182 &&
+          github.event.pull_request.head.ref == 'fix/nod-workspace-process-user' &&
+          matrix.worker == 'workspace'))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -235,6 +273,7 @@ jobs:
             170) [[ "$version" == "1.2.0-beta.1" ]] ;;
             173) [[ "$version" == "1.2.0" ]] ;;
             180) [[ "$version" == "1.3.0-beta.1" ]] ;;
+            182) [[ "$worker" == "workspace" && "$version" == "1.3.0-beta.2" ]] ;;
             *) exit 1 ;;
           esac
           if [[ '${{ github.event.pull_request.number }}' == '170' ]]; then
@@ -259,6 +298,14 @@ jobs:
           for role in ("native", "browser", "workspace"):
               app = yaml.safe_load(open(f"nod_{role}_preflight/config.yaml"))
               assert app["version"] == "1.3.0-beta.1" and app["stage"] == "experimental", role
+          PY
+          fi
+          if [[ '${{ github.event.pull_request.number }}' == '182' ]]; then
+            python - <<'PY'
+          import yaml
+          app = yaml.safe_load(open('nod_workspace_preflight/config.yaml'))
+          assert app['stage'] == 'experimental'
+          assert app['version'] in app['breaking_versions']
           PY
           fi
           image="ghcr.io/sergey08/nod-$worker-amd64:$version"

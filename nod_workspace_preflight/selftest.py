@@ -10,7 +10,7 @@ import docx
 import openpyxl
 from pypdf import PdfReader, PdfWriter
 
-assert os.getuid() == os.getgid() == 1000
+assert os.getuid() == 61043 and os.getgid() == 1000
 status = dict(line.split(":", 1) for line in pathlib.Path("/proc/self/status").read_text().splitlines() if ":" in line)
 assert all(int(status[key].strip(), 16) == 0 for key in ("CapEff", "CapPrm", "CapBnd", "CapAmb"))
 assert status["NoNewPrivs"].strip() == "1"

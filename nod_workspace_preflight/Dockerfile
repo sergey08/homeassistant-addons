@@ -20,7 +20,8 @@ COPY --from=upstream /src/src/providers/docker/workspace-artifacts.txt /tmp/work
 RUN python3 -m venv --system-site-packages /opt/nod-artifacts && /opt/nod-artifacts/bin/pip install --no-cache-dir --require-hashes -r /tmp/workspace-artifacts.txt
 COPY --from=rtk --chmod=555 /opt/rtk/bin/rtk /usr/local/bin/rtk
 COPY --from=rtk /opt/rtk/LICENSE /usr/share/doc/rtk/LICENSE
-RUN mkdir -p /workspace /home/node/.local/bin && chown -R node:node /workspace /home/node
+# Keep the command user's Linux thread budget separate from Browser and Server.
+RUN usermod --uid 61043 node && mkdir -p /workspace /home/node/.local/bin && chown -R node:node /workspace /home/node
 RUN groupadd --gid 1002 nod-connected && useradd --uid 1002 --gid 1002 --create-home --shell /usr/sbin/nologin nod-connected && chmod 700 /home/nod-connected
 COPY --from=upstream --chmod=555 /src/src/providers/docker/workspace-network.sh /usr/local/bin/nod-workspace-network
 USER root
