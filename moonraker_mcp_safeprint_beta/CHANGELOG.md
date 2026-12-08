@@ -1,5 +1,12 @@
 # Moonraker MCP Safe Print BETA — Changelog
 
+## 0.1.5-beta.12
+
+- Require a canonical UUID4 operation_id for each newly approved physical print action; reuse the same ID only to recover its result. Persistent SQLite reservations prevent another execution of the same ID across concurrent requests and restarts. Different IDs are not deduplicated.
+- Increase the local tunnel bridge socket timeout to 45 seconds. This does not guarantee the remote transport deadline.
+- Existing clients must refresh their MCP tool schemas before using physical controls.
+- Registro persistente de operaciones físicas, protección frente a repetición del mismo UUID y ampliación del timeout del puente. Requiere actualizar el esquema MCP del cliente. Validación física pendiente.
+
 ## 0.1.5-beta.11
 
 - Increase RESUME-only socket timeout to 20 seconds and nominal read-only reconciliation to 4 seconds / 6 attempts. Never replay a physical POST. Transport and hardware validation pending.
