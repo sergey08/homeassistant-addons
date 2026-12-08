@@ -74,7 +74,6 @@ def main():
     onboarding_env = {**os.environ,
                       "OBSIDIAN_RUNNING_LIVESYNC": "1" if run_livesync else "0",
                       "OBSIDIAN_RUNNING_TUNNEL": "1" if options.get("enable_tunnel", True) else "0"}
-    start("onboarding", ["/opt/venv/bin/python", "/opt/obsidian/onboarding.py"], env=onboarding_env)
     start("mcp", ["/opt/venv/bin/python", "/opt/obsidian/server.py"])
     if enable_remote:
         start("remote_mcp", ["/opt/venv/bin/python", "/opt/obsidian/server.py", "--remote"])
@@ -120,6 +119,9 @@ def main():
             "--health.listen-addr", "127.0.0.1:0",
             "--health.url-file", str(run_dir / "health.url")
         ])
+    onboarding_env.update({"OBSIDIAN_PID_" + name.upper(): str(proc.pid)
+                           for name, proc in CHILDREN.items()})
+    start("onboarding", ["/opt/venv/bin/python", "/opt/obsidian/onboarding.py"], env=onboarding_env)
     while not STOPPING:
         for name, proc in CHILDREN.items():
             code = proc.poll()
