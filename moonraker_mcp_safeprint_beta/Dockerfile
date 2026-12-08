@@ -61,7 +61,8 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -buildvcs=fal
     -o /tmp/tunnel-client ./cmd/client
 
 FROM docker.io/library/alpine:3.22@sha256:bfe7ceb9f09ec0566c48fb93356e45a47a00be5a1dd14fa5b909e7709c66b034
-RUN apk add --no-cache ca-certificates jq python3 su-exec
+RUN apk add --no-cache ca-certificates jq python3 su-exec \
+    && python3 -c 'import sqlite3; sqlite3.connect(":memory:").execute("SELECT 1")'
 COPY --from=upstream /mcp-raker /usr/local/bin/mcp-raker
 COPY --from=tunnel_vendor /tmp/tunnel-client /opt/moonraker-mcp/vendor/tunnel-client
 # Ship reproducible dependency deltas and exact pinned upstream commit references.
@@ -76,7 +77,7 @@ COPY tunnel_autosetup.py /opt/moonraker-mcp/tunnel_autosetup.py
 COPY licenses/ /usr/share/doc/moonraker-mcp/licenses/
 # Bundle human-readable attribution/source-access guidance with the image.
 COPY THIRD_PARTY_NOTICES_EN_ES.md THIRD_PARTY_SOURCE_ACCESS_EN_ES.md /usr/share/doc/moonraker-mcp/
-COPY gateway.py tool_policy.py moonraker_files.py moonraker_staging.py moonraker_chunk_staging.py staging_housekeeper.py moonraker_upload.py moonraker_spoolman.py moonraker_snapshot.py moonraker_print_control.py moonraker_status.py read_only_allowlist.json /opt/moonraker-mcp/
+COPY gateway.py tool_policy.py moonraker_files.py moonraker_staging.py moonraker_chunk_staging.py staging_housekeeper.py moonraker_upload.py moonraker_spoolman.py moonraker_snapshot.py moonraker_print_control.py print_operation_journal.py moonraker_status.py read_only_allowlist.json /opt/moonraker-mcp/
 RUN chmod 755 /run.sh && mkdir -p /data && chown 65534:65534 /data
 # HA Supervisor keeps /data/options.json readable only by root. The small
 # launcher reads options as root and drops privileges for network services.

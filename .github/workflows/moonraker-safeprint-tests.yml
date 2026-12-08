@@ -27,3 +27,15 @@ jobs:
       - name: Run offline unit tests (no printer access)
         working-directory: moonraker_mcp_safeprint_beta
         run: python -m unittest discover -v -p "test_*.py"
+
+  runtime-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build actual add-on image (amd64)
+        run: docker build --platform linux/amd64 -t safeprint-beta-test moonraker_mcp_safeprint_beta
+      - name: Verify SQLite and gateway module in packaged runtime
+        run: |
+          docker run --rm --network none --user 65534:65534 --entrypoint python3 safeprint-beta-test -c 'import sys, sqlite3, tempfile, uuid; sys.path.insert(0, "/opt/moonraker-mcp"); import gateway; from print_operation_journal import OperationJournal; d=tempfile.TemporaryDirectory(); j=OperationJournal(d.name+"/operations.sqlite3"); i=str(uuid.uuid4()); assert j.reserve(i,"test")== (True,None); assert j.reserve(i,"test")== (False,None); assert all("operation_id" in v["inputSchema"]["required"] for v in gateway.LOCAL_PRINT_WRITE_TOOLS.values())'
+      - name: Validate packaged launcher syntax
+        run: docker run --rm --network none --entrypoint /bin/sh safeprint-beta-test -n /run.sh
