@@ -73,10 +73,9 @@ def render_page(status, message="", revealed=None, *, lang="en", view="credentia
         return ("<form method='post' action='./'>" + hidden
                 + "<input type='hidden' name='action' value='" + action + "'>"
                 + fields + "<button type='submit'>" + e(label) + "</button></form>")
-    def state(flag):
-        return "<span class='status " + ("ok" if flag else "muted") + "'>" + t("Saved", "Guardado") if flag else "<span class='status muted'>" + t("Not configured", "Sin configurar")
     def saved(flag):
-        return state(flag) + "</span>"
+        return ("<span class='status " + ("ok" if flag else "muted") + "'>"
+                + (t("Saved", "Guardado") if flag else t("Not configured", "Sin configurar")) + "</span>")
     def section(title, content):
         return "<section><h2>" + e(title) + "</h2>" + content + "</section>"
     def link(page, language, title, active=False):
@@ -216,9 +215,11 @@ class Handler(BaseHTTPRequestHandler):
         replacement = data.get("replace") == ["yes"]
         try:
             if action == ["reveal_tunnel"]:
-                revealed = ("Saved tunnel runtime key", saved_tunnel(base))
+                view = "credentials"
+                revealed = ("Clave de ejecución guardada" if lang == "es" else "Saved tunnel runtime key", saved_tunnel(base))
             elif action == ["reveal_bearer"]:
-                revealed = ("Saved remote Bearer token", saved_bearer(DATA))
+                view = "credentials"
+                revealed = ("Token Bearer guardado" if lang == "es" else "Saved remote Bearer token", saved_bearer(DATA))
             elif action == ["save_tunnel_key"]:
                 if status["tunnel_enabled"]:
                     message = "Disable the tunnel and restart before renewing the key."
@@ -244,6 +245,24 @@ class Handler(BaseHTTPRequestHandler):
             message = "Credential unavailable or unsafe credential path."
         if action == ["check_couchdb"] and couchdb is None:
             couchdb = "failed"
+        if lang == "es" and message:
+            if action == ["check_couchdb"]:
+                message = ("CouchDB accesible; replicación no verificada." if couchdb == "verified"
+                           else "No se pudo verificar CouchDB. Comprueba los ajustes, permisos, red y certificado TLS. Para más detalles, ejecuta el diagnóstico en inglés.")
+            else:
+                translations = {
+                    "Disable the tunnel and restart before renewing the key.": "Desactiva el túnel y reinicia antes de renovar la clave.",
+                    "Disable LiveSync and restart before replacing its settings.": "Desactiva LiveSync y reinicia antes de sustituir sus ajustes.",
+                    "Credential unavailable or unsafe credential path.": "Credencial no disponible o ruta no segura.",
+                    "Tunnel runtime key stored privately. Add a verified official client executable and Tunnel ID before enabling the tunnel.": "Clave guardada de forma privada. Verifica el cliente oficial y el ID antes de activar el túnel.",
+                    "Settings file stored securely. Verify compatibility and CouchDB before enabling LiveSync.": "Ajustes guardados de forma segura. Verifica compatibilidad y CouchDB antes de activar LiveSync.",
+                    "Confirm replacement of the existing LiveSync settings": "Confirma la sustitución de los ajustes LiveSync existentes.",
+                    "Changing database, encryption or replication settings requires a separate migration": "Cambiar la base, cifrado o parámetros de replicación requiere una migración independiente.",
+                    "Invalid tunnel key size or format": "Tamaño o formato de clave no válido.",
+                    "Runtime key already exists or credential path is unsafe": "La clave ya existe o la ruta no es segura.",
+                    "Invalid JSON settings": "JSON de ajustes no válido.",
+                }
+                message = translations.get(message, "No se pudo completar la operación. Revisa los datos o consulta los detalles en inglés.")
         content = render_page(collect_status(), message, revealed, lang=lang, view=view, couchdb=couchdb).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
