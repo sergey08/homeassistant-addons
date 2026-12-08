@@ -78,6 +78,18 @@ class CredentialsTests(unittest.TestCase):
         with self.assertRaises(OSError):
             saved_tunnel(self.base)
 
+    def test_running_services_cannot_be_hidden_by_unapplied_options(self):
+        (self.base / "options.json").write_text(json.dumps({
+            "enable_livesync": False, "enable_tunnel": False
+        }))
+        with patch.dict("os.environ", {"OBSIDIAN_RUNNING_LIVESYNC": "1", "OBSIDIAN_RUNNING_TUNNEL": "1"}):
+            status = collect_status(self.base, self.base / "unused")
+        self.assertTrue(status["sync_enabled"])
+        self.assertTrue(status["tunnel_enabled"])
+        page = render_page(status)
+        self.assertNotIn("name='tunnel_key'", page)
+        self.assertNotIn("name='settings'", page)
+
     def test_ingress_peer_not_forwarded_headers(self):
         handler = object.__new__(Handler)
         handler.send_error = lambda code: None
