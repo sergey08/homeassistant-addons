@@ -314,6 +314,12 @@ const chatReads = new Set(['/api/state', '/api/events', '/api/messages', '/api/p
 const chatWrites = new Set(['/api/messages', '/api/account/welcome', '/api/onboarding/profile',
   '/api/onboarding/updates-email', '/api/onboarding/suggestions', '/api/account/model-setup', '/api/account/prepare']);
 
+const browserHandoffStream = '/api/browser-handoff/stream';
+const browserHandoffWrites = new Set([
+  '/api/browser-handoff', '/api/browser-handoff/frame-ack', '/api/browser-handoff/navigate',
+  '/api/browser-handoff/done', '/api/browser-handoff/save-login',
+]);
+
 // Explicit method/path pairs for the pinned upstream UI. Never proxy webhooks.
 // Vault reveal operations retain upstream authorization and require the Ingress write marker.
 const settingsRoutes = [
@@ -396,15 +402,27 @@ const settingsRoutes = [
   ['GET', /^\/api\/trust\/entries\/[^/]+\/steps$/],
 ];
 function settingsAllowed(method, path) {
+  if (method === 'GET' && path === browserHandoffStream) return true;
+  if (method === 'POST' && browserHandoffWrites.has(path)) return true;
   return !/%(?:2f|5c|2e|25)/i.test(path) && settingsRoutes.some(([verb, pattern]) => verb === method && pattern.test(path));
 }
 
 async function serveChat(req, res, port = 4310) {
   const path = req.url.split('?')[0];
-  const events = req.url.split('?')[0] === '/api/events';
+  const events = path === '/api/events';
+  const handoffStream = req.method === 'GET' && path === browserHandoffStream;
+  const handoff = handoffStream || (req.method === 'POST' && browserHandoffWrites.has(path));
   const write = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
   if (!((req.method === 'GET' && chatReads.has(path)) || (req.method === 'POST' && chatWrites.has(path)) || settingsAllowed(req.method, path))) {
     res.writeHead(405).end();
+    return;
+  }
+  // Private handoff frames and input stay in the authenticated HA browser context.
+  if (handoff && (req.headers['x-nod-ingress-request'] !== '1' ||
+      req.headers['sec-fetch-site'] !== 'same-origin' ||
+      (write && !connectorHttpsOrigin(req.headers.origin)))) {
+    res.writeHead(403, {'Content-Type': 'application/json'}).end(
+      JSON.stringify({error: 'Open Nod through Home Assistant over HTTPS to use the browser handoff.'}));
     return;
   }
   // ingress_stream can frame bodyless actions as chunked. Validate EOF before forwarding.
@@ -455,18 +473,20 @@ async function serveChat(req, res, port = 4310) {
   const upstream = http.request({ hostname: '127.0.0.1', port, path: req.url,
     method: req.method, headers }, reply => {
     const type = reply.headers['content-type']?.split(';')[0];
-    // Binary/text exceptions are restricted to the two exact documented routes.
+    // Only the active browser handoff can stream opaque frame bytes.
+    const frames = handoffStream && reply.statusCode === 200 && type === 'application/octet-stream';
     const speechPreview = req.method === 'POST' && path === '/api/speech/preview' &&
       reply.statusCode === 200 && ['audio/mpeg','audio/mp3','audio/wav','audio/x-wav','audio/ogg','audio/webm','audio/mp4','audio/aac','audio/flac'].includes(type);
     const memoryExport = req.method === 'GET' && path === '/api/memory/export' &&
       reply.statusCode === 200 && type === 'text/markdown';
-    if (!(type === 'application/json' || (events && type === 'text/event-stream') || speechPreview || memoryExport || reply.statusCode === 204)) {
+    if (!(type === 'application/json' || (events && type === 'text/event-stream') || frames || speechPreview || memoryExport || reply.statusCode === 204)) {
       reply.resume();
       res.writeHead(502).end();
       return;
     }
     res.writeHead(reply.statusCode, { 'Content-Type': type || 'application/json',
-      'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no',
+      'Cache-Control': frames || events ? 'no-store, no-transform' : 'no-store',
+      'X-Accel-Buffering': 'no',
       ...(memoryExport ? {'Content-Disposition':'attachment; filename="nod-memory.md"'} : {}) });
     res.flushHeaders();
     pipeline(reply, res, () => {});

@@ -1,6 +1,10 @@
 // Disposable CI server only. Publish test files with the upstream artifact service.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readdir, readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { request } from 'node:http';
 
 const reportTitle = 'CI quarterly report';
@@ -84,21 +88,23 @@ async function seedArtifacts() {
 
 if (process.argv[2] === 'seed') await seedArtifacts();
 
-export async function checkArtifacts(page, base, mount) {
-  await page.addInitScript(() => {
-    if (location.href === 'about:srcdoc') {
-      // Intercept the native dialog in headless CI and verify the actual printed frame.
-      window.print = () => {
-        parent.postMessage({ kind: 'nod-ci-printed', heading: document.querySelector('h1')?.textContent }, '*');
-        window.dispatchEvent(new Event('afterprint'));
-      };
-    } else {
-      window.addEventListener('message', (event) => {
-        if (event.source === document.querySelector('iframe[title="Print"]')?.contentWindow &&
-            event.data?.kind === 'nod-ci-printed') window.nodCiPrintHeading = event.data.heading;
-      });
+async function savedPdf(directory) {
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline) {
+    for (const file of await readdir(directory)) {
+      if (!file.endsWith('.pdf')) continue;
+      const path = join(directory, file);
+      const bytes = await readFile(path);
+      if (bytes.subarray(0, 5).toString() === '%PDF-' && bytes.subarray(-32).includes('%%EOF')) {
+        return path;
+      }
     }
-  });
+    await delay(250);
+  }
+  throw new Error('Chromium did not finish saving the PDF');
+}
+
+export async function checkArtifacts(page, base, mount, printDirectory) {
   const result = await page.goto(base + mount + '/artifacts');
   assert.equal(result.status(), 200);
   const library = base + mount + '/api/artifacts';
@@ -167,7 +173,11 @@ export async function checkArtifacts(page, base, mount) {
   await page.getByRole('button', { name: 'Previous file', exact: true }).click();
   await openDownload();
   await page.getByRole('menuitem', { name: 'PDF', exact: true }).click();
-  await page.waitForFunction((expected) => window.nodCiPrintHeading === expected, name);
+  const pdf = await savedPdf(printDirectory);
+  const pdfText = execFileSync('pdftotext', [pdf, '-'], { encoding: 'utf8' });
+  assert.ok(pdfText.includes(name), 'PDF must contain the selected artifact version');
+  assert.ok(!pdfText.includes('Version one content'), 'PDF must exclude the older version');
+  console.log('NOD_ARTIFACT_PDF_SAVED_OK');
   await close();
 
   await card(csvTitle).click();

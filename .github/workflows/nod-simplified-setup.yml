@@ -102,6 +102,9 @@ jobs:
           docker exec -i nod-ci-server node --import tsx --input-type=module - seed < nod_native_preflight/check-artifacts-browser.mjs
           npm install --prefix "$browser_dir" --no-audit --no-fund --save-exact playwright@1.56.1
           "$browser_dir/node_modules/.bin/playwright" install --with-deps chromium
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
           docker run -d --name nod-ci-browser-relay --network nod-ci --ip 172.30.32.2 \
             -p 127.0.0.1:18099:18099 -v "$browser_dir/check-manual-mcp-browser.mjs:/tmp/browser.mjs:ro" \
             --entrypoint node nod-server:candidate /tmp/browser.mjs relay
@@ -110,7 +113,7 @@ jobs:
             if [ "$attempt" -eq 15 ]; then exit 1; fi
             sleep 1
           done
-          node "$browser_dir/check-manual-mcp-browser.mjs"
+          xvfb-run -a node "$browser_dir/check-manual-mcp-browser.mjs"
           docker rm -f nod-ci-browser-relay
           pairing_id=000000000000000000000000000000aa
           printf '{"version":1,"id":"%s","pairings":{"browser":{"enabled":true,"host":"test-nod-browser-preflight","key":"%064d"}}}\n' "$pairing_id" 1 |

@@ -15,6 +15,43 @@ const root=await mkdtemp('/tmp/nod-runtime-check-');
 const workspace=createHaWorkspace({workspaceRoot:join(root,'workspaces')});
 const computer=createContainerBrowserComputer({dataRoot:root,container:'nod-browser-unavailable',timeoutMs:20000});
 assert.equal(workspace.connectedCliAvailable,false);
+// The same Chromium handoff used for a sign-in popup, on CI's isolated network.
+async function checkBrowserHandoff() {
+  const id=randomUUID();
+  const controller=new AbortController();
+  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]);
+  const frames=computer.view(id,signal);
+  const origin=new URL(url).origin;
+  const popup=new URL(origin);
+  popup.port='443';
+  const click=async()=>{
+    for (const event of ['down','up']) {
+      await computer.control(id,{type:'mouse',event,x:0.5,y:0.5,button:'left'},signal);
+    }
+  };
+  const waitForOrigin=async(expected)=>{
+    for (let result=await frames.next(); !result.done; result=await frames.next()) {
+      const frame=result.value;
+      if(frame.origin!==expected)continue;
+      assert.equal(frame.image.subarray(0,2).toString('hex'),'ffd8');
+      return;
+    }
+    throw new Error('Browser handoff did not show origin '+expected);
+  };
+  try {
+    await computer.act(id,{action:'open',url:new URL('/handoff',origin).href},signal);
+    await waitForOrigin(origin);
+    await click();
+    await waitForOrigin(popup.origin);
+    await click();
+    await waitForOrigin(origin);
+    console.log('NOD_RUNTIME_BROWSER_HANDOFF_POPUP_OK');
+  } finally {
+    controller.abort();
+    await frames.return();
+    await computer.close(id);
+  }
+}
 let taskMode=false,openingError;
 let runtime;
 const ids=[];
@@ -128,9 +165,11 @@ try{
     if(openingError)throw openingError;
     assert.equal(result.status,'succeeded');
   }
+  if(ci)await checkBrowserHandoff();
   console.log('NOD_RUNTIME_ADAPTER_TASK_OK');
 }catch(error){
   console.error('NOD_RUNTIME_ADAPTER_TASK_FAILED '+String(error?.code??error?.name??'Error').replace(/[^A-Za-z0-9_]/g,''));
+  if(ci)console.error(error);
   process.exitCode=1;
 }finally{
   for(const id of ids){

@@ -1,6 +1,9 @@
 // Browser regression for the real packaged UI and Ingress; only onboarding is bypassed.
 import assert from 'node:assert/strict';
 import {createServer, request} from 'node:http';
+import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 const mount='/api/hassio_ingress/ci-mcp-browser';
 const endpoint='http://127.0.0.1:11434/mcp';
 const key='ci-only-synthetic-mcp-token';
@@ -18,10 +21,25 @@ if(process.argv[2]==='relay'){
   }).listen(18099,'0.0.0.0');
 }else{
   const {chromium}=await import('playwright');
-  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
-  const page=await browser.newPage({viewport:{width:430,height:900}});
-  const base='http://127.0.0.1:18099';
+  const profile=await mkdtemp(join(tmpdir(),'nod-print-browser-'));
+  const printDirectory=join(profile,'pdf');
+  let browser;
   try{
+    await mkdir(join(profile,'Default'));
+    await mkdir(printDirectory);
+    await writeFile(join(profile,'Default','Preferences'),JSON.stringify({
+      printing:{print_preview_sticky_settings:{appState:JSON.stringify({
+        version:2, selectedDestinationId:'Save as PDF',
+        recentDestinations:[{id:'Save as PDF', origin:'local', account:''}],
+      })}},
+      savefile:{default_directory:printDirectory},
+      download:{default_directory:printDirectory},
+    }));
+    browser=await chromium.launchPersistentContext(profile,{
+      headless:false,args:['--no-sandbox','--kiosk-printing'],viewport:{width:430,height:900},
+    });
+    const page=browser.pages()[0]??await browser.newPage();
+    const base='http://127.0.0.1:18099';
     // Bypass first-run model/email onboarding only; all MCP calls use the actual API.
     let sessionFailure=0;
     let failedSessionReads=0;
@@ -183,6 +201,9 @@ if(process.argv[2]==='relay'){
     }
     console.log('NOD_SCHEDULE_BROWSER_INGRESS_OK');
     const { checkArtifacts } = await import('./check-artifacts-browser.mjs');
-    await checkArtifacts(page, base, mount);
-  }finally{await browser.close();}
+    await checkArtifacts(page, base, mount, printDirectory);
+  }finally{
+    try{await browser?.close();}
+    finally{await rm(profile,{recursive:true,force:true});}
+  }
 }
