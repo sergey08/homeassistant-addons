@@ -4,6 +4,9 @@ Only selected JSON-RPC methods are forwarded. tools/list is filtered and
 tools/call is independently authorized. No unauthenticated upstream access.
 """
 import json
+import hashlib
+import sqlite3
+from print_operation_journal import OperationJournal, OperationError, validate_operation_id
 import hmac
 import os
 import re
@@ -158,6 +161,13 @@ LOCAL_PRINT_WRITE_TOOLS = {
                         "additionalProperties": False},
     },
 }
+for definition in LOCAL_PRINT_WRITE_TOOLS.values():
+    definition["description"] += " Supply a fresh UUID4 operation_id for each newly approved action; reuse the same ID only to recover its result, never to repeat the physical command."
+    definition["inputSchema"]["properties"]["operation_id"] = {"type": "string", "format": "uuid"}
+    definition["inputSchema"]["required"].append("operation_id")
+
+PRINT_JOURNAL = OperationJournal("/data/safe-print-journal/operations.sqlite3")
+
 SAFE_HEADER_VALUE = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 SUPPORTED_PROTOCOL_VERSIONS = frozenset(("2025-03-26", "2025-06-18"))
 ADDON_VERSION = "0.1.5-beta.11"
@@ -317,6 +327,10 @@ def check_message(message, allowed):
             if name in LOCAL_PRINT_WRITE_TOOLS:
                 if any(len(value) > 512 for value in arguments.values()):
                     raise PolicyError("Print control argument too long")
+                try:
+                    validate_operation_id(arguments["operation_id"])
+                except OperationError as exc:
+                    raise PolicyError(str(exc)) from exc
                 expected = "CONFIRM_" + name.rsplit("_", 1)[-1].upper()
                 if arguments["confirmation"] != expected:
                     raise PolicyError("Explicit action confirmation required")
@@ -719,22 +733,39 @@ class Handler(BaseHTTPRequestHandler):
             if method == "tools/call" and message["params"]["name"] in LOCAL_PRINT_WRITE_TOOLS:
                 tool_name = message["params"]["name"]
                 arguments = message["params"].get("arguments", {})
+                operation_id = arguments["operation_id"]
+                fingerprint = hashlib.sha256(json.dumps(
+                    [tool_name, arguments], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
                 try:
-                    result = execute_print_action(
-                        os.environ["MOONRAKER_URL"], os.environ.get("MOONRAKER_API_KEY", ""),
-                        tool_name.rsplit("_", 1)[-1], arguments["confirmation"],
-                        filename=arguments.get("filename"),
-                        expected_filename=arguments.get("expected_filename"))
-                except (PrintControlError, FileAccessError, urllib.error.URLError,
-                        TimeoutError, OSError, ValueError) as exc:
-                    reason = str(exc) if isinstance(exc, PrintControlError) else type(exc).__name__
-                    print(json.dumps({"event": "safeprint_control_failed",
-                                      "action": tool_name.rsplit("_", 1)[-1],
-                                      "reason": reason}, sort_keys=True), flush=True)
-                    if isinstance(exc, PrintControlError) and "outcome unknown" in str(exc):
-                        return self.file_tool_error(message["id"],
-                            "Print control outcome unknown; do not retry automatically; check printer state")
-                    return self.file_tool_error(message["id"], "Print control failed; printer state unverified")
+                    fresh, saved = PRINT_JOURNAL.reserve(operation_id, fingerprint)
+                except (OperationError, sqlite3.Error, OSError, ValueError):
+                    return self.file_tool_error(message["id"], "Operation journal rejected request; no physical action sent")
+                if not fresh:
+                    result = saved if saved is not None else {
+                        "accepted": False, "outcome": "pending_or_unknown",
+                        "note": "Operation already reserved. Check printer state; do not retry with a new identifier."}
+                    result = dict(result, replayed=True)
+                else:
+                    try:
+                        result = execute_print_action(
+                            os.environ["MOONRAKER_URL"], os.environ.get("MOONRAKER_API_KEY", ""),
+                            tool_name.rsplit("_", 1)[-1], arguments["confirmation"],
+                            filename=arguments.get("filename"),
+                            expected_filename=arguments.get("expected_filename"))
+                    except (PrintControlError, FileAccessError, urllib.error.URLError,
+                            TimeoutError, OSError, ValueError) as exc:
+                        reason = str(exc) if isinstance(exc, PrintControlError) else type(exc).__name__
+                        print(json.dumps({"event": "safeprint_control_failed",
+                                          "action": tool_name.rsplit("_", 1)[-1],
+                                          "reason": reason}, sort_keys=True), flush=True)
+                        result = {"accepted": False, "outcome": "unconfirmed",
+                                  "note": "Check printer state; do not retry automatically."}
+                    try:
+                        PRINT_JOURNAL.finish(operation_id, result)
+                    except (sqlite3.Error, OSError, ValueError):
+                        result = {"accepted": False, "outcome": "pending_or_unknown",
+                                  "note": "Result not persisted; check printer state. Do not retry."}
+                    result = dict(result, replayed=False)
                 tool_result = {"content": [{"type": "text",
                                            "text": json.dumps(result, ensure_ascii=False)}],
                                "isError": False}
