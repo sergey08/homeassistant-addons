@@ -59,6 +59,23 @@ if [ "$MCP_WRITE_ENABLED" = "true" ] &&
   chown 65534:65534 "$STAGING_DIR"
   chmod 700 "$STAGING_DIR"
 fi
+# Private persistent journal, only for enabled physical control profiles.
+if printf '%s' "$MCP_ALLOWED_PROFILES" | jq -e 'any(.[]; startswith("print_"))' >/dev/null; then
+  JOURNAL_DIR=/data/safe-print-journal
+  if [ -L "$JOURNAL_DIR" ]; then
+    echo "Unsafe print journal directory" >&2
+    exit 1
+  fi
+  if [ ! -e "$JOURNAL_DIR" ]; then
+    (umask 077; mkdir "$JOURNAL_DIR")
+  fi
+  if [ ! -d "$JOURNAL_DIR" ] || [ -L "$JOURNAL_DIR" ]; then
+    echo "Unsafe print journal directory" >&2
+    exit 1
+  fi
+  chown 65534:65534 "$JOURNAL_DIR"
+  chmod 700 "$JOURNAL_DIR"
+fi
 export MCP_HTTP_HOST=127.0.0.1
 export MCP_HTTP_PORT=8766
 export MOONRAKER_ENABLE_ADMIN=false
