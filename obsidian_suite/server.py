@@ -7,6 +7,7 @@ import threading
 import fcntl
 from contextlib import contextmanager
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 
 ROOT = Path("/vault").resolve()
 TRASH = Path("/trash").resolve()
@@ -52,7 +53,9 @@ def note_path(name: str, must_exist: bool = False) -> Path:
     return dest
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False,
+))
 def list_notes() -> list[str]:
     """List Markdown notes in the Obsidian vault."""
     return sorted(
@@ -63,7 +66,9 @@ def list_notes() -> list[str]:
     )
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False,
+))
 def search_notes(text: str, max_results: int = 30) -> list[dict]:
     """Search note contents and return matching line excerpts."""
     if not text or len(text) > 200:
@@ -79,13 +84,17 @@ def search_notes(text: str, max_results: int = 30) -> list[dict]:
     return found
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False,
+))
 def read_note(name: str) -> str:
     """Read the complete contents of a Markdown note."""
     return note_path(name, True).read_text(encoding="utf-8")
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False,
+))
 def read_note_with_revision(name: str) -> dict:
     """Read a note with its SHA-256 revision. Pass sha256 as expected_sha256 when editing."""
     with vault_write_lock():
@@ -94,7 +103,9 @@ def read_note_with_revision(name: str) -> dict:
                 "sha256": hashlib.sha256(content).hexdigest()}
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False,
+))
 def note_revision(name: str) -> str:
     """Return SHA-256 of a note for safe optimistic updates."""
     return hashlib.sha256(note_path(name, True).read_bytes()).hexdigest()
@@ -107,7 +118,9 @@ def check_revision(path: Path, expected_sha256: str) -> None:
         raise RuntimeError("Note changed since it was read; refusing modification")
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False,
+))
 def write_note(name: str, content: str, overwrite: bool = False, expected_sha256: str = "") -> str:
     """Create a Markdown note. Replacing an existing note requires overwrite=True."""
     with vault_write_lock():
@@ -137,7 +150,9 @@ def write_note(name: str, content: str, overwrite: bool = False, expected_sha256
         return f"Saved: {name}"
     
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False,
+))
 def append_note(name: str, content: str, expected_sha256: str = "") -> str:
     """Append content to an existing Markdown note."""
     with vault_write_lock():
@@ -148,7 +163,9 @@ def append_note(name: str, content: str, expected_sha256: str = "") -> str:
         return f"Updated: {name}"
     
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False,
+))
 def rename_note(source: str, destination: str, expected_sha256: str = "") -> str:
     """Move or rename a note without overwriting an existing destination."""
     with vault_write_lock():
@@ -161,7 +178,9 @@ def rename_note(source: str, destination: str, expected_sha256: str = "") -> str
         return f"Moved: {source} -> {destination}"
     
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False,
+))
 def delete_note(name: str, expected_sha256: str = "") -> str:
     """Move a note to private recoverable trash instead of permanently deleting it."""
     with vault_write_lock():
