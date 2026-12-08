@@ -1,5 +1,12 @@
 # Moonraker MCP Safe Print BETA — Changelog
 
+## 0.1.5-beta.10
+
+- Record POST and readback elapsed times, exception types and bounded observed states without credentials or filenames.
+- Align MCP server version metadata with the beta package.
+- No changes to physical action retries or timeout budgets. Diagnostic release; RESUME acknowledgement remains unresolved.
+- Diagnóstico de latencia y estados sin datos sensibles; no se repiten órdenes físicas.
+
 ## 0.1.5-beta.9
 
 - After a lost RESUME response, observe matching filename and state with up to four read-only queries within a nominal three-second observation budget; never start a new query after the deadline.
