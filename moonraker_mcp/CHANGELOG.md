@@ -1,17 +1,27 @@
-# Moonraker MCP — 0.2.0 candidate
-
-## English
-Integrate Safe Print with opt-in print controls, UUID4 journal, read-only operation status and staged G-code upload. RESUME acknowledgement may time out; never retry automatically.
-
-## Español
-Integra Safe Print con controles opcionales, registro UUID4, consulta de operaciones y subida de G-code por etapas. RESUME puede agotar la espera; nunca repetir automáticamente.
-
 # Moonraker MCP — Changelog / Historial de cambios
 
 Updates are described in English first and then in Spanish.
 Las actualizaciones se describen primero en inglés y después en español.
 
 ---
+
+## 0.2.0 — Candidate
+
+### English
+
+- Integrates Safe Print into the original Moonraker MCP add-on, preserving the stable slug and read-only defaults.
+- Adds individually enabled print controls, persistent UUID4 operation tracking and read-only status lookup. The same UUID cannot replay a physical command; different UUIDs are not deduplicated.
+- Adds staged G-code upload with integrity verification; upload never starts printing.
+- RESUME acknowledgement may time out even when the printer resumes. Never automatically retry; inspect current state separately from the original result.
+- Existing stable users upgrade in place. Beta storage is separate and requires a controlled migration; never run two apps using the same tunnel.
+
+### Español
+
+- Integra Safe Print en el complemento Moonraker MCP original, conservando el identificador estable y la lectura por defecto.
+- Añade controles de impresión con permisos individuales, registro persistente UUID4 y consulta de operaciones de solo lectura. El mismo UUID no repite una orden física; UUID distintos no se deduplican.
+- Añade subida de G-code por etapas con verificación de integridad; subir no inicia una impresión.
+- RESUME puede agotar la espera aunque la impresora se reanude. Nunca repetir automáticamente; consultar el estado por separado del resultado original.
+- Los usuarios de la estable actualizan sin desinstalar. La beta tiene almacenamiento separado y requiere migración controlada; nunca ejecutar dos aplicaciones con el mismo túnel.
 
 ## 0.1.4 — 2026-11-11
 
