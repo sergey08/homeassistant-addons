@@ -25,6 +25,10 @@ It reuses files in Home Assistant's persistent `/app_configs/obsidian_bridge` di
 
 **Gestión de credenciales de la futura 0.2.7:** abre la interfaz web de la aplicación, reservada a administradores, para comprobar si la clave del túnel y el token Bearer están guardados, consultarlos de forma explícita y copiarlos. Para renovar la clave del túnel o los ajustes LiveSync, desactiva primero el servicio correspondiente y reinicia. La sustitución de LiveSync exige confirmación, conservar la misma base y parámetros de replicación y superar una comprobación de metadatos de CouchDB. Cambia el Bearer en Configuración nativa y reinicia; Ingress no modifica las opciones de Supervisor.
 
+**Upcoming 0.2.7 Web UI:** the administrator-only Ingress interface separates Credentials from Diagnostics, with English and Spanish navigation. Diagnostics checks the active vault, private and optional remote TCP listeners, LiveSync and tunnel process state, and optionally CouchDB metadata. Local process/listener status is not proof of remote connectivity or replication.
+
+**Interfaz web de la futura 0.2.7:** Ingress, reservado a administradores, separa Credenciales de Diagnóstico con navegación en inglés y español. El diagnóstico comprueba la bóveda activa, los servidores TCP privado y remoto opcional, el estado de los procesos LiveSync y túnel y, a petición, los metadatos de CouchDB. El estado local no demuestra conectividad externa ni replicación.
+
 ## Recommended companion add-on
 
 If you need a local CouchDB backend in Home Assistant, we recommend **[Obsidian Sync Server SSL by alexbelgium](https://github.com/alexbelgium/hassio-addons/tree/master/obsidian_syncserver_ssl)**. Install it separately from [alexbelgium's add-on repository](https://github.com/alexbelgium/hassio-addons), configure CouchDB credentials and trusted HTTPS certificates, then connect the Self-hosted LiveSync plugin in Obsidian. This does not automatically prepare the local MCP vault or the OpenAI tunnel. See the [full requirements and setup guide](DOCS.md#recommended-home-assistant-obsidian-server).
