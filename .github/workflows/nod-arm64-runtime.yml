@@ -213,8 +213,8 @@ jobs:
           import yaml
           for role in ('native','browser','workspace'):
               app = yaml.safe_load(open(f'nod_{role}_preflight/config.yaml'))
-              assert app['version'] == '1.4.0-beta.1'
-              assert app['stage'] == 'experimental'
+              assert app['version'] == '1.4.0'
+              assert app['stage'] == 'stable'
               assert set(app['arch']) == {'amd64','aarch64'}
           PY
       - name: Build and verify all images before pushing
@@ -223,16 +223,16 @@ jobs:
           for role in server browser workspace; do
             dir="$role"
             if [[ "$role" == server ]]; then dir=native; fi
-            image="ghcr.io/sergey08/nod-$role-${{ matrix.arch }}:1.4.0-beta.1"
+            image="ghcr.io/sergey08/nod-$role-${{ matrix.arch }}:1.4.0"
             docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" "nod_${dir}_preflight"
             test "$(docker image inspect -f '{{.Architecture}}' "$image")" = '${{ matrix.platform }}'
           done
-      - name: Push experimental images
+      - name: Push stable candidate images
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           for role in server browser workspace; do
-            docker push "ghcr.io/sergey08/nod-$role-${{ matrix.arch }}:1.4.0-beta.1"
+            docker push "ghcr.io/sergey08/nod-$role-${{ matrix.arch }}:1.4.0"
           done
