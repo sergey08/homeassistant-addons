@@ -252,10 +252,13 @@ async function serveMultipart(req, res, port = 4310) {
   upstream.end();
 }
 
-const uiPages = new Set(['/', '/artifacts']);
+const uiPages = new Set(['/', '/artifacts', '/apps', '/channels', '/tasks', '/settings/skills']);
+function isUiPage(path) {
+  return uiPages.has(path) || /^\/bot\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(path);
+}
 const uiFiles = new Set(['/theme-init.js', '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png']);
 function isPanelRead(path) {
-  return uiPages.has(path) || uiFiles.has(path) || isBundleAsset(path) || isBundledLogo(path) || isAppIcon(path) || path === '/api/session';
+  return isUiPage(path) || uiFiles.has(path) || isBundleAsset(path) || isBundledLogo(path) || isAppIcon(path) || path === '/api/session';
 }
 
 function servePanelRead(req, res, port = 4310) {
@@ -263,7 +266,7 @@ function servePanelRead(req, res, port = 4310) {
     res.writeHead(404).end();
     return;
   }
-  const page = uiPages.has(req.url);
+  const page = isUiPage(req.url);
   const upstream = http.request({
     hostname: '127.0.0.1', port, path: page ? '/' : req.url, method: req.method,
     headers: { Host: upstreamHost, 'Accept-Encoding': 'identity',
@@ -323,6 +326,19 @@ const browserHandoffWrites = new Set([
 // Explicit method/path pairs for the pinned upstream UI. Never proxy webhooks.
 // Vault reveal operations retain upstream authorization and require the Ingress write marker.
 const settingsRoutes = [
+  ['GET', /^\/api\/memory\/added-skills\/local$/],
+  ['POST', /^\/api\/memory\/added-skills(?:\/preview)?$/],
+  ['POST', /^\/api\/bots$/],
+  ['PATCH', /^\/api\/bots\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/],
+  ['DELETE', /^\/api\/bots\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/],
+  ['GET', /^\/api\/bots\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/messages$/],
+  ['GET', /^\/api\/memory\/skills\/[a-z0-9]+(?:-[a-z0-9]+)*\/history$/],
+  ['POST', /^\/api\/memory\/skills\/[a-z0-9]+(?:-[a-z0-9]+)*\/restore$/],
+  ['POST', /^\/api\/memory\/skills$/],
+  ['POST', /^\/api\/memory\/skill-archive\/restore$/],
+  ['POST', /^\/api\/memory\/skill-archive\/forget$/],
+  ['DELETE', /^\/api\/memory\/added-skills\/[a-z0-9]+(?:-[a-z0-9]+)*$/],
+  ['POST', /^\/api\/memory\/added-skills\/[a-z0-9]+(?:-[a-z0-9]+)*\/confirm$/],
   // Phone delivery offer: only the upstream choice endpoint, not arbitrary channel APIs.
   ['POST', /^\/api\/phone-offer$/],
   // Feedback preview is local. External delivery remains an explicit upstream
@@ -536,8 +552,11 @@ const server = http.createServer((req, res) => {
     res.writeHead(405, {Allow: 'GET, HEAD'}).end();
     return;
   }
+  // Vite resolves relative bundle URLs against the nested page on hard reload.
+  const nested = req.url.replace(/^\/(?:settings|bot)\//, '/');
+  if (uiFiles.has(nested) || isBundleAsset(nested)) req.url = nested;
   if (isPanelRead(req.url)) {
-    if (uiPages.has(req.url)) {
+    if (isUiPage(req.url)) {
       // Allow only the fixed upstream print script in the sandboxed PDF preview.
       res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'sha256-/3mccPpr3ECzJVq0LVFc97jGg/WaogTIZFifsLO/5ME='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
     }

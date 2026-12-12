@@ -1,5 +1,5 @@
 name: "Nod Server"
-version: "1.4.0"
+version: "1.5.0-beta.1"
 slug: "nod_native_preflight"
 image: "ghcr.io/sergey08/nod-server-{arch}"
 description: "Nod server for Home Assistant with Ingress and persistent storage"
@@ -11,9 +11,10 @@ startup: application
 boot: manual
 init: false
 stdin: true
-stage: stable
+stage: experimental
 breaking_versions:
   - "1.3.0"
+  - "1.5.0-beta.1"
 
 ingress: true
 ingress_stream: true

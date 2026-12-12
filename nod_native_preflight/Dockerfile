@@ -1,13 +1,16 @@
-FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS build
+FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS voice-test-build
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-RUN git init && git remote add origin https://github.com/n8n-io/nod.git && git fetch --depth=1 origin 3f8fcd767b60b8e60f6247f053eb1b2dbf6b85fd && git checkout --detach FETCH_HEAD && test "$(git rev-parse HEAD)" = 3f8fcd767b60b8e60f6247f053eb1b2dbf6b85fd
+RUN git init && git remote add origin https://github.com/n8n-io/nod.git && git fetch --depth=1 origin e4e871457210910bbc1ef744b09c4a2ec7c05f13 && git checkout --detach FETCH_HEAD && test "$(git rev-parse HEAD)" = e4e871457210910bbc1ef744b09c4a2ec7c05f13
 COPY extract-workspace.mjs /tmp/extract-workspace.mjs
 RUN node /tmp/extract-workspace.mjs /app /app/workspace-programs
 COPY workspace-runtime.mjs workspace-launcher.mjs workspace-command-client.mjs /app/
 COPY patch-embedded-ui.mjs patch-browser-launcher.mjs patch-browser-exposure.mjs patch-workspace-runtime.mjs request-uuid.mjs /tmp/
 RUN node /tmp/patch-embedded-ui.mjs && node /tmp/patch-browser-launcher.mjs && node /tmp/patch-browser-exposure.mjs && node /tmp/patch-workspace-runtime.mjs
-RUN corepack enable && pnpm install --frozen-lockfile && pnpm exec vite build --base=./ && pnpm prune --prod && pnpm store prune
+RUN corepack enable && pnpm install --frozen-lockfile && pnpm exec vite build --base=./
+
+FROM voice-test-build AS build
+RUN pnpm prune --prod && pnpm store prune
 
 FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS node
 FROM docker:29.8.2-cli@sha256:35cfcf893c20f2931f4909151b5407aaaeab711277de7ce8b8f521f095d54c32 AS docker

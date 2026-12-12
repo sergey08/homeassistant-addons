@@ -202,7 +202,7 @@ for (const [file, module, replacements] of logoPatches) {
  // Use the same secure UUID generator for all request and UI identifiers on HTTP.
 writeFileSync('/app/src/web/lib/request-uuid.mjs', readFileSync('/tmp/request-uuid.mjs'));
 const uuidSites = [
-  ['app.tsx', './lib/request-uuid.mjs', 1],
+  ['app.tsx', './lib/request-uuid.mjs', 2],
   ['lib/print.ts', './request-uuid.mjs', 1],
   ['pages/chat.tsx', '../lib/request-uuid.mjs', 2],
   ['pages/schedule.tsx', '../lib/request-uuid.mjs', 1],
@@ -224,7 +224,7 @@ const attachmentPath = '/app/src/web/lib/attachment-url.ts';
 writeFileSync(attachmentPath, "import { panelPath } from './panel-path.js';\n" + readFileSync(attachmentPath, 'utf8') +
   "\nexport function artifactRequestUrl(url: string, current = typeof window === 'undefined' ? '/' : window.location.pathname) { return ownedArtifactUrl(url) ? panelPath(url, current) : url; }\n");
 const artifactSites = [
-  ['components/message.tsx', [["href={link.kind === 'external' ? href : link.href}", "href={link.kind === 'artifact' ? artifactRequestUrl(link.href) : link.kind === 'external' ? href : link.href}"], ['<img src={src} alt={alt', '<img src={artifactRequestUrl(src)} alt={alt']]],
+  ['components/message.tsx', [["<a href={link.href} {...anchor}>", "<a href={link.kind === 'artifact' ? artifactRequestUrl(link.href) : link.href} {...anchor}>"], ['<img src={src} alt={alt', '<img src={artifactRequestUrl(src)} alt={alt']]],
   ['pages/prepared.tsx', [['href={link.href}', "href={link.kind === 'artifact' ? artifactRequestUrl(link.href) : link.href}"]]],
   ['components/file-actions.tsx', [
     ["href={artifact.url}", "href={artifactRequestUrl(artifact.url)}"],
@@ -266,7 +266,7 @@ for (const route of ['/api/artifacts/:id/metadata', '/api/artifacts/:id']) {
 // Never intercept the public OAuth callback or require headers on direct downloads.
 const settingsGuardAnchor = "  app.addHook('preValidation', async (request) => {\n    validateRequestText([request.body, request.query, request.params]);\n  });";
 if (artifactSource.split(settingsGuardAnchor).length !== 2) throw Error('Unexpected upstream request validation hook');
-artifactSource = artifactSource.replace(settingsGuardAnchor, () => settingsGuardAnchor + "\n" + "  const accountScopedSettings = new Set([\"/api/browser-handoff\",\"/api/browser-handoff/stream\",\"/api/browser-handoff/frame-ack\",\"/api/browser-handoff/navigate\",\"/api/browser-handoff/done\",\"/api/browser-handoff/save-login\",\"/api/artifacts\",\"/api/artifacts/:id/versions\",\"/api/artifacts/:id\",\"/api/models\",\"/api/models/keys\",\"/api/models/azure\",\"/api/models/endpoints\",\"/api/models/selection\",\"/api/models/backups\",\"/api/models/routes\",\"/api/models/connections/:id\",\"/api/models/connections/:id/refresh\",\"/api/models/oauth\",\"/api/models/oauth/status/:attempt\",\"/api/models/oauth/:attempt\",\"/api/models/oauth/complete\",\"/api/memory\",\"/api/memory/export\",\"/api/memory/notes\",\"/api/memory/import\",\"/api/memory/notes/:area/:slug\",\"/api/memory/notes/:area/:slug/archive\",\"/api/memory/archive/restore\",\"/api/memory/archive/forget\",\"/api/memory/skills/:name\",\"/api/speech\",\"/api/speech/voices/refresh\",\"/api/speech/prepare\",\"/api/speech/preview\",\"/api/preferences\",\"/api/computer-use\",\"/api/conversation/restart-context\",\"/api/apps/mcp\",\"/api/apps/mcp/:service\",\"/api/apps/discovery/:id\",\"/api/apps/discovery/:id/complete\",\"/api/apps/discovery/:id/authorize\",\"/api/interactions/:id/select\",\"/api/interactions/:id/dismiss\",\"/api/messages/:id/dismiss\",\"/api/phone-offer\",\"/api/messages/audio\",\"/api/uploads\",\"/api/uploads/renew\",\"/api/thread/stop\",\"/api/feedback/context\",\"/api/feedback/report\",\"/api/feedback\",\"/api/feedback/drafts/:id\",\"/api/feedback/drafts/:id/send\",\"/api/feedback/:id\",\"/api/feedback/:id/retry\"]);\n  app.addHook('preValidation', async (request, reply) => {\n    const expected = request.headers['x-nod-account'];\n    if (expected !== undefined && expected !== ownerId && accountScopedSettings.has(request.routeOptions.url ?? '')) {\n      return reply.code(401).send({ error: 'Sign in to continue.' });\n    }\n  });\n");
+artifactSource = artifactSource.replace(settingsGuardAnchor, () => settingsGuardAnchor + "\n" + "  const accountScopedSettings = new Set([\"/api/memory/added-skills/local\",\"/api/memory/added-skills/preview\",\"/api/memory/added-skills\",\"/api/bots\",\"/api/bots/:id\",\"/api/bots/:id/messages\",\"/api/memory/skills/:name/history\",\"/api/memory/skills/:name/restore\",\"/api/memory/skills\",\"/api/memory/skill-archive/restore\",\"/api/memory/skill-archive/forget\",\"/api/memory/added-skills/:name\",\"/api/memory/added-skills/:name/confirm\",\"/api/browser-handoff\",\"/api/browser-handoff/stream\",\"/api/browser-handoff/frame-ack\",\"/api/browser-handoff/navigate\",\"/api/browser-handoff/done\",\"/api/browser-handoff/save-login\",\"/api/artifacts\",\"/api/artifacts/:id/versions\",\"/api/artifacts/:id\",\"/api/models\",\"/api/models/keys\",\"/api/models/azure\",\"/api/models/endpoints\",\"/api/models/selection\",\"/api/models/backups\",\"/api/models/routes\",\"/api/models/connections/:id\",\"/api/models/connections/:id/refresh\",\"/api/models/oauth\",\"/api/models/oauth/status/:attempt\",\"/api/models/oauth/:attempt\",\"/api/models/oauth/complete\",\"/api/memory\",\"/api/memory/export\",\"/api/memory/notes\",\"/api/memory/import\",\"/api/memory/notes/:area/:slug\",\"/api/memory/notes/:area/:slug/archive\",\"/api/memory/archive/restore\",\"/api/memory/archive/forget\",\"/api/memory/skills/:name\",\"/api/speech\",\"/api/speech/voices/refresh\",\"/api/speech/prepare\",\"/api/speech/preview\",\"/api/preferences\",\"/api/computer-use\",\"/api/conversation/restart-context\",\"/api/apps/mcp\",\"/api/apps/mcp/:service\",\"/api/apps/discovery/:id\",\"/api/apps/discovery/:id/complete\",\"/api/apps/discovery/:id/authorize\",\"/api/interactions/:id/select\",\"/api/interactions/:id/dismiss\",\"/api/messages/:id/dismiss\",\"/api/phone-offer\",\"/api/messages/audio\",\"/api/uploads\",\"/api/uploads/renew\",\"/api/thread/stop\",\"/api/feedback/context\",\"/api/feedback/report\",\"/api/feedback\",\"/api/feedback/drafts/:id\",\"/api/feedback/drafts/:id/send\",\"/api/feedback/:id\",\"/api/feedback/:id/retry\"]);\n  app.addHook('preValidation', async (request, reply) => {\n    const expected = request.headers['x-nod-account'];\n    if (expected !== undefined && expected !== ownerId && accountScopedSettings.has(request.routeOptions.url ?? '')) {\n      return reply.code(401).send({ error: 'Sign in to continue.' });\n    }\n  });\n");
 writeFileSync(artifactServer, artifactSource);
 
  // Hosted broker connection links must retain the canonical URL for hashing/polling.
@@ -407,3 +407,20 @@ dialog = dialog.replace(actionsAnchor, () =>
 dialog=dialog.replace("import { useEffect, useRef, type ComponentProps } from 'react';","import { useEffect, useRef, useState, type ComponentProps } from 'react';");
 dialog=dialog.replace("import { connectorNavigationUrl } from '../lib/connection-url';","import { connectorNavigationUrl, setupLinkHash } from '../lib/connection-url';\nimport { post } from '../lib/api';");
 writeFileSync(dialogFile,dialog);
+
+// Retain the HA schedule shortcut in the upstream bot sidebar and preserve
+// the panel mount for modified clicks and copied links.
+{
+  const path = '/app/src/web/components/bots.tsx';
+  let source = readFileSync(path, 'utf8');
+  for (const [before, after] of [
+    ["const sidebarFootPaths = new Set(['/apps', '/channels', '/artifacts']);", "const sidebarFootPaths = new Set(['/apps', '/channels', '/artifacts', '/tasks']);"],
+    ['href="/"', "href={panelPath('/')}"],
+    ['href={botPath(bot.id)}', 'href={panelPath(botPath(bot.id))}'],
+    ['href={item.path}', 'href={panelPath(item.path)}'],
+  ]) {
+    if (source.split(before).length !== 2) throw Error('Unexpected bot sidebar anchor: ' + before);
+    source = source.replace(before, after);
+  }
+  writeFileSync(path, "import { panelPath } from '../lib/panel-path.js';\n" + source);
+}

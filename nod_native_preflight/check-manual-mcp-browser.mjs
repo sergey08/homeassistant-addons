@@ -42,8 +42,13 @@ if(process.argv[2]==='relay'){
     const base='http://127.0.0.1:18099';
     // Bypass first-run model/email onboarding only; all MCP calls use the actual API.
     let sessionFailure=0;
+    let introSeen=false;
     let failedSessionReads=0;
     let tokenPosts=0;
+    const pageErrors=[];
+    page.on('pageerror',error=>pageErrors.push(error.message.slice(0,200)));
+    let lastSessionStatus;
+    let successfulSessionReads=0;
     page.on('request',req=>{
       if(req.method()==='POST'&&new URL(req.url()).pathname===mount+'/api/access')tokenPosts++;
     });
@@ -54,6 +59,21 @@ if(process.argv[2]==='relay'){
         return;
       }
       const response=await route.fetch();
+      lastSessionStatus=response.status();
+      if(response.ok())successfulSessionReads++;
+      const session=await response.json();
+      if(session.settings){
+        session.settings.onboardingCompleted=true;
+        introSeen=session.settings.botsIntroSeen===true;
+      }
+      await route.fulfill({response,json:session});
+    });
+    // The account PATCH returns a fresh session too. Apply only the same
+    // synthetic onboarding flag; botsIntroSeen must come from the server.
+    await page.route('**/api/account',async route=>{
+      if(route.request().method()!=='PATCH')return route.continue();
+      const response=await route.fetch();
+      if(!response.ok())return route.fulfill({response});
       const session=await response.json();
       if(session.settings)session.settings.onboardingCompleted=true;
       await route.fulfill({response,json:session});
@@ -61,7 +81,18 @@ if(process.argv[2]==='relay'){
     await page.addInitScript(prefix=>{
       if(location.pathname===prefix+'/')history.replaceState(null,'',prefix+'/apps');
     },mount);
+    const initial=page.waitForResponse(r=>new URL(r.url()).pathname===mount+'/api/session');
     await page.goto(base+mount+'/');
+    await initial;
+    // A fresh account gets the upstream bot introduction once state loads.
+    if(!introSeen){
+      const later=page.getByRole('dialog').getByRole('button',{name:'Maybe later',exact:true});
+      await later.waitFor({timeout:30000});
+      const saved=page.waitForResponse(r=>r.request().method()==='PATCH'&&new URL(r.url()).pathname===mount+'/api/account');
+      await later.click();
+      assert.ok((await saved).ok(),'persist bot introduction dismissal');
+      await later.waitFor({state:'hidden'});
+    }
     const open=page.getByRole('button',{name:'Connect MCP',exact:true});
     await open.waitFor({timeout:30000});
     // Simulate Supervisor returning 401 while the HA parent renews Ingress.
@@ -75,7 +106,22 @@ if(process.argv[2]==='relay'){
     assert.equal(await open.isVisible(),false);
     await page.waitForFunction(()=>!!document.querySelector('[data-nod-ingress-reconnect="true"]'));
     sessionFailure=0;
-    await open.waitFor({timeout:20000});
+    try{
+      await open.waitFor({timeout:20000});
+    }catch(error){
+      const recovery=await page.evaluate(()=>({
+        visibility:document.visibilityState,
+        reconnecting:!!document.querySelector('[data-nod-ingress-reconnect="true"]'),
+        path:location.pathname,
+        buttons:[...document.querySelectorAll('button')].filter(b=>b.innerText.includes('Connect MCP')).map(b=>[b.getBoundingClientRect().toJSON(),b.closest('[inert],[aria-hidden=true]')?.tagName]),
+        dialogs:document.querySelectorAll('dialog[open],[role=dialog]').length,
+      }));
+      console.error('NOD_CI_SESSION_RECOVERY',JSON.stringify({
+        ...recovery,lastSessionStatus,successfulSessionReads,failedSessionReads,tokenPosts,pageErrors:pageErrors.slice(-5),
+      }));
+      throw error;
+    }
+    assert.ok(introSeen,'bot introduction dismissal must survive session recovery');
     assert.equal(page.url(),beforeRecovery);
     assert.equal(tokenPosts,0);
     // A genuine denial must not display authenticated content or send credentials.
@@ -98,7 +144,9 @@ if(process.argv[2]==='relay'){
       const first=page.getByRole('dialog');
       await first.locator('[name="name"]').fill('CI browser MCP');
       await first.locator('[name="endpoint"]').fill(endpoint);
-      await first.locator('[name="auth"]').selectOption('bearer');
+      await first.locator('.select-trigger').click();
+      await page.getByRole('option',{name:'Access token',exact:true}).click();
+      assert.equal(await first.locator('[name="auth"]').inputValue(),'bearer');
       const created=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===mount+'/api/apps/mcp');
       await first.getByRole('button',{name:'Continue',exact:true}).click();
       assert.equal((await created).status(),200);
@@ -162,10 +210,10 @@ if(process.argv[2]==='relay'){
     assert.ok(reminder,'scheduled reminder must be persisted');
     assert.equal(reminder.timeZone,'Europe/Madrid');
     try{
-      // Ingress intentionally serves the application shell only at its root.
+      // Schedules are reached through the sidebar.
       // Use the real SPA navigation instead of a direct deep-link HTTP request.
       await page.setViewportSize({width:1280,height:900});
-      const scheduled=page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Scheduled',exact:true});
+      const scheduled=page.getByRole('navigation',{name:'Chats'}).getByRole('link',{name:'Scheduled',exact:true});
       await scheduled.waitFor({timeout:15000});
       await scheduled.click();
       await page.waitForURL(url=>url.pathname===mount+'/tasks',{timeout:15000});

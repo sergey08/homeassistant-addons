@@ -3,7 +3,7 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 const file='/app/src/providers/agent-browser/network.ts';
 let source=readFileSync(file,'utf8');
-const anchor="const systemResolver: AddressResolver = (host) => lookup(host, { all: true, verbatim: true });";
+const anchor="const systemResolver: AddressResolver = (host) => lookup(host, { all: true, order: 'ipv4first' });";
 if(source.split(anchor).length!==2)throw Error('Nod browser resolver patch anchor changed');
 source=source.replace(anchor,()=>`const publicDns = new dns.promises.Resolver({ timeout: 2500, tries: 2 });
 publicDns.setServers(['1.1.1.1', '8.8.8.8']);
