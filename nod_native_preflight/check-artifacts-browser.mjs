@@ -195,9 +195,14 @@ export async function checkArtifacts(page, base, mount, printDirectory) {
   await close();
 
   await page.getByRole('button', { name: 'Delete ' + reportTitle, exact: true }).click();
-  const deleted = page.waitForResponse((reply) => reply.url() === group && reply.request().method() === 'DELETE');
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
-  assert.equal((await deleted).status(), 200);
+  const confirmDelete = page.getByRole('alertdialog', { name: 'Delete ' + reportTitle + '?' })
+    .getByRole('button', { name: 'Delete', exact: true });
+  await confirmDelete.waitFor();
+  const [deleted] = await Promise.all([
+    page.waitForResponse((reply) => reply.url() === group && reply.request().method() === 'DELETE'),
+    confirmDelete.click(),
+  ]);
+  assert.equal(deleted.status(), 200);
   await card(reportTitle).waitFor({ state: 'hidden' });
   assert.equal((await page.request.get(group + '/versions')).status(), 404);
   assert.equal((await page.request.get(base + mount + report.artifact.url)).status(), 404);
