@@ -153,13 +153,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Reuse the pinned upstream fixture from the existing build stage.
+          # Take React from the pinned test build. It is pruned from the shipped runtime.
           # The database is independent of the runtime server and is disposable.
-          docker build --target build -t nod-server:voice-fixture nod_native_preflight
+          docker build --target voice-test-build -t nod-server:voice-fixture nod_native_preflight
           source_id=$(docker create nod-server:voice-fixture)
           fixture_dir="$RUNNER_TEMP/nod-voice-fixture"
           mkdir -p "$fixture_dir"
           docker cp "$source_id:/app/tests" "$fixture_dir/tests"
+          docker cp -L "$source_id:/app/node_modules/react" "$fixture_dir/react"
+          docker cp "$fixture_dir/react" nod-runtime-server:/app/node_modules/react
           docker rm "$source_id"
           node scripts/prepare-nod-voice-fixture.mjs "$fixture_dir/tests/thread.test.ts"
           docker cp "$fixture_dir/tests" nod-runtime-server:/app/tests
