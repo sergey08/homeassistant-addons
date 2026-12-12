@@ -326,6 +326,8 @@ const browserHandoffWrites = new Set([
 // Explicit method/path pairs for the pinned upstream UI. Never proxy webhooks.
 // Vault reveal operations retain upstream authorization and require the Ingress write marker.
 const settingsRoutes = [
+  ['GET', /^\/api\/memory\/added-skills\/local$/],
+  ['POST', /^\/api\/memory\/added-skills(?:\/preview)?$/],
   ['POST', /^\/api\/bots$/],
   ['PATCH', /^\/api\/bots\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/],
   ['DELETE', /^\/api\/bots\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/],

@@ -86,7 +86,9 @@ if(process.argv[2]==='serve'){
   console.log('NOD_INTERACTION_INGRESS_ROUTES_OK');
   const botApi='/api/bots';
   const skillApi='/api/memory/skills';
-  for(const path of [botApi,skillApi,skillApi+'/ci-example/restore','/api/memory/skill-archive/restore']){
+  const addedApi='/api/memory/added-skills';
+  assert.deepEqual(await (await request(addedApi+'/local')).json(),[],'Server must not enumerate desktop skills');
+  for(const path of [botApi,skillApi,addedApi,addedApi+'/preview',skillApi+'/ci-example/restore','/api/memory/skill-archive/restore']){
     for(const headers of [admin,{...marked,'x-remote-user-groups':'system-users'}, {...marked,'content-type':'text/plain'}])
       assert.equal((await request(path,'POST',{},headers)).status,403,path);
     assert.equal((await request(path,'POST',{},{...marked,'x-nod-account':'wrong-account'})).status,401,path);
@@ -94,11 +96,17 @@ if(process.argv[2]==='serve'){
   assert.equal((await request(botApi+'/invalid','PATCH',{})).status,405);
   assert.equal((await request(skillApi+'/ci%2fother/restore','POST',{})).status,405);
   const createdBot=await request(botApi,'POST',{name:'CI Ingress Bot'});
-  assert.equal(createdBot.status,200);
-  const botPath=botApi+'/'+(await createdBot.json()).id;
-  assert.equal((await request(botPath+'/messages')).status,200);
-  assert.equal((await request(botPath,'PATCH',{name:'CI Updated Bot'})).status,200);
-  assert.equal((await request(botPath,'DELETE')).status,200);
+  if(createdBot.status===409){
+    assert.equal((await createdBot.json()).error,'Connect a model in Settings before you add a bot.');
+    console.log('NOD_BOT_MODEL_REQUIRED_OK');
+  }else{
+    assert.equal(createdBot.status,200);
+    const botPath=botApi+'/'+(await createdBot.json()).id;
+    assert.equal((await request(botPath+'/messages')).status,200);
+    assert.equal((await request(botPath,'PATCH',{name:'CI Updated Bot'})).status,200);
+    assert.equal((await request(botPath,'DELETE')).status,200);
+    console.log('NOD_BOT_CRUD_OK');
+  }
   console.log('NOD_BOT_SKILL_INGRESS_OK');
   // Phone offer API, isolated synthetic owner. Selecting a channel only records
   // the offer response; actual channel setup is a separate user action.
