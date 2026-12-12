@@ -144,7 +144,9 @@ if(process.argv[2]==='relay'){
       const first=page.getByRole('dialog');
       await first.locator('[name="name"]').fill('CI browser MCP');
       await first.locator('[name="endpoint"]').fill(endpoint);
-      await first.locator('[name="auth"]').selectOption('bearer');
+      await first.locator('.select-trigger').click();
+      await page.getByRole('option',{name:'Access token',exact:true}).click();
+      assert.equal(await first.locator('[name="auth"]').inputValue(),'bearer');
       const created=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===mount+'/api/apps/mcp');
       await first.getByRole('button',{name:'Continue',exact:true}).click();
       assert.equal((await created).status(),200);
@@ -208,10 +210,10 @@ if(process.argv[2]==='relay'){
     assert.ok(reminder,'scheduled reminder must be persisted');
     assert.equal(reminder.timeZone,'Europe/Madrid');
     try{
-      // Ingress intentionally serves the application shell only at its root.
+      // Schedules are reached through the sidebar.
       // Use the real SPA navigation instead of a direct deep-link HTTP request.
       await page.setViewportSize({width:1280,height:900});
-      const scheduled=page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Scheduled',exact:true});
+      const scheduled=page.getByRole('navigation',{name:'Chats'}).getByRole('link',{name:'Scheduled',exact:true});
       await scheduled.waitFor({timeout:15000});
       await scheduled.click();
       await page.waitForURL(url=>url.pathname===mount+'/tasks',{timeout:15000});

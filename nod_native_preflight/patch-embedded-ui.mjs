@@ -407,3 +407,20 @@ dialog = dialog.replace(actionsAnchor, () =>
 dialog=dialog.replace("import { useEffect, useRef, type ComponentProps } from 'react';","import { useEffect, useRef, useState, type ComponentProps } from 'react';");
 dialog=dialog.replace("import { connectorNavigationUrl } from '../lib/connection-url';","import { connectorNavigationUrl, setupLinkHash } from '../lib/connection-url';\nimport { post } from '../lib/api';");
 writeFileSync(dialogFile,dialog);
+
+// Retain the HA schedule shortcut in the upstream bot sidebar and preserve
+// the panel mount for modified clicks and copied links.
+{
+  const path = '/app/src/web/components/bots.tsx';
+  let source = readFileSync(path, 'utf8');
+  for (const [before, after] of [
+    ["const sidebarFootPaths = new Set(['/apps', '/channels', '/artifacts']);", "const sidebarFootPaths = new Set(['/apps', '/channels', '/artifacts', '/tasks']);"],
+    ['href="/"', "href={panelPath('/')}"],
+    ['href={botPath(bot.id)}', 'href={panelPath(botPath(bot.id))}'],
+    ['href={item.path}', 'href={panelPath(item.path)}'],
+  ]) {
+    if (source.split(before).length !== 2) throw Error('Unexpected bot sidebar anchor: ' + before);
+    source = source.replace(before, after);
+  }
+  writeFileSync(path, "import { panelPath } from '../lib/panel-path.js';\n" + source);
+}

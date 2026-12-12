@@ -252,7 +252,7 @@ async function serveMultipart(req, res, port = 4310) {
   upstream.end();
 }
 
-const uiPages = new Set(['/', '/artifacts', '/apps', '/settings/skills']);
+const uiPages = new Set(['/', '/artifacts', '/apps', '/channels', '/tasks', '/settings/skills']);
 function isUiPage(path) {
   return uiPages.has(path) || /^\/bot\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(path);
 }
