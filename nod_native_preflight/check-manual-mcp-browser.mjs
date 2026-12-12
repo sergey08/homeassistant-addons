@@ -44,6 +44,8 @@ if(process.argv[2]==='relay'){
     let sessionFailure=0;
     let failedSessionReads=0;
     let tokenPosts=0;
+    let lastSessionStatus;
+    let successfulSessionReads=0;
     page.on('request',req=>{
       if(req.method()==='POST'&&new URL(req.url()).pathname===mount+'/api/access')tokenPosts++;
     });
@@ -54,6 +56,8 @@ if(process.argv[2]==='relay'){
         return;
       }
       const response=await route.fetch();
+      lastSessionStatus=response.status();
+      if(response.ok())successfulSessionReads++;
       const session=await response.json();
       if(session.settings)session.settings.onboardingCompleted=true;
       await route.fulfill({response,json:session});
@@ -75,7 +79,19 @@ if(process.argv[2]==='relay'){
     assert.equal(await open.isVisible(),false);
     await page.waitForFunction(()=>!!document.querySelector('[data-nod-ingress-reconnect="true"]'));
     sessionFailure=0;
-    await open.waitFor({timeout:20000});
+    try{
+      await open.waitFor({timeout:20000});
+    }catch(error){
+      const recovery=await page.evaluate(()=>({
+        visibility:document.visibilityState,
+        reconnecting:!!document.querySelector('[data-nod-ingress-reconnect="true"]'),
+        path:location.pathname,
+      }));
+      console.error('NOD_CI_SESSION_RECOVERY',JSON.stringify({
+        ...recovery,lastSessionStatus,successfulSessionReads,failedSessionReads,tokenPosts,
+      }));
+      throw error;
+    }
     assert.equal(page.url(),beforeRecovery);
     assert.equal(tokenPosts,0);
     // A genuine denial must not display authenticated content or send credentials.
