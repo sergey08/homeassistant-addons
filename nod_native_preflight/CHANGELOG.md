@@ -4,11 +4,13 @@
 
 ### English
 
+- **Multiple bots in Nod.** Create a bot for each job, such as home automation or energy monitoring. Each has its own chat, tasks, schedules, work notes and files. Bots share memory across the account.
 - Experimental update to Nod 0.10.15 for AMD64 and ARM64. Manual testing only.
 - Back up all three Nod apps before upgrading. Update Browser and Workspace first, then Server. Keep the 1.4.0 backup for rollback.
 
 ### Español
 
+- **Varios bots en Nod.** Puedes dedicar un bot a la domótica y otro al seguimiento del consumo eléctrico. Cada uno tiene su propio chat, tareas, recordatorios, notas de trabajo y archivos. Los bots de la cuenta comparten la memoria.
 - Actualización experimental a Nod 0.10.15 para AMD64 y ARM64. Solo para pruebas manuales.
 - Haz una copia de las tres aplicaciones de Nod antes de actualizar. Actualiza primero Browser y Workspace y después Server. Conserva la copia de 1.4.0 para poder volver atrás.
 
