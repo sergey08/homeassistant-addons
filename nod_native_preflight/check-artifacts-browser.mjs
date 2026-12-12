@@ -168,9 +168,10 @@ export async function checkArtifacts(page, base, mount, printDirectory) {
 
   await card(reportTitle).click();
   await page.getByRole('button', { name: 'Next file', exact: true }).click();
-  assert.equal(await page.getByRole('combobox', { name: 'Choose a file' }).inputValue(),
-    versions[1].artifact.id);
+  const picker = page.getByRole('combobox', { name: 'Choose a file' });
+  assert.equal((await picker.innerText()).trim(), reportTitle + ' (version ' + versions[1].version + ').html');
   await page.getByRole('button', { name: 'Previous file', exact: true }).click();
+  assert.equal((await picker.innerText()).trim(), reportTitle + ' (version ' + versions[0].version + ').html');
   await openDownload();
   await page.getByRole('menuitem', { name: 'PDF', exact: true }).click();
   const pdf = await savedPdf(printDirectory);
