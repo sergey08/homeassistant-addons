@@ -44,6 +44,8 @@ if(process.argv[2]==='relay'){
     let sessionFailure=0;
     let failedSessionReads=0;
     let tokenPosts=0;
+    const pageErrors=[];
+    page.on('pageerror',error=>pageErrors.push(error.message.slice(0,200)));
     let lastSessionStatus;
     let successfulSessionReads=0;
     page.on('request',req=>{
@@ -86,9 +88,10 @@ if(process.argv[2]==='relay'){
         visibility:document.visibilityState,
         reconnecting:!!document.querySelector('[data-nod-ingress-reconnect="true"]'),
         path:location.pathname,
+        screen:document.body.innerText.trim().slice(0,300),
       }));
       console.error('NOD_CI_SESSION_RECOVERY',JSON.stringify({
-        ...recovery,lastSessionStatus,successfulSessionReads,failedSessionReads,tokenPosts,
+        ...recovery,lastSessionStatus,successfulSessionReads,failedSessionReads,tokenPosts,pageErrors:pageErrors.slice(-5),
       }));
       throw error;
     }
