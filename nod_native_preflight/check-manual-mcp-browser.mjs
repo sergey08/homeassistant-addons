@@ -68,10 +68,22 @@ if(process.argv[2]==='relay'){
       }
       await route.fulfill({response,json:session});
     });
+    // The account PATCH returns a fresh session too. Apply only the same
+    // synthetic onboarding flag; botsIntroSeen must come from the server.
+    await page.route('**/api/account',async route=>{
+      if(route.request().method()!=='PATCH')return route.continue();
+      const response=await route.fetch();
+      if(!response.ok())return route.fulfill({response});
+      const session=await response.json();
+      if(session.settings)session.settings.onboardingCompleted=true;
+      await route.fulfill({response,json:session});
+    });
     await page.addInitScript(prefix=>{
       if(location.pathname===prefix+'/')history.replaceState(null,'',prefix+'/apps');
     },mount);
+    const initial=page.waitForResponse(r=>new URL(r.url()).pathname===mount+'/api/session');
     await page.goto(base+mount+'/');
+    await initial;
     // A fresh account gets the upstream bot introduction once state loads.
     if(!introSeen){
       const later=page.getByRole('dialog').getByRole('button',{name:'Maybe later',exact:true});
