@@ -202,7 +202,7 @@ for (const [file, module, replacements] of logoPatches) {
  // Use the same secure UUID generator for all request and UI identifiers on HTTP.
 writeFileSync('/app/src/web/lib/request-uuid.mjs', readFileSync('/tmp/request-uuid.mjs'));
 const uuidSites = [
-  ['app.tsx', './lib/request-uuid.mjs', 1],
+  ['app.tsx', './lib/request-uuid.mjs', 2],
   ['lib/print.ts', './request-uuid.mjs', 1],
   ['pages/chat.tsx', '../lib/request-uuid.mjs', 2],
   ['pages/schedule.tsx', '../lib/request-uuid.mjs', 1],
