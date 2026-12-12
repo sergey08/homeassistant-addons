@@ -68,7 +68,7 @@ if(process.argv[2]==='relay'){
       if(location.pathname===prefix+'/')history.replaceState(null,'',prefix+'/apps');
     },mount);
     await page.goto(base+mount+'/');
-    const open=page.getByRole('button',{name:'Connect MCP',exact:true});
+    const open=page.locator('button').filter({hasText:/^\s*Connect MCP\s*$/});
     await open.waitFor({timeout:30000});
     // Simulate Supervisor returning 401 while the HA parent renews Ingress.
     // The real packaged UI must conceal private content and recover automatically
@@ -88,7 +88,8 @@ if(process.argv[2]==='relay'){
         visibility:document.visibilityState,
         reconnecting:!!document.querySelector('[data-nod-ingress-reconnect="true"]'),
         path:location.pathname,
-        screen:document.body.innerText.trim().slice(0,300),
+        buttons:[...document.querySelectorAll('button')].filter(b=>b.innerText.includes('Connect MCP')).map(b=>[b.getBoundingClientRect().toJSON(),b.closest('[inert],[aria-hidden=true]')?.tagName]),
+        dialogs:document.querySelectorAll('dialog[open],[role=dialog]').length,
       }));
       console.error('NOD_CI_SESSION_RECOVERY',JSON.stringify({
         ...recovery,lastSessionStatus,successfulSessionReads,failedSessionReads,tokenPosts,pageErrors:pageErrors.slice(-5),
