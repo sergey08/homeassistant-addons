@@ -42,6 +42,7 @@ if(process.argv[2]==='relay'){
     const base='http://127.0.0.1:18099';
     // Bypass first-run model/email onboarding only; all MCP calls use the actual API.
     let sessionFailure=0;
+    let introSeen=false;
     let failedSessionReads=0;
     let tokenPosts=0;
     const pageErrors=[];
@@ -61,14 +62,26 @@ if(process.argv[2]==='relay'){
       lastSessionStatus=response.status();
       if(response.ok())successfulSessionReads++;
       const session=await response.json();
-      if(session.settings)session.settings.onboardingCompleted=true;
+      if(session.settings){
+        session.settings.onboardingCompleted=true;
+        introSeen=session.settings.botsIntroSeen===true;
+      }
       await route.fulfill({response,json:session});
     });
     await page.addInitScript(prefix=>{
       if(location.pathname===prefix+'/')history.replaceState(null,'',prefix+'/apps');
     },mount);
     await page.goto(base+mount+'/');
-    const open=page.locator('button').filter({hasText:/^\s*Connect MCP\s*$/});
+    // A fresh account gets the upstream bot introduction once state loads.
+    if(!introSeen){
+      const later=page.getByRole('dialog').getByRole('button',{name:'Maybe later',exact:true});
+      await later.waitFor({timeout:30000});
+      const saved=page.waitForResponse(r=>r.request().method()==='PATCH'&&new URL(r.url()).pathname===mount+'/api/account');
+      await later.click();
+      assert.ok((await saved).ok(),'persist bot introduction dismissal');
+      await later.waitFor({state:'hidden'});
+    }
+    const open=page.getByRole('button',{name:'Connect MCP',exact:true});
     await open.waitFor({timeout:30000});
     // Simulate Supervisor returning 401 while the HA parent renews Ingress.
     // The real packaged UI must conceal private content and recover automatically
@@ -96,6 +109,7 @@ if(process.argv[2]==='relay'){
       }));
       throw error;
     }
+    assert.ok(introSeen,'bot introduction dismissal must survive session recovery');
     assert.equal(page.url(),beforeRecovery);
     assert.equal(tokenPosts,0);
     // A genuine denial must not display authenticated content or send credentials.
