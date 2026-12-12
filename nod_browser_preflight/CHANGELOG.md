@@ -1,5 +1,17 @@
 # Changelog / Historial de cambios
 
+## 1.5.0-beta.1
+
+### English
+
+- Experimental update to Nod 0.10.15 for AMD64 and ARM64. Manual testing only.
+- Back up all three Nod apps before upgrading. Update Browser and Workspace first, then Server. Keep the 1.4.0 backup for rollback.
+
+### Español
+
+- Actualización experimental a Nod 0.10.15 para AMD64 y ARM64. Solo para pruebas manuales.
+- Haz una copia de las tres aplicaciones de Nod antes de actualizar. Actualiza primero Browser y Workspace y después Server. Conserva la copia de 1.4.0 para poder volver atrás.
+
 ## 1.4.0
 
 ### English
