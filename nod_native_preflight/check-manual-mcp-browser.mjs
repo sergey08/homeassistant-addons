@@ -152,6 +152,11 @@ if(process.argv[2]==='relay'){
           };
         });
         console.log('NOD_STARTUP_CLAY_AB',mode,JSON.stringify(metrics));
+        assert.equal(metrics.shellVisible,true,'Nod must finish authenticated shell startup');
+        assert.equal(metrics.progressVisible,false,'Nod must not remain in opening-progress screen');
+        assert.equal(metrics.clayCanvasCount,0,'HA Ingress must not create costly Clay/WebGL2 canvases');
+        assert.ok(metrics.maxLongTaskMs<1500,
+          'HA Ingress startup has a severe main-thread stall: '+JSON.stringify(metrics));
       } finally { await trial.close(); }
     }
     // Bypass first-run model/email onboarding only; all MCP calls use the actual API.
