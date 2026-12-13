@@ -1,0 +1,167 @@
+name: Build, audit and publish Nod applications 1.5.0
+on:
+  pull_request:
+    paths:
+      - 'nod_native_preflight/**'
+      - 'nod_workspace_preflight/**'
+      - 'nod_browser_preflight/**'
+      - 'README.md'
+      - 'docs/releases/nod-apps-v1.5.0.md'
+      - '.github/workflows/nod-apps-1.5.0-release.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'nod_native_preflight/**'
+      - 'nod_workspace_preflight/**'
+      - 'nod_browser_preflight/**'
+      - 'docs/releases/nod-apps-v1.5.0.md'
+      - '.github/workflows/nod-apps-1.5.0-release.yml'
+permissions:
+  contents: read
+concurrency:
+  group: nod-apps-stable-release-1.5.0-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  audit-node:
+    if: github.repository == 'sergey08/homeassistant-addons' && (github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/nod-apps-1.5.0'))
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/check-nod-upstream.mjs
+      - name: Audit production JavaScript dependencies pinned by upstream
+        run: |
+          set -euo pipefail
+          revision=$(node -p "require('./nod-upstream.json').revision")
+          git clone --no-checkout --filter=blob:none https://github.com/n8n-io/nod.git "$RUNNER_TEMP/nod-audit"
+          git -C "$RUNNER_TEMP/nod-audit" fetch --depth=1 origin "$revision"
+          git -C "$RUNNER_TEMP/nod-audit" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/nod-audit" rev-parse HEAD)" = "$revision"
+          cd "$RUNNER_TEMP/nod-audit"
+          corepack enable
+          pnpm audit --prod --audit-level critical
+  images:
+    if: github.repository == 'sergey08/homeassistant-addons' && (github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/nod-apps-1.5.0'))
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: amd64, platform: amd64, role: server, folder: native}
+          - {runner: ubuntu-24.04, arch: amd64, platform: amd64, role: browser, folder: browser}
+          - {runner: ubuntu-24.04, arch: amd64, platform: amd64, role: workspace, folder: workspace}
+          - {runner: ubuntu-24.04-arm, arch: aarch64, platform: arm64, role: server, folder: native}
+          - {runner: ubuntu-24.04-arm, arch: aarch64, platform: arm64, role: browser, folder: browser}
+          - {runner: ubuntu-24.04-arm, arch: aarch64, platform: arm64, role: workspace, folder: workspace}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify stable manifests, README and canonical upstream pin
+        run: |
+          set -euo pipefail
+          node scripts/check-nod-upstream.mjs
+          python - <<'PY'
+          import yaml
+          for role in ('native','browser','workspace'):
+              m=yaml.safe_load(open(f'nod_{role}_preflight/config.yaml'))
+              assert m['version']=='1.5.0' and m['stage']=='stable'
+              assert set(m['arch'])=={'amd64','aarch64'}
+              assert m['image']=='ghcr.io/sergey08/nod-'+('server' if role=='native' else role)+'-{arch}'
+          PY
+          grep -q 'Stable release 1.5.0' README.md
+          grep -q 'Versión estable 1.5.0' README.md
+          test -s docs/releases/nod-apps-v1.5.0.md
+      - name: Build exact final candidate
+        run: |
+          set -euo pipefail
+          image="ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.5.0"
+          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" "nod_${{ matrix.folder }}_preflight"
+          test "$(docker image inspect -f '{{.Architecture}}' "$image")" = "${{ matrix.platform }}"
+      - name: Trivy audit — reject critical OS and dependency vulnerabilities
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: image
+          image-ref: ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.5.0
+          severity: CRITICAL
+          vuln-type: os,library
+          ignore-unfixed: false
+          exit-code: '1'
+          format: table
+      - name: Produce CycloneDX SBOM
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: image
+          image-ref: ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.5.0
+          format: cyclonedx
+          output: nod-${{ matrix.role }}-${{ matrix.arch }}-1.5.0.cdx.json
+          exit-code: '0'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nod-sbom-${{ matrix.role }}-${{ matrix.arch }}
+          path: nod-${{ matrix.role }}-${{ matrix.arch }}-1.5.0.cdx.json
+          retention-days: 90
+      - name: Publish stable immutable image after audits on main only
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.5.0"
+          if docker manifest inspect "$image" >/dev/null 2>&1; then
+            echo "Refusing to overwrite existing stable image tag $image"
+            exit 1
+          fi
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
+          anonymous="$(mktemp -d)"
+          docker --config "$anonymous" pull "$image"
+          test "$(docker image inspect -f '{{.Architecture}}' "$image")" = "${{ matrix.platform }}"
+          test "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$GITHUB_SHA"
+          echo "VERIFIED $image $(docker image inspect -f '{{index .RepoDigests 0}}' "$image")"
+  release:
+    needs: [audit-node, images]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'sergey08/homeassistant-addons'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: nod-sbom-*
+          merge-multiple: true
+          path: sbom
+      - name: Verify images and create stable release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for arch in amd64 aarch64; do
+            platform="$arch"; if [ "$arch" = aarch64 ]; then platform=arm64; fi
+            for role in server browser workspace; do
+              image="ghcr.io/sergey08/nod-$role-$arch:1.5.0"
+              docker pull --platform "linux/$platform" "$image"
+              test "$(docker inspect -f '{{.Architecture}}' "$image")" = "$platform"
+              test "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$GITHUB_SHA"
+              test -s "sbom/nod-$role-$arch-1.5.0.cdx.json"
+            done
+          done
+          if gh release view nod-apps-v1.5.0 >/dev/null 2>&1; then
+            echo 'Stable tag already exists; refusing to replace'
+            exit 1
+          fi
+          gh release create nod-apps-v1.5.0 --target "$GITHUB_SHA" --latest --title 'Nod applications 1.5.0 — Multiple bots and fast startup' --notes-file docs/releases/nod-apps-v1.5.0.md sbom/*.json
