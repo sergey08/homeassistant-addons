@@ -173,6 +173,7 @@ try{
   const bot={id:randomUUID(),uid:160001};
   const botSession=workspace.open({threadId:botThread,bot,
     workspacePath:join(root,'workspaces',botThread),signal:new AbortController().signal});
+  console.log('NOD_RUNTIME_BOT_START');
   const generated=await botSession.exec(
     'cd '+quote(botSession.path)+' && /opt/nod-artifacts/bin/python -I -c '+
     quote('from pypdf import PdfWriter,PdfReader; w=PdfWriter(); w.add_blank_page(width=200,height=200); w.write("hola.pdf"); assert len(PdfReader("hola.pdf").pages)==1'),
