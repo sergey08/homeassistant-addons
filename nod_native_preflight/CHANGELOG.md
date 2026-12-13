@@ -1,5 +1,49 @@
 # Changelog / Historial de cambios
 
+## 1.5.0-beta.6 — Avatar image display in Home Assistant Ingress / Visualización del avatar en Ingress
+
+### Español
+
+- **Corregido el avatar que aparecía roto tras subir correctamente una imagen.** El avatar estaba almacenado, pero Nod intentaba mostrarlo desde la raíz de Home Assistant en lugar de la ruta autenticada de Ingress. Ahora la imagen utiliza la misma ruta de Ingress que los demás adjuntos, sin alterar la URL canónica guardada.
+- Añadida una prueba en Chromium que verifica que, después de recargar la página, el avatar se ve realmente (imagen cargada, ancho natural mayor que cero y URL con prefijo Ingress).
+- **Seguimos investigando las congelaciones intermitentes de Chrome.** Esta beta no las considera solucionadas (incidencia #200). Nod Workspace permanece en beta.4 y Browser en beta.1.
+
+### English
+
+- **Fix a bot avatar showing as a broken image after successful upload.** The image was stored, but Nod tried to load it at Home Assistant's root instead of the authenticated Ingress mount. The avatar now uses the same mounted URL handling as attachments without changing the saved canonical avatar value.
+- Added a Chromium regression test ensuring the saved avatar actually renders after a page reload (nonzero natural width and Ingress-prefixed image URL).
+- **Intermittent full-Chrome freezes remain under investigation.** They are not claimed fixed by this beta (issue #200). Workspace remains beta.4 and Browser beta.1.
+
+## 1.5.0-beta.5
+
+### English
+
+- **Fix custom image uploads for bot avatars in Home Assistant Ingress.** Nod's avatar picker converts a selected PNG/JPG into a local `data:image` URL before uploading it. Ingress' restrictive CSP blocked the in-browser conversion with `Failed to fetch`; this release permits only local `data:` fetches while continuing to block external connections.
+- Add a browser regression test that checks the data URL conversion and the narrowly scoped CSP allowance. No changes to the authentication, attachment upload limits, Workspace isolation or Browser app.
+- **Experimental:** update only Nod Server to `1.5.0-beta.5`; keep Nod Workspace `1.5.0-beta.4` and Browser `1.5.0-beta.1`. Verify avatar upload and persistence before any stable release.
+
+### Español
+
+- **Corregida la subida de imágenes personalizadas para los avatares de los agentes en Home Assistant Ingress.** El selector convierte PNG/JPG en una URL local `data:image` antes de subirla; la política CSP de Ingress bloqueaba esa conversión y mostraba `Failed to fetch`. Ahora permite únicamente peticiones locales `data:` sin habilitar conexiones externas.
+- Se añade una prueba de regresión en Chromium para comprobar la conversión y el alcance restringido de la excepción CSP. Sin cambios en autenticación, límites de adjuntos, aislamiento de Workspace ni Nod Browser.
+- **Experimental:** actualiza solamente Nod Server a `1.5.0-beta.5`; mantén Nod Workspace en `1.5.0-beta.4` y Browser en `1.5.0-beta.1`. Verifica la subida y persistencia del avatar antes de publicar la versión estable.
+
+## 1.5.0-beta.4
+
+### English
+
+- **Additional bots can now use Workspace.** Fixed the Home Assistant remote adapter so each bot can generate and attach PDFs and other files under its own isolated Linux UID.
+- Bot removal now safely distinguishes process recovery from the single allowed team-note cleanup command, while rejecting arbitrary paths and commands.
+- Includes the PDF preview fix and the mobile static-cache improvement from the earlier beta candidates.
+- **Experimental:** update Workspace to 1.5.0-beta.4 first, then Server to 1.5.0-beta.4. Keep Browser at 1.5.0-beta.1. Back up apps before upgrading; do not treat this as the stable 1.5.0 release.
+
+### Español
+
+- **Los agentes adicionales ya pueden utilizar Workspace.** El adaptador de Home Assistant permite que cada bot genere y adjunte PDF y otros archivos con su propio usuario Linux aislado.
+- La retirada de bots distingue la recuperación de procesos de la eliminación estrictamente autorizada de su nota interna, rechazando rutas o comandos arbitrarios.
+- Incluye la corrección del visor PDF y la optimización de caché móvil de las betas anteriores.
+- **Experimental:** actualiza primero Workspace a 1.5.0-beta.4 y después Server a 1.5.0-beta.4. Mantén Browser en 1.5.0-beta.1. Realiza una copia de seguridad antes; todavía no es la versión estable 1.5.0.
+
 ## 1.5.0-beta.3
 
 ### English
