@@ -1,5 +1,19 @@
 # Changelog / Historial de cambios
 
+## 1.5.0-beta.6 — Avatar image display in Home Assistant Ingress / Visualización del avatar en Ingress
+
+### Español
+
+- **Corregido el avatar que aparecía roto tras subir correctamente una imagen.** El avatar estaba almacenado, pero Nod intentaba mostrarlo desde la raíz de Home Assistant en lugar de la ruta autenticada de Ingress. Ahora la imagen utiliza la misma ruta de Ingress que los demás adjuntos, sin alterar la URL canónica guardada.
+- Añadida una prueba en Chromium que verifica que, después de recargar la página, el avatar se ve realmente (imagen cargada, ancho natural mayor que cero y URL con prefijo Ingress).
+- **Seguimos investigando las congelaciones intermitentes de Chrome.** Esta beta no las considera solucionadas (incidencia #200). Nod Workspace permanece en beta.4 y Browser en beta.1.
+
+### English
+
+- **Fix a bot avatar showing as a broken image after successful upload.** The image was stored, but Nod tried to load it at Home Assistant's root instead of the authenticated Ingress mount. The avatar now uses the same mounted URL handling as attachments without changing the saved canonical avatar value.
+- Added a Chromium regression test ensuring the saved avatar actually renders after a page reload (nonzero natural width and Ingress-prefixed image URL).
+- **Intermittent full-Chrome freezes remain under investigation.** They are not claimed fixed by this beta (issue #200). Workspace remains beta.4 and Browser beta.1.
+
 ## 1.5.0-beta.5
 
 ### English
