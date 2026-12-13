@@ -1,6 +1,7 @@
 name: Verify libxml2 security backport
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - '.github/workflows/nod-libxml2-backport.yml'
@@ -10,7 +11,7 @@ permissions:
 
 jobs:
   compare-source:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/nod-apps-1.5.0'
+    if: github.repository == 'sergey08/homeassistant-addons' && (github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/nod-apps-1.5.0'))
     strategy:
       fail-fast: false
       matrix:
@@ -51,7 +52,7 @@ jobs:
               cd /build
               apt-get source libxml2
               cd libxml2-*/
-              dpkg-parsechangelog --show-field Version
+              test "$(dpkg-parsechangelog --show-field Version)" = "2.12.7+dfsg+really2.9.14-2.1+deb13u3"
               patch --dry-run --batch --forward --fuzz=0 -p1 < /input/CVE-2026-6653.patch
               install -m 0644 /input/CVE-2026-6653.patch debian/patches/CVE-2026-6653.patch
               printf "\nCVE-2026-6653.patch\n" >> debian/patches/series
@@ -87,3 +88,15 @@ jobs:
               dpkg -i /input/libxml2.deb
               ffmpeg -nostdin -v error -f lavfi -i color=size=32x32:rate=1 -frames:v 1 -f null -
             '
+      - name: Record the exact tested package checksum
+        run: |
+          cd "$RUNNER_TEMP/nod-libxml2"
+          sha256sum libxml2.deb > libxml2.deb.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nod-libxml2-debian-${{ runner.arch }}
+          path: |
+            ${{ runner.temp }}/nod-libxml2/libxml2.deb
+            ${{ runner.temp }}/nod-libxml2/libxml2.deb.sha256
+          if-no-files-found: error
+          retention-days: 7
