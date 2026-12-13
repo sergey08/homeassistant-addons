@@ -53,7 +53,63 @@ for filename, pins in replacements.items():
             raise SystemExit(f"Expected one hashed requirement for {old_pin} in {filename}")
     lock.write_text(content)
 PYTHON
-RUN python3 -m venv /opt/yt-dlp && /opt/yt-dlp/bin/pip install --no-cache-dir --require-hashes -r /tmp/workspace-video.txt && ln -s /opt/yt-dlp/bin/yt-dlp /usr/local/bin/yt-dlp && /opt/yt-dlp/bin/pip check
+# Sanitize the installed wheel in the same layer that downloads it.
+RUN <<'SH'
+set -eu
+python3 -m venv /opt/yt-dlp
+/opt/yt-dlp/bin/pip install --no-cache-dir --no-compile --require-hashes -r /tmp/workspace-video.txt
+/opt/yt-dlp/bin/python - <<'PYTHON'
+import ast
+import base64
+import csv
+import hashlib
+from importlib.metadata import distribution
+
+package = distribution("yt-dlp")
+name = "yt_dlp/extractor/shahid.py"
+module = package.locate_file(name)
+classes = {node.name for node in ast.parse(module.read_text()).body if isinstance(node, ast.ClassDef)}
+if classes != {"ShahidBaseIE", "ShahidIE", "ShahidShowIE"}:
+    raise SystemExit("Review the Shahid extractor before updating yt-dlp")
+
+stub = b"""from .common import InfoExtractor
+from ..utils import ExtractorError
+
+
+class ShahidIE(InfoExtractor):
+    _VALID_URL = r'https?://(?:www[.])?shahid[.]mbc[.]net/'
+
+    def _real_extract(self, url):
+        raise ExtractorError('Shahid is disabled in this Nod Workspace image', expected=True)
+
+
+class ShahidShowIE(ShahidIE):
+    pass
+"""
+module.write_bytes(stub)
+digest = base64.urlsafe_b64encode(hashlib.sha256(stub).digest()).decode().rstrip("=")
+record = package.locate_file(next(path for path in package.files if path.name == "RECORD"))
+with record.open(newline="") as stream:
+    rows = list(csv.reader(stream))
+if sum(row[0] == name for row in rows) != 1:
+    raise SystemExit("Expected one Shahid module in the yt-dlp package record")
+with record.open("w", newline="") as stream:
+    csv.writer(stream).writerows(
+        [name, f"sha256={digest}", str(len(stub))] if row[0] == name else row
+        for row in rows
+    )
+PYTHON
+ln -s /opt/yt-dlp/bin/yt-dlp /usr/local/bin/yt-dlp
+/opt/yt-dlp/bin/pip check
+YTDLP_NO_LAZY_EXTRACTORS=1 yt-dlp --list-extractors > /tmp/yt-dlp-extractors
+grep -qx youtube /tmp/yt-dlp-extractors
+rm /tmp/yt-dlp-extractors
+if yt-dlp --simulate 'https://shahid.mbc.net/en/movies/test/movie-1' >/tmp/shahid-check 2>&1; then
+    exit 1
+fi
+grep -q 'Shahid is disabled in this Nod Workspace image' /tmp/shahid-check
+rm /tmp/shahid-check
+SH
 RUN python3 -m venv --system-site-packages /opt/nod-artifacts && /opt/nod-artifacts/bin/pip install --no-cache-dir --require-hashes -r /tmp/workspace-artifacts.txt && /opt/nod-artifacts/bin/pip check
 COPY --from=upstream --chmod=555 /src/src/providers/docker/save-video.py /usr/local/bin/save-video
 COPY --from=rtk --chmod=555 /opt/rtk/bin/rtk /usr/local/bin/rtk
