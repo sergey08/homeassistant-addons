@@ -1,0 +1,75 @@
+name: Publish tested Nod Server 1.5.0-beta.7
+on:
+  pull_request:
+    types: [synchronize]
+    paths: ['.github/workflows/nod-150-beta7.yml']
+permissions:
+  contents: read
+concurrency: nod-150-beta7
+jobs:
+  publish:
+    if: github.repository == 'sergey08/homeassistant-addons' && github.event.pull_request.number == 202 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'diagnostics/nod-startup-latency' && github.base_ref == 'fix/nod-150-avatar-beta6-integrated'
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: amd64, platform: amd64}
+          - {runner: ubuntu-24.04-arm, arch: aarch64, platform: arm64}
+    runs-on: ${{ matrix.runner }}
+    env:
+      SOURCE: b9b00254600af4a91f480b8701371913c77c0fc1
+      ARCH: ${{ matrix.arch }}
+      PLATFORM: ${{ matrix.platform }}
+      VERSION: 1.5.0-beta.7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE }}
+          persist-credentials: false
+      - name: Require pinned revision and five successful verification suites
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          for id in 49162036710 49162036673 49162036782; do
+            test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/$id --jq '.head_sha + ":" + .conclusion')" = "$SOURCE:success"
+          done
+          node scripts/check-nod-upstream.mjs
+          python - <<'PY'
+          import yaml
+          values=[('native','1.5.0-beta.7'),('workspace','1.5.0-beta.4'),('browser','1.5.0-beta.1')]
+          for role,version in values:
+              m=yaml.safe_load(open(f'nod_{role}_preflight/config.yaml'))
+              assert m['stage']=='experimental'
+              assert m['version']==version and version in m['breaking_versions']
+              assert set(m['arch'])=={'amd64','aarch64'}
+              assert m['image']=='ghcr.io/sergey08/nod-'+('server' if role=='native' else role)+'-{arch}'
+          PY
+      - name: Build exact Server candidate
+        run: |
+          set -euo pipefail
+          image="ghcr.io/sergey08/nod-server-$ARCH:$VERSION"
+          docker build --label "org.opencontainers.image.revision=$SOURCE" -t "$image" nod_native_preflight
+          test "$(docker image inspect -f '{{.Architecture}}' "$image")" = "$PLATFORM"
+      - name: Publish new immutable tag and verify anonymous pull
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d)"
+          anonymous="$(mktemp -d)"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image="ghcr.io/sergey08/nod-server-$ARCH:$VERSION"
+          if ! result=$(docker manifest inspect "$image" 2>&1); then
+            grep -Eiq 'manifest unknown|no such manifest|manifest_unknown' <<< "$result" || { echo "$result"; exit 1; }
+            docker push "$image"
+          fi
+          docker --config "$anonymous" pull "$image"
+          test "$(docker image inspect -f '{{.Architecture}}' "$image")" = "$PLATFORM"
+          test "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$SOURCE"
+          echo "VERIFIED $image $(docker image inspect -f '{{index .RepoDigests 0}}' "$image")"
