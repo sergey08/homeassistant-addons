@@ -73,6 +73,8 @@ export function openCommandSession(socket,header){
         if(bot||recover)console.warn('NOD_WORKSPACE_BOT_REQUEST_REJECTED',JSON.stringify({
           recover,hasBot:Boolean(bot),inputKind:typeof request?.input,
           argsCount:Array.isArray(request?.args)?request.args.length:-1,
+          stopProgramMatch:recover&&JSON.stringify(request?.args)===JSON.stringify(['/usr/bin/python3','-I','-c',stopProgram,'/proc']),
+          inputEmpty:request?.input==='',
           timeoutValid:Number.isInteger(request?.timeoutMs)&&request.timeoutMs<=30000,
           maxBytesValid:Number.isInteger(request?.maxBytes)&&request.maxBytes<=4096,
           // No commands, arguments, file paths, keys or content logged.
