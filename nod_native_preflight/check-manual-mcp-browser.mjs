@@ -43,6 +43,20 @@ if(process.argv[2]==='relay'){
     // Playwright routing disables the HTTP cache. Test the packaged mobile
     // entry point twice on an unmodified page before enabling any routes.
     const probe=await browser.newPage();
+    // Read-only startup timing: no tokens, URLs, chats or private payloads
+    // are sent to CI logs. Collect render blocking and long tasks separately.
+    await probe.addInitScript(() => {
+      window.__nodStartupProbe={longTasks:[]};
+      try {
+        new PerformanceObserver(entries=>{
+          for(const e of entries.getEntries()){
+            window.__nodStartupProbe.longTasks.push({
+              start:Math.round(e.startTime),duration:Math.round(e.duration),
+            });
+          }
+        }).observe({type:'longtask',buffered:true});
+      } catch {}
+    });
     try {
       await probe.setViewportSize({width:390,height:844});
       async function entry() {
@@ -55,6 +69,20 @@ if(process.argv[2]==='relay'){
           .map(e=>[new URL(e.name).pathname,e.transferSize,e.decodedBodySize]));
         assert.ok(sizes.some(([path])=>path.endsWith('.js')));
         assert.ok(sizes.some(([path])=>path.endsWith('.css')));
+        const timings=await probe.evaluate(()=>{
+          const nav=performance.getEntriesByType('navigation')[0];
+          const session=performance.getEntriesByType('resource')
+            .filter(e=>new URL(e.name).pathname.endsWith('/api/session'))
+            .map(e=>({start:Math.round(e.startTime),duration:Math.round(e.duration)}));
+          const paints=performance.getEntriesByType('paint').map(e=>({
+            type:e.name,at:Math.round(e.startTime),
+          }));
+          return {domContentLoaded:Math.round(nav?.domContentLoadedEventEnd??-1),
+            load:Math.round(nav?.loadEventEnd??-1),
+            responseStart:Math.round(nav?.responseStart??-1),
+            session,paints,longTasks:window.__nodStartupProbe?.longTasks??[]};
+        });
+        console.log('NOD_STARTUP_TIMINGS',JSON.stringify(timings));
         return sizes;
       }
       const cold=await entry();
@@ -108,6 +136,7 @@ if(process.argv[2]==='relay'){
     const initial=page.waitForResponse(r=>new URL(r.url()).pathname===mount+'/api/session');
     await page.goto(base+mount+'/');
     await initial;
+    const sessionReadyAt=await page.evaluate(()=>Math.round(performance.now()));
     // A fresh account gets the upstream bot introduction once state loads.
     if(!introSeen){
       const later=page.getByRole('dialog').getByRole('button',{name:'Maybe later',exact:true});
@@ -119,6 +148,10 @@ if(process.argv[2]==='relay'){
     }
     const open=page.getByRole('button',{name:'Connect MCP',exact:true});
     await open.waitFor({timeout:30000});
+    console.log('NOD_STARTUP_INTERACTIVE',JSON.stringify({
+      sessionReadyMs:sessionReadyAt,
+      actionableButtonMs:await page.evaluate(()=>Math.round(performance.now())),
+    }));
     // Simulate Supervisor returning 401 while the HA parent renews Ingress.
     // The real packaged UI must conceal private content and recover automatically
     // without navigating away or asking for the internal server token.
