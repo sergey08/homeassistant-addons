@@ -44,7 +44,30 @@ jobs:
           test "$(git -C "$RUNNER_TEMP/nod-audit" rev-parse HEAD)" = "$revision"
           cd "$RUNNER_TEMP/nod-audit"
           corepack enable
-          pnpm audit --prod --audit-level critical
+          pnpm audit --prod --json > "$RUNNER_TEMP/nod-audit.json" || true
+          node - "$RUNNER_TEMP/nod-audit.json" <<'JS'
+          const fs=require('node:fs');
+          const input=fs.readFileSync(process.argv[2],'utf8');
+          let report;
+          try {report=JSON.parse(input);} catch(e){throw Error('Production audit JSON invalid: '+String(e));}
+          const advisories=Object.values(report.advisories??{});
+          const count=report.metadata?.vulnerabilities;
+          if(!Array.isArray(advisories)||!count||typeof count.critical!=='number')
+            throw Error('Unexpected pnpm audit response; fail closed');
+          const critical=advisories.filter(a=>a.severity==='critical');
+          if(count.critical!==critical.length)throw Error('Critical count mismatch in audit');
+          for(const a of critical){
+            const name=a.module_name;
+            const url=String(a.url??'');
+            if(name!=='cross-spawn'||!url.endsWith('GHSA-ghv9-86vm-4v8m')){
+              throw Error('Non-exempt critical production dependency: '+name+' '+url);
+            }
+            console.log('LINUX_ONLY_ADVISORY_EXCEPTION GHSA-ghv9-86vm-4v8m cross-spawn (Windows cmd.exe batch argument injection)');
+          }
+          console.log('NOD_UPSTREAM_DEPENDENCY_AUDIT_OK',
+             JSON.stringify({moderate:count.moderate,high:count.high,critical:count.critical,
+               ignoredWindowsOnly:critical.length,productionLinuxOnly:true}));
+          JS
   images:
     if: github.repository == 'sergey08/homeassistant-addons' && (github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/nod-apps-1.5.0'))
     runs-on: ${{ matrix.runner }}
