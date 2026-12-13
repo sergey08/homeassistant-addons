@@ -109,16 +109,6 @@ jobs:
           image="ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.5.0"
           docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" "nod_${{ matrix.folder }}_preflight"
           test "$(docker image inspect -f '{{.Architecture}}' "$image")" = "${{ matrix.platform }}"
-      - name: Trivy audit — reject critical OS and dependency vulnerabilities
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: image
-          image-ref: ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.5.0
-          severity: CRITICAL
-          vuln-type: os,library
-          ignore-unfixed: false
-          exit-code: '1'
-          format: table
       - name: Produce CycloneDX SBOM
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -132,6 +122,31 @@ jobs:
           name: nod-sbom-${{ matrix.role }}-${{ matrix.arch }}
           path: nod-${{ matrix.role }}-${{ matrix.arch }}-1.5.0.cdx.json
           retention-days: 90
+      - name: Collect full Trivy vulnerability inventory for triage
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.5.0
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          vuln-type: os,library
+          exit-code: '0'
+          format: json
+          output: nod-${{ matrix.role }}-${{ matrix.arch }}-1.5.0-vulnerabilities.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nod-security-${{ matrix.role }}-${{ matrix.arch }}
+          path: nod-${{ matrix.role }}-${{ matrix.arch }}-1.5.0-vulnerabilities.json
+          retention-days: 90
+      - name: Trivy audit — reject critical OS and dependency vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.5.0
+          severity: CRITICAL
+          vuln-type: os,library
+          ignore-unfixed: false
+          exit-code: '1'
+          format: table
       - name: Publish stable immutable image after audits on main only
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
