@@ -165,7 +165,6 @@ try{
     if(openingError)throw openingError;
     assert.equal(result.status,'succeeded');
   }
-  if(ci)await checkBrowserHandoff();
   // High-level integration: this is the same Workspace.open(...) interface
   // used by Nod's additional bots, not just the low-level transport parser.
   const botThread='bot-runtime-'+randomUUID();
@@ -190,6 +189,9 @@ try{
   console.log('NOD_RUNTIME_BOT_RETIRE_START');
   await workspace.retireBot(botThread,bot);
   console.log('NOD_RUNTIME_BOT_PDF_AND_RETIRE_OK');
+  // Keep the browser handoff test, but run it after the bot regression so a
+  // transient browser input failure cannot mask the independent bot result.
+  if(ci)await checkBrowserHandoff();
   console.log('NOD_RUNTIME_ADAPTER_TASK_OK');
 }catch(error){
   console.error('NOD_RUNTIME_ADAPTER_TASK_FAILED '+String(error?.code??error?.name??'Error').replace(/[^A-Za-z0-9_]/g,''));
