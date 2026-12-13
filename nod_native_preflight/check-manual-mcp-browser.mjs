@@ -92,6 +92,53 @@ if(process.argv[2]==='relay'){
       assert.ok(warm.every(([,bytes,decoded])=>bytes===0&&decoded>0));
       console.log('NOD_MOBILE_CACHE_OK',JSON.stringify({cold,warm}));
     } finally { await probe.close(); }
+    // A/B startup comparison for Nod 0.10.15's new Clay WebGL2 renderer.
+    // Diagnostic only: browser flags are applied to a disposable CI page,
+    // never to Home Assistant, production Chrome, or a user's preferences.
+    for(const mode of ['webgl-default','webgl2-disabled']){
+      const trial=await browser.newPage();
+      try{
+        await trial.setViewportSize({width:390,height:844});
+        if(mode==='webgl2-disabled'){
+          await trial.addInitScript(()=>{
+            const getContext=HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext=function(type,...args){
+              if(type==='webgl2')return null;
+              return getContext.call(this,type,...args);
+            };
+          });
+        }
+        await trial.addInitScript(()=>{
+          window.__startup={longTasks:[]};
+          try{
+            new PerformanceObserver(list=>{
+              for(const entry of list.getEntries())window.__startup.longTasks.push({
+                start:Math.round(entry.startTime),duration:Math.round(entry.duration),
+              });
+            }).observe({type:'longtask',buffered:true});
+          }catch{}
+        });
+        await trial.goto(base+mount+'/');
+        await trial.waitForTimeout(1200);
+        const metrics=await trial.evaluate(()=>{
+          const nav=performance.getEntriesByType('navigation')[0];
+          const longTasks=window.__startup?.longTasks??[];
+          const session=performance.getEntriesByType('resource')
+            .filter(e=>new URL(e.name).pathname.endsWith('/api/session'))
+            .map(e=>({start:Math.round(e.startTime),duration:Math.round(e.duration)}));
+          return {
+            responseStart:Math.round(nav?.responseStart??-1),
+            domContentLoaded:Math.round(nav?.domContentLoadedEventEnd??-1),
+            load:Math.round(nav?.loadEventEnd??-1),session,
+            longTasksCount:longTasks.length,
+            longTasksTotalMs:longTasks.reduce((sum,e)=>sum+e.duration,0),
+            maxLongTaskMs:Math.max(0,...longTasks.map(e=>e.duration)),
+            clayCanvasCount:document.querySelectorAll('canvas.avatar-canvas').length,
+          };
+        });
+        console.log('NOD_STARTUP_CLAY_AB',mode,JSON.stringify(metrics));
+      } finally { await trial.close(); }
+    }
     // Bypass first-run model/email onboarding only; all MCP calls use the actual API.
     let sessionFailure=0;
     let introSeen=false;
