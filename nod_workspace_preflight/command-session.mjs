@@ -8,8 +8,16 @@ const active=new Set();
 let uncertain=false,recovering=false;
 export function openCommandSession(socket,header){
   const recover=header?.type==='recover';
-  if(!header||header.program!==manifest.command||Object.keys(header).sort().join(',')!==(recover?'program,type':'program,threadId,type')||
+  const bot=header?.bot;
+  const hasBot=bot!==undefined;
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  if(!header||header.program!==manifest.command||
+    Object.keys(header).sort().join(',')!==(recover?(hasBot?'bot,program,type':'program,type'):(hasBot?'bot,program,threadId,type':'program,threadId,type'))||
+    (hasBot&&(!bot||typeof bot!=='object'||Array.isArray(bot)||Object.keys(bot).sort().join(',')!=='id,uid'||
+      !uuid.test(bot.id)||!Number.isSafeInteger(bot.uid)||bot.uid<100000||bot.uid>1000000000))||
     (!recover&&(header.type!=='command'||typeof header.threadId!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(header.threadId))))throw Error();
+  // Only this narrow session broker may launch a bot with a different Linux UID.
+  if(process.getuid()!==0)throw Error('Workspace identity broker unavailable');
   let pending=Buffer.alloc(0),child,started=false,closed=false,confirmed=false,stdoutPending='',timer,finished=false;
   const initial=setTimeout(()=>socket.destroy(),5000);
   socket.setTimeout(0);
@@ -67,8 +75,15 @@ export function openCommandSession(socket,header){
           return;
         }
       }
+      const home=bot&&header.type==='command'
+        ? `/workspace/${header.threadId}/bots/${bot.id}/.home`
+        : '/data/workspace-home';
       child=spawn('/usr/bin/python3',['-I','-u','/app/command-entry.py',recover?'@recover':header.threadId],{
-        cwd:'/var/tmp',shell:false,env:{PATH:'/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin',HOME:'/data/workspace-home',LANG:'C.UTF-8'},
+        cwd:'/var/tmp',shell:false,uid:bot?.uid??61043,gid:bot?1003:1000,
+        env:{PATH:bot?`${home}/.local/bin:/opt/nod-artifacts/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`:'/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin',
+          HOME:home,NPM_CONFIG_PREFIX:bot?`${home}/.local`:'/data/workspace-home/.local',
+          PIPX_HOME:bot?`${home}/.local/pipx`:'/data/workspace-home/.local/pipx',
+          PIPX_BIN_DIR:bot?`${home}/.local/bin`:'/data/workspace-home/.local/bin',LANG:'C.UTF-8'},
         stdio:['pipe','pipe','pipe']});
       const earlier=recover?[...active].map(process=>new Promise(resolve=>{
         if(process.exitCode!==null||process.signalCode!==null)resolve();else process.once('close',resolve);
