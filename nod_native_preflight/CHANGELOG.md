@@ -1,5 +1,19 @@
 # Changelog / Historial de cambios
 
+## 1.5.0-beta.5
+
+### English
+
+- **Fix custom image uploads for bot avatars in Home Assistant Ingress.** Nod's avatar picker converts a selected PNG/JPG into a local `data:image` URL before uploading it. Ingress' restrictive CSP blocked the in-browser conversion with `Failed to fetch`; this release permits only local `data:` fetches while continuing to block external connections.
+- Add a browser regression test that checks the data URL conversion and the narrowly scoped CSP allowance. No changes to the authentication, attachment upload limits, Workspace isolation or Browser app.
+- **Experimental:** update only Nod Server to `1.5.0-beta.5`; keep Nod Workspace `1.5.0-beta.4` and Browser `1.5.0-beta.1`. Verify avatar upload and persistence before any stable release.
+
+### Español
+
+- **Corregida la subida de imágenes personalizadas para los avatares de los agentes en Home Assistant Ingress.** El selector convierte PNG/JPG en una URL local `data:image` antes de subirla; la política CSP de Ingress bloqueaba esa conversión y mostraba `Failed to fetch`. Ahora permite únicamente peticiones locales `data:` sin habilitar conexiones externas.
+- Se añade una prueba de regresión en Chromium para comprobar la conversión y el alcance restringido de la excepción CSP. Sin cambios en autenticación, límites de adjuntos, aislamiento de Workspace ni Nod Browser.
+- **Experimental:** actualiza solamente Nod Server a `1.5.0-beta.5`; mantén Nod Workspace en `1.5.0-beta.4` y Browser en `1.5.0-beta.1`. Verifica la subida y persistencia del avatar antes de publicar la versión estable.
+
 ## 1.5.0-beta.4
 
 ### English
