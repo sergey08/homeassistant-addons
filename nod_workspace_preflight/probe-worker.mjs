@@ -30,8 +30,12 @@ const server=net.createServer(socket=>{
       started=true;
       const wait=line==='wait';
       const program=wait?'import time; time.sleep(60)':'print(42)';
-      child=spawn('/opt/nod-artifacts/bin/python',['-I','-c',program],{
-        cwd:'/workspace',uid:61043,gid:1000,
+      child=spawn('/usr/bin/setpriv',[
+        '--reuid','61043','--regid','1000','--clear-groups',
+        '--no-new-privs','--bounding-set=-all','--inh-caps=-all','--ambient-caps=-all',
+        '/opt/nod-artifacts/bin/python','-I','-c',program,
+      ],{
+        cwd:'/workspace',
         env:{PATH:'/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin',HOME:'/data/workspace-home',LANG:'C.UTF-8'},stdio:['ignore','pipe','ignore'],shell:false});
       child.on('error',()=>socket.destroy());
       child.stdout.on('data',chunk=>{if(!closed&&!wait&&chunk.toString().trim()==='42')socket.write('result:42\n');});
