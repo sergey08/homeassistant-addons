@@ -169,6 +169,16 @@ export async function checkArtifacts(page, base, mount, printDirectory) {
   }, [mount, avatarBotId]);
   assert.equal(avatarSaved,true);
   console.log('NOD_BOT_AVATAR_UPLOAD_AND_PERSISTENCE_OK');
+  // Image rendering is a separate regression: a canonical /api/artifacts/UUID
+  // is persisted, but the <img> request must use the HA Ingress path.
+  await page.goto(base+mount+'/');
+  await page.waitForFunction(() => {
+    const images=[...document.querySelectorAll('img[src*="/api/artifacts/"]')];
+    return images.some(img=>img.complete && img.naturalWidth>0 &&
+      img.getAttribute('src')?.startsWith('/api/hassio_ingress/'));
+  },undefined,{timeout:15000});
+  console.log('NOD_BOT_AVATAR_RENDER_INGRESS_OK');
+  await page.goto(base+mount+'/artifacts');
   const library = base + mount + '/api/artifacts';
   const response = await page.request.get(library);
   assert.equal(response.status(), 200);
