@@ -1,5 +1,21 @@
 # Changelog / Historial de cambios
 
+## 1.5.0-beta.4
+
+### English
+
+- **Workspace for additional bots.** The private authenticated worker now supports per-bot Linux identities, isolated writable directories and command execution without elevated privileges.
+- Bot retirement preserves the upstream process sweep and permits only its exact team-note removal command, validated against path traversal and arbitrary execution.
+- CI tests PDF creation/attachment, cross-bot write denial, no-new-privileges, process cleanup and AMD64/ARM64.
+- **Experimental:** update Workspace first, then Server to matching 1.5.0-beta.4. Keep Browser on 1.5.0-beta.1. Back up before upgrading.
+
+### Español
+
+- **Workspace para agentes adicionales.** El trabajador privado autenticado utiliza identidades Linux separadas, carpetas de escritura aisladas y comandos sin privilegios elevados.
+- La retirada de agentes conserva la detención de procesos y solo permite eliminar su nota interna mediante un comando y una ruta validados.
+- CI comprueba creación y adjunto de PDF, bloqueo de escrituras entre agentes, ausencia de privilegios elevados, limpieza y compatibilidad AMD64/ARM64.
+- **Experimental:** actualiza primero Workspace y después Server a 1.5.0-beta.4; conserva Browser en 1.5.0-beta.1. Realiza una copia antes.
+
 ## 1.5.0-beta.1
 
 ### English
