@@ -46,6 +46,53 @@ try{
   const artifacts=await run(['/opt/nod-artifacts/bin/python','-I','-c','import docx,openpyxl; from pypdf import PdfWriter,PdfReader; d=docx.Document(); d.add_paragraph("synthetic"); d.save("fixture.docx"); b=openpyxl.Workbook(); b.active["A1"]=42; b.save("fixture.xlsx"); w=PdfWriter(); w.add_blank_page(width=200,height=200); w.write("fixture.pdf"); assert docx.Document("fixture.docx").paragraphs[0].text=="synthetic"; assert openpyxl.load_workbook("fixture.xlsx").active["A1"].value==42; assert len(PdfReader("fixture.pdf").pages)==1; print("artifacts-ok")']);
   assert.equal(artifacts.stdout.toString(),'artifacts-ok\n');
   console.log('NOD_WORKSPACE_PROTOCOL_FILES_OK');
+  // Exercise the real authenticated remote launcher and worker under distinct
+  // kernel UIDs. Keep synthetic files inside this disposable task only.
+  const botA={id:randomUUID(),uid:150001};
+  const botB={id:randomUUID(),uid:150002};
+  const botRun=(bot,script)=>runWorkspaceCommand({
+    ...options,bot,args:['/opt/nod-artifacts/bin/python','-I','-c',script],timeoutMs:15000,
+  });
+  await python('import os; os.chmod(".",0o755); os.makedirs("bots",exist_ok=True); os.chmod("bots",0o1777); os.makedirs("team",exist_ok=True); os.chmod("team",0o1777)');
+  const botPdf=`import os,pathlib
+assert os.getuid()==150001 and os.getgid()==1003
+status=dict(line.split(":",1) for line in pathlib.Path("/proc/self/status").read_text().splitlines() if ":" in line)
+assert status["NoNewPrivs"].strip()=="1"
+assert all(int(status[k].strip(),16)==0 for k in ("CapEff","CapPrm","CapBnd","CapAmb"))
+assert not os.access("/data/workspace-home",os.R_OK)
+assert not os.access("/run/nod-workspace-gateway/settings.json",os.R_OK)
+p=pathlib.Path("bots/${botA.id}")
+p.mkdir(mode=0o755,parents=False,exist_ok=False)
+p.chmod(0o755)
+from pypdf import PdfWriter,PdfReader
+w=PdfWriter();w.add_blank_page(width=200,height=200);w.write(p/"bot.pdf")
+assert len(PdfReader(p/"bot.pdf").pages)==1
+print("bot-artifact-ok")
+`;
+  const resultBot=await botRun(botA,botPdf);
+  assert.equal(resultBot.exitCode,0,resultBot.stderr.toString());
+  assert.equal(resultBot.stdout.toString().trim(),'bot-artifact-ok');
+  // Nod's service user must still be able to read a bot-generated attachment.
+  const readable=await run(['/opt/nod-artifacts/bin/python','-I','-c',`from pypdf import PdfReader
+assert len(PdfReader("bots/${botA.id}/bot.pdf").pages)==1
+print("bot-attachment-readable")
+`]);
+  assert.equal(readable.stdout.toString().trim(),'bot-attachment-readable');
+  const second=await botRun(botB,`import os,pathlib
+assert os.getuid()==150002 and os.getgid()==1003
+p=pathlib.Path("bots/${botA.id}/intrusion.txt")
+try: p.write_text("forbidden")
+except PermissionError: print("cross-bot-write-blocked")
+else: raise AssertionError("bot B wrote to bot A workspace")
+`);
+  assert.equal(second.exitCode,0,second.stderr.toString());
+  assert.equal(second.stdout.toString().trim(),'cross-bot-write-blocked');
+  const cleaned=await botRun(botA,`import os,pathlib
+p=pathlib.Path("bots/${botA.id}")
+(p/"bot.pdf").unlink();p.rmdir();print("bot-cleanup-ok")
+`);
+  assert.equal(cleaned.exitCode,0,cleaned.stderr.toString());
+  console.log('NOD_WORKSPACE_BOT_UID_AND_ISOLATION_OK');
   let client;let interruptedPid,interruptedLine='';
   const broken=runWorkspaceCommand({...options,args:['/usr/bin/python3','-I','-c','import os,time; print(os.getpid(),flush=True); time.sleep(60)'],
     spawn:(...args)=>{client=launcher(...args);return client;},onData:bytes=>{interruptedLine+=bytes.toString();if(interruptedLine.includes('\n')){interruptedPid=Number(interruptedLine.trim());client.kill('SIGKILL');}}});
