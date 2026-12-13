@@ -7,10 +7,17 @@ RUN node /tmp/extract-workspace.mjs /app /app/workspace-programs
 COPY workspace-runtime.mjs workspace-launcher.mjs workspace-command-client.mjs /app/
 COPY patch-embedded-ui.mjs patch-browser-launcher.mjs patch-browser-exposure.mjs patch-workspace-runtime.mjs request-uuid.mjs /tmp/
 RUN node /tmp/patch-embedded-ui.mjs && node /tmp/patch-browser-launcher.mjs && node /tmp/patch-browser-exposure.mjs && node /tmp/patch-workspace-runtime.mjs
-RUN corepack enable && pnpm install --frozen-lockfile && pnpm exec vite build --base=./
+# Keep the upstream pin while selecting the patched cross-spawn release.
+RUN grep -qx 'overrides:' pnpm-workspace.yaml \
+    && sed -i "/^overrides:\$/a\  'cross-spawn@^7': 7.1.0" pnpm-workspace.yaml \
+    && corepack enable \
+    && pnpm install --lockfile-only --no-frozen-lockfile \
+    && pnpm install --frozen-lockfile \
+    && pnpm exec vite build --base=./
 
 FROM voice-test-build AS build
-RUN pnpm prune --prod && pnpm store prune
+RUN pnpm prune --prod && pnpm store prune \
+    && node -e "if (require('cross-spawn/package.json').version !== '7.1.0') process.exit(1)"
 
 FROM node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 AS node
 FROM docker:29.10.2-cli@sha256:7033d6e9290fd5ef08d3844decb87257ec87670a62865d5be57f8fa10bbb3a08 AS docker
