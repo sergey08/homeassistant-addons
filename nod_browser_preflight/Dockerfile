@@ -1,10 +1,10 @@
-FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS upstream
+FROM node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 AS upstream
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 ARG NOD_UPSTREAM_REV=e4e871457210910bbc1ef744b09c4a2ec7c05f13
 RUN git init && git remote add origin https://github.com/n8n-io/nod.git && git fetch --depth=1 origin "$NOD_UPSTREAM_REV" && git checkout --detach FETCH_HEAD && test "$(git rev-parse HEAD)" = "$NOD_UPSTREAM_REV"
 
-FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS build
+FROM node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 AS build
 WORKDIR /app
 COPY --from=upstream /src/package.json /src/pnpm-lock.yaml /src/pnpm-workspace.yaml ./
 COPY --from=upstream /src/patches ./patches
@@ -17,7 +17,7 @@ RUN node_modules/.bin/esbuild src/providers/container-browser/worker.ts src/prov
     && install -D -m 555 "$agent" "/out/$agent" \
     && install -D -m 555 src/providers/container-browser/chromium.sh /out/src/providers/container-browser/chromium.sh
 
-FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS browser
+FROM node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 AS browser
 ARG NOD_RUNTIME_REFRESH
 RUN apt-get update && apt-get install -y --no-install-recommends \
     chromium xvfb xauth xdotool ffmpeg fonts-liberation fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji ca-certificates \

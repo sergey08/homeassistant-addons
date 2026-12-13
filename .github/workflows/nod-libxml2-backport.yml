@@ -1,0 +1,102 @@
+name: Verify libxml2 security backport
+
+on:
+  workflow_call:
+  pull_request:
+    paths:
+      - '.github/workflows/nod-libxml2-backport.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compare-source:
+    if: github.repository == 'sergey08/homeassistant-addons' && (github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/nod-apps-1.5.0'))
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - name: Fetch the Ubuntu patch through the signed Noble source index
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update
+          mkdir -p "$RUNNER_TEMP/nod-libxml2/ubuntu"
+          cd "$RUNNER_TEMP/nod-libxml2/ubuntu"
+          apt-get source libxml2
+          cd libxml2-*/
+          version=$(dpkg-parsechangelog --show-field Version)
+          dpkg --compare-versions "$version" ge '2.9.14+dfsg-1.3ubuntu3.8'
+          install -m 0444 debian/patches/CVE-2026-6653.patch "$RUNNER_TEMP/nod-libxml2/CVE-2026-6653.patch"
+          printf 'Ubuntu source: %s\n' "$version"
+          echo "6c2b8a7b6fa470efcb1854e5c73bd7e1ae1663d8b111e27ce9232bbc1fe44f54  $RUNNER_TEMP/nod-libxml2/CVE-2026-6653.patch" | sha256sum -c
+      - name: Check and build the patched Debian Trixie source
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$RUNNER_TEMP/nod-libxml2:/output" \
+            -v "$RUNNER_TEMP/nod-libxml2/CVE-2026-6653.patch:/input/CVE-2026-6653.patch:ro" \
+            node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 \
+            sh -ec '
+              export DEBIAN_FRONTEND=noninteractive
+              sed -i "s/^Types: deb$/Types: deb deb-src/" /etc/apt/sources.list.d/debian.sources
+              apt-get update
+              apt-get install -y --no-install-recommends build-essential dpkg-dev patch
+              apt-get build-dep -y libxml2
+              mkdir /build
+              cd /build
+              apt-get source libxml2
+              cd libxml2-*/
+              test "$(dpkg-parsechangelog --show-field Version)" = "2.12.7+dfsg+really2.9.14-2.1+deb13u3"
+              patch --dry-run --batch --forward --fuzz=0 -p1 < /input/CVE-2026-6653.patch
+              install -m 0644 /input/CVE-2026-6653.patch debian/patches/CVE-2026-6653.patch
+              printf "\nCVE-2026-6653.patch\n" >> debian/patches/series
+              dpkg-buildpackage -b -uc -us -j2
+              install -m 0444 ../libxml2_*_"$(dpkg --print-architecture)".deb /output/libxml2.deb
+            '
+      - name: Smoke-test PostgreSQL XML with the rebuilt library
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint /bin/sh \
+            -v "$RUNNER_TEMP/nod-libxml2/libxml2.deb:/input/libxml2.deb:ro" \
+            postgres:17.12-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9 \
+            -ec '
+              dpkg -i /input/libxml2.deb
+              install -d -o postgres -g postgres /tmp/backport-db
+              gosu postgres initdb -D /tmp/backport-db --auth-local=peer --auth-host=scram-sha-256 --no-locale
+              gosu postgres pg_ctl -D /tmp/backport-db -l /tmp/backport-db/server.log -o "-c listen_addresses= -k /tmp" -w start
+              result=$(gosu postgres psql -h /tmp -At -v ON_ERROR_STOP=1 -c "SELECT xpath_exists(\$\$/root/item\$\$, XMLPARSE(DOCUMENT \$\$<root><item/></root>\$\$));")
+              test "$result" = t
+              gosu postgres pg_ctl -D /tmp/backport-db -m fast -w stop
+            '
+      - name: Smoke-test FFmpeg with the rebuilt library
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$RUNNER_TEMP/nod-libxml2/libxml2.deb:/input/libxml2.deb:ro" \
+            node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 \
+            sh -ec '
+              apt-get update
+              apt-get install -y --no-install-recommends ffmpeg
+              dpkg -i /input/libxml2.deb
+              ffmpeg -nostdin -v error -f lavfi -i color=size=32x32:rate=1 -frames:v 1 -f null -
+            '
+      - name: Record the exact tested package checksum
+        run: |
+          cd "$RUNNER_TEMP/nod-libxml2"
+          sha256sum libxml2.deb > libxml2.deb.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nod-libxml2-debian-${{ runner.arch }}
+          path: |
+            ${{ runner.temp }}/nod-libxml2/libxml2.deb
+            ${{ runner.temp }}/nod-libxml2/libxml2.deb.sha256
+          if-no-files-found: error
+          retention-days: 7

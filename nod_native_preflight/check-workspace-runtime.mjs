@@ -165,6 +165,32 @@ try{
     if(openingError)throw openingError;
     assert.equal(result.status,'succeeded');
   }
+  // High-level integration: this is the same Workspace.open(...) interface
+  // used by Nod's additional bots, not just the low-level transport parser.
+  const botThread='bot-runtime-'+randomUUID();
+  ids.push(botThread);
+  const bot={id:randomUUID(),uid:160001};
+  const botSession=workspace.open({threadId:botThread,bot,
+    workspacePath:join(root,'workspaces',botThread),signal:new AbortController().signal});
+  console.log('NOD_RUNTIME_BOT_START');
+  const generated=await botSession.exec(
+    'cd '+quote(botSession.path)+' && /opt/nod-artifacts/bin/python -I -c '+
+    quote('from pypdf import PdfWriter,PdfReader; w=PdfWriter(); w.add_blank_page(width=200,height=200); w.write("hola.pdf"); assert len(PdfReader("hola.pdf").pages)==1'),
+    {timeoutMs:30000});
+  assert.equal(generated.exitCode,0,'A bot must be able to create a PDF in its own workspace');
+  console.log('NOD_RUNTIME_BOT_PDF_EXEC_SUCCEEDED');
+  const botBytes=await workspace.readArtifact(botThread,'bots/'+bot.id+'/hola.pdf',1024*1024);
+  assert.equal(Buffer.from(botBytes).subarray(0,5).toString(),'%PDF-','Nod must attach the bot-created PDF');
+  console.log('NOD_RUNTIME_BOT_PDF_ATTACHMENT_SUCCEEDED');
+  const cleaned=await botSession.exec('cd '+quote(botSession.path)+' && rm -f hola.pdf team && rm -rf .home && cd ../ && rmdir '+quote(bot.id),{timeoutMs:30000});
+  assert.equal(cleaned.exitCode,0);
+  console.log('NOD_RUNTIME_BOT_CLEANUP_SUCCEEDED');
+  assert.equal(typeof workspace.retireBot,'function');
+  console.log('NOD_RUNTIME_BOT_RETIRE_START');
+  await workspace.retireBot(botThread,bot);
+  console.log('NOD_RUNTIME_BOT_PDF_AND_RETIRE_OK');
+  // Keep the browser handoff test, but run it after the bot regression so a
+  // transient browser input failure cannot mask the independent bot result.
   if(ci)await checkBrowserHandoff();
   console.log('NOD_RUNTIME_ADAPTER_TASK_OK');
 }catch(error){
