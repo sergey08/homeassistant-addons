@@ -1,4 +1,4 @@
-FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS voice-test-build
+FROM node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 AS voice-test-build
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 RUN git init && git remote add origin https://github.com/n8n-io/nod.git && git fetch --depth=1 origin e4e871457210910bbc1ef744b09c4a2ec7c05f13 && git checkout --detach FETCH_HEAD && test "$(git rev-parse HEAD)" = e4e871457210910bbc1ef744b09c4a2ec7c05f13
@@ -12,10 +12,10 @@ RUN corepack enable && pnpm install --frozen-lockfile && pnpm exec vite build --
 FROM voice-test-build AS build
 RUN pnpm prune --prod && pnpm store prune
 
-FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS node
-FROM docker:29.8.2-cli@sha256:35cfcf893c20f2931f4909151b5407aaaeab711277de7ce8b8f521f095d54c32 AS docker
-FROM postgres:17-bookworm
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/* && groupadd -g 1000 node && useradd -m -u 1000 -g 1000 node && groupadd -g 1001 nodrelay && useradd -M -u 1001 -g 1001 -s /usr/sbin/nologin nodrelay
+FROM node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 AS node
+FROM docker:29.10.2-cli@sha256:7033d6e9290fd5ef08d3844decb87257ec87670a62865d5be57f8fa10bbb3a08 AS docker
+FROM postgres:17.12-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates libatomic1 && rm -rf /var/lib/apt/lists/* && groupadd -g 1000 node && useradd -m -u 1000 -g 1000 node && groupadd -g 1001 nodrelay && useradd -M -u 1001 -g 1001 -s /usr/sbin/nologin nodrelay
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
 WORKDIR /app
