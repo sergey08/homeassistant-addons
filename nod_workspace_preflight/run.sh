@@ -78,7 +78,13 @@ if [ -z "$peer" ]; then
 fi
 as_worker /opt/nod-artifacts/bin/python /opt/nod-workspace-selftest.py --once
 mkdir -m 0750 /run/nod-workspace
-chown "$workspace_uid:1000" /run/nod-workspace
+# With command execution enabled, the broker owns the socket directory so
+# ordinary command users cannot replace the broker endpoint.
+if [ -n "$command_flag" ]; then
+    chown 0:1000 /run/nod-workspace
+else
+    chown "$workspace_uid:1000" /run/nod-workspace
+fi
 worker_pid=
 gateway_pid=
 pairing_pid=
@@ -100,7 +106,14 @@ trap 'exit 0' TERM INT
 # A narrow root identity broker is needed to spawn per-bot processes with
 # uid>=100000. It only accepts pinned command protocol through a private socket;
 # actual commands always drop to node or to the validated bot UID.
-env -i PATH=/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin HOME=/data/workspace-home LANG=C.UTF-8 node /app/probe-worker.mjs "$command_flag" &
+if [ -n "$command_flag" ]; then
+    # Drop network-administration capability after the offline firewall is set.
+    env -i PATH=/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin HOME=/data/workspace-home LANG=C.UTF-8 \
+      setpriv --bounding-set=-net_admin --inh-caps=-all --ambient-caps=-all \
+      node /app/probe-worker.mjs "$command_flag" &
+else
+    as_worker node /app/probe-worker.mjs &
+fi
 worker_pid=$!
 for i in $(seq 1 15); do
     if as_worker test -S /run/nod-workspace/control.sock; then break; fi
