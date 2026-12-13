@@ -1,4 +1,4 @@
-FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS upstream
+FROM node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 AS upstream
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 RUN git init && git remote add origin https://github.com/n8n-io/nod.git && git fetch --depth=1 origin e4e871457210910bbc1ef744b09c4a2ec7c05f13 && git checkout --detach FETCH_HEAD && test "$(git rev-parse HEAD)" = e4e871457210910bbc1ef744b09c4a2ec7c05f13
@@ -10,7 +10,7 @@ FROM rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2
 COPY --from=upstream /src/src/providers/docker/install-rtk.sh /tmp/install-rtk.sh
 RUN sh /tmp/install-rtk.sh
 
-FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+FROM node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66
 ARG NOD_RUNTIME_REFRESH
 RUN apt-get update && apt-get install -y --no-install-recommends iptables python3 python-is-python3 python3-pip python3-venv python3-requests python3-bs4 pipx ffmpeg poppler-utils jq tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu tesseract-ocr-por tesseract-ocr-spa tesseract-ocr-fra ca-certificates curl git unzip ripgrep libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji qpdf ghostscript zip xz-utils file sqlite3 tesseract-ocr-cat tesseract-ocr-ita tesseract-ocr-nld && rm -rf /var/lib/apt/lists/*
 COPY --from=upstream /src/src/providers/docker/workspace-video.txt /tmp/workspace-video.txt
@@ -25,8 +25,8 @@ replacements = {
     "workspace-video.txt": {
         "brotli==1.2.0": [
             "1.2.1",
-            "6b3c3d5794212a54434b4856f808f7bdf7ad48eacadaadb5b2346fc9a639365a",
-            "b0faa0b9af9367748388345d5b12f6add2a9cf896481e72910e88fbfe14ecd54"
+            "264fd5b200f6f6170cb551a4b9fcaabf8aa846ddaefe72db4d5f49f9d3743df9",
+            "b5b458950312830913f837e179ce9221000ab7a20b4e42d7b48c1fcd79140de1"
         ],
         "certifi==2026.7.22": [
             "2026.10.18",
@@ -36,8 +36,8 @@ replacements = {
     "workspace-artifacts.txt": {
         "pillow==12.3.0": [
             "13.0.0",
-            "a625df9a2a5597fa5e5266e01aefc82604bb85d291e3547981e863560d75da6c",
-            "7c88c10dd432f3b39ccdafc9ed81d0c21b8fd634502574da76d1bfa4fe2c76d0"
+            "5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582",
+            "19b66ca0a4d25cc0200b381ce824c7ea090db61427315e73cfb05dbf1b35c369"
         ]
     }
 }
