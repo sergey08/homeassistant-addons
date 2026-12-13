@@ -185,7 +185,9 @@ try{
   console.log('NOD_RUNTIME_BOT_PDF_ATTACHMENT_SUCCEEDED');
   const cleaned=await botSession.exec('cd '+quote(botSession.path)+' && rm -f hola.pdf team && rm -rf .home && cd ../ && rmdir '+quote(bot.id),{timeoutMs:30000});
   assert.equal(cleaned.exitCode,0);
+  console.log('NOD_RUNTIME_BOT_CLEANUP_SUCCEEDED');
   assert.equal(typeof workspace.retireBot,'function');
+  console.log('NOD_RUNTIME_BOT_RETIRE_START');
   await workspace.retireBot(botThread,bot);
   console.log('NOD_RUNTIME_BOT_PDF_AND_RETIRE_OK');
   console.log('NOD_RUNTIME_ADAPTER_TASK_OK');
