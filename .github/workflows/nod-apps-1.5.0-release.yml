@@ -157,6 +157,7 @@ jobs:
         with:
           scan-type: image
           image-ref: ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.5.0
+          scanners: vuln
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           vuln-type: os,library
           exit-code: '0'
