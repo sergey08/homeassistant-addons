@@ -122,7 +122,19 @@ jobs:
           (cd "$patch_dir" && sha256sum -c libxml2.deb.sha256)
           docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" -f - "$patch_dir" <<'DOCKERFILE'
           FROM nod-release-base:local
-          RUN --mount=type=bind,source=libxml2.deb,target=/tmp/libxml2.deb,readonly dpkg -i /tmp/libxml2.deb && test -z "$(dpkg -V libxml2)"
+          RUN --mount=type=bind,source=libxml2.deb,target=/tmp/libxml2.deb,readonly <<'VERIFY'
+          set -eu
+          dpkg -i /tmp/libxml2.deb
+          expected=$(mktemp -d)
+          trap 'rm -rf "$expected"' EXIT
+          dpkg-deb -x /tmp/libxml2.deb "$expected"
+          set -- "$expected"/usr/lib/*/libxml2.so.2.*
+          test "$#" -eq 1
+          test -f "$1"
+          installed=${1#"$expected"}
+          cmp "$1" "$installed"
+          test "$(readlink -f "${installed%/*}/libxml2.so.2")" = "$installed"
+          VERIFY
           DOCKERFILE
           test "$(docker image inspect -f '{{.Architecture}}' "$image")" = "${{ matrix.platform }}"
       - name: Record installed security-sensitive libraries and their consumers
