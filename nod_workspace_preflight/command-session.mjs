@@ -120,6 +120,7 @@ export function openCommandSession(socket,header){
       // Transport stderr is deliberately generic; user stderr is in upstream frames.
       child.stderr.resume();
       child.once('close',async code=>{
+        if(!confirmed||code!==0)console.warn('NOD_WORKSPACE_BROKER_CHILD_UNCONFIRMED',JSON.stringify({code,signal:child.signalCode,bot:Boolean(bot),recover,stderrBytes:0}));
         finished=true;active.delete(child);clearTimeout(timer);
         if(!confirmed||code!==0)uncertain=true;
         else if(recover){await Promise.allSettled(earlier);if(active.size===0)uncertain=false;}
