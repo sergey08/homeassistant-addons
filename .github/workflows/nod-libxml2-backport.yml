@@ -1,0 +1,54 @@
+name: Verify libxml2 security backport
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/nod-libxml2-backport.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compare-source:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/nod-apps-1.5.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Fetch the Ubuntu patch through the signed Noble source index
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update
+          mkdir -p "$RUNNER_TEMP/nod-libxml2/ubuntu"
+          cd "$RUNNER_TEMP/nod-libxml2/ubuntu"
+          apt-get source libxml2
+          cd libxml2-*/
+          version=$(dpkg-parsechangelog --show-field Version)
+          dpkg --compare-versions "$version" ge '2.9.14+dfsg-1.3ubuntu3.8'
+          install -m 0444 debian/patches/CVE-2026-6653.patch "$RUNNER_TEMP/nod-libxml2/CVE-2026-6653.patch"
+          printf 'Ubuntu source: %s\n' "$version"
+          sha256sum "$RUNNER_TEMP/nod-libxml2/CVE-2026-6653.patch"
+      - name: Check and build the patched Debian Trixie source
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$RUNNER_TEMP/nod-libxml2/CVE-2026-6653.patch:/input/CVE-2026-6653.patch:ro" \
+            node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 \
+            sh -ec '
+              export DEBIAN_FRONTEND=noninteractive
+              sed -i "s/^Types: deb$/Types: deb deb-src/" /etc/apt/sources.list.d/debian.sources
+              apt-get update
+              apt-get install -y --no-install-recommends build-essential dpkg-dev patch
+              apt-get build-dep -y libxml2
+              mkdir /build
+              cd /build
+              apt-get source libxml2
+              cd libxml2-*/
+              dpkg-parsechangelog --show-field Version
+              patch --dry-run --batch --forward --fuzz=0 -p1 < /input/CVE-2026-6653.patch
+              install -m 0644 /input/CVE-2026-6653.patch debian/patches/CVE-2026-6653.patch
+              printf "\nCVE-2026-6653.patch\n" >> debian/patches/series
+              dpkg-buildpackage -b -uc -us -j2
+            '
