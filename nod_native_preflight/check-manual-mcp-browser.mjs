@@ -119,7 +119,7 @@ if(process.argv[2]==='relay'){
           }catch{}
         });
         await trial.goto(base+mount+'/');
-        await trial.waitForTimeout(1200);
+        await trial.waitForTimeout(3800);
         const metrics=await trial.evaluate(()=>{
           const nav=performance.getEntriesByType('navigation')[0];
           const longTasks=window.__startup?.longTasks??[];
@@ -134,6 +134,9 @@ if(process.argv[2]==='relay'){
             longTasksTotalMs:longTasks.reduce((sum,e)=>sum+e.duration,0),
             maxLongTaskMs:Math.max(0,...longTasks.map(e=>e.duration)),
             clayCanvasCount:document.querySelectorAll('canvas.avatar-canvas').length,
+            shellVisible:Boolean(document.querySelector('.app-shell')),
+            progressVisible:Boolean(document.querySelector('.setup-progress')),
+            documentVisibility:document.visibilityState,
           };
         });
         console.log('NOD_STARTUP_CLAY_AB',mode,JSON.stringify(metrics));
