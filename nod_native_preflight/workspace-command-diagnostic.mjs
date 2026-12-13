@@ -72,7 +72,7 @@ print("bot-artifact-ok")
   const readable=await run(['/opt/nod-artifacts/bin/python','-I','-c',`from pypdf import PdfReader
 assert len(PdfReader("bots/${botA.id}/bot.pdf").pages)==1
 print("bot-attachment-readable")
-`);
+`]);
   assert.equal(readable.stdout.toString().trim(),'bot-attachment-readable');
   const second=await botRun(botB,`import os,pathlib
 assert os.getuid()==150002 and os.getgid()==1003
