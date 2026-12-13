@@ -8,6 +8,7 @@ on:
       - 'README.md'
       - 'docs/releases/nod-apps-v1.5.0.md'
       - '.github/workflows/nod-apps-1.5.0-release.yml'
+      - '.github/workflows/nod-libxml2-backport.yml'
   push:
     branches: [main]
     paths:
@@ -16,6 +17,7 @@ on:
       - 'nod_browser_preflight/**'
       - 'docs/releases/nod-apps-v1.5.0.md'
       - '.github/workflows/nod-apps-1.5.0-release.yml'
+      - '.github/workflows/nod-libxml2-backport.yml'
 permissions:
   contents: read
 concurrency:
@@ -68,7 +70,10 @@ jobs:
              JSON.stringify({moderate:count.moderate,high:count.high,critical:count.critical,
                ignoredWindowsOnly:critical.length,productionLinuxOnly:true}));
           JS
+  libxml2:
+    uses: ./.github/workflows/nod-libxml2-backport.yml
   images:
+    needs: libxml2
     if: github.repository == 'sergey08/homeassistant-addons' && (github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/nod-apps-1.5.0'))
     runs-on: ${{ matrix.runner }}
     permissions:
@@ -103,11 +108,22 @@ jobs:
           grep -q 'Stable release 1.5.0' README.md
           grep -q 'Versión estable 1.5.0' README.md
           test -s docs/releases/nod-apps-v1.5.0.md
+      - uses: actions/download-artifact@v4
+        with:
+          name: nod-libxml2-debian-${{ runner.arch }}
+          path: ${{ runner.temp }}/nod-libxml2
       - name: Build exact final candidate
         run: |
           set -euo pipefail
           image="ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.5.0"
-          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" "nod_${{ matrix.folder }}_preflight"
+          base=nod-release-base:local
+          docker build -t "$base" "nod_${{ matrix.folder }}_preflight"
+          patch_dir="$RUNNER_TEMP/nod-libxml2"
+          (cd "$patch_dir" && sha256sum -c libxml2.deb.sha256)
+          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" -f - "$patch_dir" <<'DOCKERFILE'
+          FROM nod-release-base:local
+          RUN --mount=type=bind,source=libxml2.deb,target=/tmp/libxml2.deb,readonly dpkg -i /tmp/libxml2.deb
+          DOCKERFILE
           test "$(docker image inspect -f '{{.Architecture}}' "$image")" = "${{ matrix.platform }}"
       - name: Record installed security-sensitive libraries and their consumers
         run: |
