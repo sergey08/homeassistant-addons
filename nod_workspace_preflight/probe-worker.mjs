@@ -47,5 +47,9 @@ const server=net.createServer(socket=>{
   });
 });
 server.maxConnections=4;
-server.listen(path,()=>{chownSync(path,0,1000);chmodSync(path,0o660);console.log('NOD_WORKSPACE_PROBE_WORKER_READY');});
+server.listen(path,()=>{
+  if(process.getuid()===0)chownSync(path,0,1000);
+  chmodSync(path,0o660);
+  console.log('NOD_WORKSPACE_PROBE_WORKER_READY');
+});
 server.on('error',()=>process.exit(1));
