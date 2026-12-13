@@ -118,6 +118,18 @@ if(process.argv[2]==='relay'){
             }).observe({type:'longtask',buffered:true});
           }catch{}
         });
+        // Make A/B exercise the actual authenticated bot shell rather than
+        // the first-run onboarding. Same CI-only settings override as below.
+        await trial.route('**/api/session',async route=>{
+          const response=await route.fetch();
+          if(!response.ok())return route.fulfill({response});
+          const session=await response.json();
+          if(session.settings){
+            session.settings.onboardingCompleted=true;
+            session.settings.botsIntroSeen=true;
+          }
+          await route.fulfill({response,json:session});
+        });
         await trial.goto(base+mount+'/');
         await trial.waitForTimeout(3800);
         const metrics=await trial.evaluate(()=>{
