@@ -15,6 +15,24 @@ const name = 'Version two content';
 const csv = 'Item,Total\nPaper,42\n';
 const absentId = '00000000-0000-4000-8000-000000000001';
 
+const pdfTitle = 'CI mobile PDF';
+function previewPdf() {
+  const stream = '0 0 0 rg 50 50 100 100 re f\n';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> /Contents 4 0 R >>',
+    '<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream',
+  ];
+  let pdf = '%PDF-1.4\n';
+  let table = 'xref\n0 5\n0000000000 65535 f \n';
+  objects.forEach((body, index) => {
+    table += String(pdf.length).padStart(10, '0') + ' 00000 n \n';
+    pdf += (index+1) + ' 0 obj\n' + body + '\nendobj\n';
+  });
+  return pdf + table + 'trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n' + pdf.length + '\n%%EOF\n';
+}
+
 async function seedArtifacts() {
   const root = '/data/nod-native-v1';
   const [password, token] = readFileSync(root + '/secrets', 'utf8').split('\n');
@@ -50,6 +68,7 @@ async function seedArtifacts() {
     const page = (heading) => '<!doctype html><title>' + reportTitle + '</title><h1>' + heading + '</h1>';
     await publish('report.html', reportTitle, page('Version one content'));
     await publish('report.html', reportTitle, page(name));
+    await publish('mobile.pdf', pdfTitle, previewPdf());
     await publish('budget.csv', csvTitle, csv);
     // Minimal XLSX with the same two rows as the CSV. The container only
     // ships the production server modules; the spreadsheet parser is in Vite.
@@ -166,6 +185,19 @@ export async function checkArtifacts(page, base, mount, printDirectory) {
   }
   const close = () => page.getByRole('button', { name: 'Close preview', exact: true }).click();
 
+  const viewport = page.viewportSize();
+  await page.setViewportSize({width:390,height:844});
+  await card(pdfTitle).click();
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('.attachment-pdf-page canvas');
+    if (!canvas || !canvas.getBoundingClientRect().width || !canvas.height) return false;
+    const ctx = canvas.getContext('2d');
+    const pixel = (f) => ctx.getImageData(canvas.width*f,canvas.height*f,1,1).data;
+    return pixel(0.5)[3] === 255 && pixel(0.5)[0] < 30 && pixel(0.1)[0] > 220;
+  }, undefined, {timeout:30000});
+  await close();
+  await page.setViewportSize(viewport);
+  console.log('NOD_MOBILE_PDF_RENDER_OK');
   await card(reportTitle).click();
   await page.getByRole('button', { name: 'Next file', exact: true }).click();
   const picker = page.getByRole('combobox', { name: 'Choose a file' });

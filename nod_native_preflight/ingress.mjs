@@ -6,6 +6,8 @@ import { pipeline } from 'node:stream';
 // The UI bundle is served by Nod on loopback. Only generated Vite assets
 // qualify here. Session, uploads and API routes use separate handlers.
 function isBundleAsset(path) {
+  // Vite emits a URL module and a module worker for the PDF.js viewer.
+  if (/^\/assets\/pdf\.worker\.min-[A-Za-z0-9_-]{8}\.m?js$/.test(path)) return true;
   return /^\/assets\/[A-Za-z0-9_-]+\.(?:m?js|css|woff2?|png|svg)(?:\?v=[A-Za-z0-9_-]+)?$/.test(path);
 }
 
