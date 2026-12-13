@@ -164,7 +164,7 @@ export async function checkArtifacts(page, base, mount, printDirectory) {
       if(!fetched.ok||!(await fetched.blob()).size)throw Error('Bot avatar not available');
       return true;
     }finally{
-      await fetch('/api/bots/'+bot.id,{method:'DELETE',headers:marker});
+      await fetch(mount+'/api/bots/'+bot.id,{method:'DELETE',headers:marker});
     }
   }, mount);
   assert.equal(avatarSaved,true);
