@@ -19,7 +19,7 @@ const server=net.createServer(socket=>{
     for(let i;(i=buffer.indexOf(10))>=0;){
       const line=buffer.subarray(0,i).toString('utf8');buffer=buffer.subarray(i+1);
       if(!started&&commandsEnabled&&line.startsWith('{')){
-        try{commandSession=openCommandSession(socket,JSON.parse(line));commandSession(buffer);buffer=Buffer.alloc(0);}catch{socket.destroy();}
+        try{commandSession=openCommandSession(socket,JSON.parse(line));commandSession(buffer);buffer=Buffer.alloc(0);}catch{console.warn('NOD_WORKSPACE_HEADER_OR_SESSION_REJECTED');socket.destroy();}
         return;
       }
       if(started){
