@@ -51,7 +51,7 @@ try{
   const botA={id:randomUUID(),uid:150001};
   const botB={id:randomUUID(),uid:150002};
   const botRun=(bot,script)=>runWorkspaceCommand({
-    ...options,bot,args:['/usr/bin/python3','-I','-c',script],timeoutMs:15000,
+    ...options,bot,args:['/opt/nod-artifacts/bin/python','-I','-c',script],timeoutMs:15000,
   });
   await python('import os; os.chmod(".",0o755); os.makedirs("bots",exist_ok=True); os.chmod("bots",0o1777); os.makedirs("team",exist_ok=True); os.chmod("team",0o1777)');
   const botPdf=`import os,pathlib
@@ -69,7 +69,7 @@ print("bot-artifact-ok")
   assert.equal(resultBot.exitCode,0,resultBot.stderr.toString());
   assert.equal(resultBot.stdout.toString().trim(),'bot-artifact-ok');
   // Nod's service user must still be able to read a bot-generated attachment.
-  const readable=await python(`from pypdf import PdfReader
+  const readable=await run(['/opt/nod-artifacts/bin/python','-I','-c',`from pypdf import PdfReader
 assert len(PdfReader("bots/${botA.id}/bot.pdf").pages)==1
 print("bot-attachment-readable")
 `);
