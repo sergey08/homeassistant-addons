@@ -1,5 +1,21 @@
 # Changelog / Historial de cambios
 
+## 1.5.0-beta.7 — Chrome freezes fixed in HA Ingress / Corregidos los bloqueos de Chrome en Ingress
+
+### Español
+
+- **Corregido un bloqueo grave del navegador al iniciar Nod en Home Assistant Ingress.** Las pruebas reales de Chromium reprodujeron una tarea de **12.638 ms** del nuevo motor WebGL2 Clay, mientras que sin él la tarea más larga fue de 171 ms.
+- La interfaz servida por Home Assistant Ingress utiliza ahora el avatar alternativo ligero sin WebGL. Se conservan los avatares de imágenes PNG/JPG/WebP subidas por el usuario y el almacenamiento del agente. El Nod original fuera de Ingress no cambia.
+- Se añadió una prueba de regresión en navegador móvil autenticado que exige que se muestre la interfaz y que no se creen canvas Clay ni haya tareas largas superiores a 1.500 ms.
+- **Pendiente de confirmación en móvil y PC reales.** No liberar estable hasta comprobar que desaparecen las congelaciones. Workspace beta.4 y Browser beta.1 sin cambios.
+
+### English
+
+- **Fix a severe browser main-thread stall on Home Assistant Ingress startup.** Chromium reproduced a **12,638 ms** long task from the new Clay WebGL2 renderer; with WebGL2 unavailable, the maximum was 171 ms.
+- HA Ingress now uses Nod's lightweight non-WebGL avatar fallback. Uploaded PNG/JPG/WebP bot avatars and account storage remain intact. Original Nod outside Ingress is unaffected.
+- Add an authenticated mobile browser regression requiring the app shell to load without Clay canvases or long tasks above 1,500 ms.
+- **Real PC/mobile verification is still required.** Do not release stable until freezes are confirmed gone. Workspace beta.4 and Browser beta.1 are unchanged.
+
 ## 1.5.0-beta.6 — Avatar image display in Home Assistant Ingress / Visualización del avatar en Ingress
 
 ### Español
