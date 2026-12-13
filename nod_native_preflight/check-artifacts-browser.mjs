@@ -126,6 +126,19 @@ async function savedPdf(directory) {
 export async function checkArtifacts(page, base, mount, printDirectory) {
   const result = await page.goto(base + mount + '/artifacts');
   assert.equal(result.status(), 200);
+  // Upstream bot avatar picker resizes PNG/JPG to a data:image URL, then
+  // fetch(dataUrl).blob() before posting the multipart avatar. HA Ingress CSP
+  // must allow only this local data conversion, not new remote origins.
+  const avatarBytes=await page.evaluate(async () => {
+    const blob=await (await fetch('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=')).blob();
+    return {type:blob.type,size:blob.size};
+  });
+  assert.equal(avatarBytes.type,'image/png');
+  assert.ok(avatarBytes.size>0);
+  const csp=result.headers()['content-security-policy'] || '';
+  assert.match(csp,/connect-src 'self' data:/);
+  assert.doesNotMatch(csp,/connect-src[^;]*https?:\/\//);
+  console.log('NOD_BOT_AVATAR_DATA_URL_CSP_OK');
   const library = base + mount + '/api/artifacts';
   const response = await page.request.get(library);
   assert.equal(response.status(), 200);
