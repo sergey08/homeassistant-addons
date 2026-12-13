@@ -58,8 +58,8 @@ try{
 assert os.getuid()==150001 and os.getgid()==1003
 assert not os.access("/data/workspace-home",os.R_OK)
 p=pathlib.Path("bots/${botA.id}")
-p.mkdir(mode=0o700,parents=False,exist_ok=False)
-p.chmod(0o700)
+p.mkdir(mode=0o755,parents=False,exist_ok=False)
+p.chmod(0o755)
 from pypdf import PdfWriter,PdfReader
 w=PdfWriter();w.add_blank_page(width=200,height=200);w.write(p/"bot.pdf")
 assert len(PdfReader(p/"bot.pdf").pages)==1
@@ -68,6 +68,12 @@ print("bot-artifact-ok")
   const resultBot=await botRun(botA,botPdf);
   assert.equal(resultBot.exitCode,0,resultBot.stderr.toString());
   assert.equal(resultBot.stdout.toString().trim(),'bot-artifact-ok');
+  // Nod's service user must still be able to read a bot-generated attachment.
+  const readable=await python(`from pypdf import PdfReader
+assert len(PdfReader("bots/${botA.id}/bot.pdf").pages)==1
+print("bot-attachment-readable")
+`);
+  assert.equal(readable.stdout.toString().trim(),'bot-attachment-readable');
   const second=await botRun(botB,`import os,pathlib
 assert os.getuid()==150002 and os.getgid()==1003
 p=pathlib.Path("bots/${botA.id}/intrusion.txt")
