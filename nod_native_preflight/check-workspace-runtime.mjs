@@ -179,8 +179,10 @@ try{
     quote('from pypdf import PdfWriter,PdfReader; w=PdfWriter(); w.add_blank_page(width=200,height=200); w.write("hola.pdf"); assert len(PdfReader("hola.pdf").pages)==1'),
     {timeoutMs:30000});
   assert.equal(generated.exitCode,0,'A bot must be able to create a PDF in its own workspace');
+  console.log('NOD_RUNTIME_BOT_PDF_EXEC_SUCCEEDED');
   const botBytes=await workspace.readArtifact(botThread,'bots/'+bot.id+'/hola.pdf',1024*1024);
   assert.equal(Buffer.from(botBytes).subarray(0,5).toString(),'%PDF-','Nod must attach the bot-created PDF');
+  console.log('NOD_RUNTIME_BOT_PDF_ATTACHMENT_SUCCEEDED');
   const cleaned=await botSession.exec('cd '+quote(botSession.path)+' && rm -f hola.pdf team && rm -rf .home && cd ../ && rmdir '+quote(bot.id),{timeoutMs:30000});
   assert.equal(cleaned.exitCode,0);
   assert.equal(typeof workspace.retireBot,'function');
