@@ -1,5 +1,21 @@
 # Changelog / Historial de cambios
 
+## 1.5.0-beta.4
+
+### English
+
+- **Additional bots can now use Workspace.** Fixed the Home Assistant remote adapter so each bot can generate and attach PDFs and other files under its own isolated Linux UID.
+- Bot removal now safely distinguishes process recovery from the single allowed team-note cleanup command, while rejecting arbitrary paths and commands.
+- Includes the PDF preview fix and the mobile static-cache improvement from the earlier beta candidates.
+- **Experimental:** update Workspace to 1.5.0-beta.4 first, then Server to 1.5.0-beta.4. Keep Browser at 1.5.0-beta.1. Back up apps before upgrading; do not treat this as the stable 1.5.0 release.
+
+### Español
+
+- **Los agentes adicionales ya pueden utilizar Workspace.** El adaptador de Home Assistant permite que cada bot genere y adjunte PDF y otros archivos con su propio usuario Linux aislado.
+- La retirada de bots distingue la recuperación de procesos de la eliminación estrictamente autorizada de su nota interna, rechazando rutas o comandos arbitrarios.
+- Incluye la corrección del visor PDF y la optimización de caché móvil de las betas anteriores.
+- **Experimental:** actualiza primero Workspace a 1.5.0-beta.4 y después Server a 1.5.0-beta.4. Mantén Browser en 1.5.0-beta.1. Realiza una copia de seguridad antes; todavía no es la versión estable 1.5.0.
+
 ## 1.5.0-beta.3
 
 ### English
