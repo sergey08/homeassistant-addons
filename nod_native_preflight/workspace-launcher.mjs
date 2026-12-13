@@ -55,7 +55,16 @@ export function parseWorkspaceLaunch(command,args,options,expectedProgram=manife
 export function createRemoteWorkspaceLauncher(){
   return (command,args,options)=>{
     const {thread,bot}=parseWorkspaceLaunch(command,args,options);
-    return spawn(process.execPath,['/app/workspace-command-client.mjs',thread,...(bot?[bot.id,String(bot.uid)]:[])],{
-      shell:false,env:{PATH:'/usr/local/bin:/usr/bin:/bin',LANG:'C.UTF-8'},stdio:['pipe','pipe','pipe']});
+    const diagnostic=process.env.NOD_HA_BOT_DIAGNOSTICS==='1'&&Boolean(bot);
+    if(diagnostic)console.warn('NOD_BOT_REMOTE_LAUNCH_STARTED');
+    const child=spawn(process.execPath,['/app/workspace-command-client.mjs',thread,...(bot?[bot.id,String(bot.uid)]:[])],{
+      shell:false,env:{PATH:'/usr/local/bin:/usr/bin:/bin',LANG:'C.UTF-8',
+        ...(diagnostic?{NOD_HA_BOT_DIAGNOSTICS:'1'}:{})},stdio:['pipe','pipe','pipe']});
+    if(diagnostic)child.stderr.on('data',bytes=>{
+      const output=bytes.toString('utf8');
+      for(const marker of ['NOD_BOT_CLIENT_ARGS_VALID','NOD_BOT_CLIENT_TLS_CONNECTED','NOD_BOT_CLIENT_SOCKET_CLOSED','NOD_BOT_CLIENT_CONNECT_FAILED'])
+        if(output.includes(marker))console.warn(marker);
+    });
+    return child;
   };
 }
