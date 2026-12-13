@@ -56,7 +56,11 @@ try{
   await python('import os; os.chmod(".",0o755); os.makedirs("bots",exist_ok=True); os.chmod("bots",0o1777); os.makedirs("team",exist_ok=True); os.chmod("team",0o1777)');
   const botPdf=`import os,pathlib
 assert os.getuid()==150001 and os.getgid()==1003
+status=dict(line.split(":",1) for line in pathlib.Path("/proc/self/status").read_text().splitlines() if ":" in line)
+assert status["NoNewPrivs"].strip()=="1"
+assert all(int(status[k].strip(),16)==0 for k in ("CapEff","CapPrm","CapBnd","CapAmb"))
 assert not os.access("/data/workspace-home",os.R_OK)
+assert not os.access("/run/nod-workspace-gateway/settings.json",os.R_OK)
 p=pathlib.Path("bots/${botA.id}")
 p.mkdir(mode=0o755,parents=False,exist_ok=False)
 p.chmod(0o755)
