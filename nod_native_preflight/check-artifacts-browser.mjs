@@ -160,7 +160,7 @@ export async function checkArtifacts(page, base, mount, printDirectory) {
       if(!changed.ok)throw Error('Could not set bot avatar: '+changed.status);
       const saved=await changed.json();
       if(saved.avatar!==file.url)throw Error('Bot avatar was not persisted');
-      const fetched=await fetch(file.url);
+      const fetched=await fetch(file.url.startsWith('/') ? mount+file.url : file.url);
       if(!fetched.ok||!(await fetched.blob()).size)throw Error('Bot avatar not available');
       return true;
     }finally{
