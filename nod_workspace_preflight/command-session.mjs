@@ -6,16 +6,21 @@ const manifest=JSON.parse(readFileSync('/opt/nod-workspace-programs/manifest.jso
 const stopProgram=readFileSync('/opt/nod-workspace-programs/stop.py','utf8');
 const active=new Set();
 let uncertain=false,recovering=false;
-export function openCommandSession(socket,header){
+export function validateWorkspaceHeader(header,expectedProgram=manifest.command){
   const recover=header?.type==='recover';
   const bot=header?.bot;
   const hasBot=bot!==undefined;
   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-  if(!header||header.program!==manifest.command||
+  if(!header||typeof header!=='object'||Array.isArray(header)||header.program!==expectedProgram||
     Object.keys(header).sort().join(',')!==(recover?(hasBot?'bot,program,type':'program,type'):(hasBot?'bot,program,threadId,type':'program,threadId,type'))||
     (hasBot&&(!bot||typeof bot!=='object'||Array.isArray(bot)||Object.keys(bot).sort().join(',')!=='id,uid'||
       !uuid.test(bot.id)||!Number.isSafeInteger(bot.uid)||bot.uid<100000||bot.uid>1000000000))||
-    (!recover&&(header.type!=='command'||typeof header.threadId!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(header.threadId))))throw Error();
+    (!recover&&(header.type!=='command'||typeof header.threadId!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(header.threadId))))
+    throw Error('Invalid Workspace identity or protocol');
+  return {recover,bot};
+}
+export function openCommandSession(socket,header){
+  const {recover,bot}=validateWorkspaceHeader(header);
   // Only this narrow session broker may launch a bot with a different Linux UID.
   if(process.getuid()!==0)throw Error('Workspace identity broker unavailable');
   let pending=Buffer.alloc(0),child,started=false,closed=false,confirmed=false,stdoutPending='',timer,finished=false;
