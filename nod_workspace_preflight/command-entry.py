@@ -14,13 +14,13 @@ if identity == "@recover":
 else:
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", identity):
         sys.exit(1)
-    root = os.open("/data/workspaces", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    root = os.open("/data/workspaces", os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         try:
             os.mkdir(identity, mode=0o700, dir_fd=root)
         except FileExistsError:
             pass
-        task = os.open(identity, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root)
+        task = os.open(identity, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root)
         try:
             os.fchdir(task)
         finally:
