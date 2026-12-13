@@ -66,8 +66,17 @@ export function openCommandSession(socket,header){
           !Number.isInteger(request.maxBytes)||request.maxBytes<1||request.maxBytes>16*1024*1024)throw Error();
         if(recover){
           if(recovering)throw Error();
-          if(JSON.stringify(request.args)!==JSON.stringify(['/usr/bin/python3','-I','-c',stopProgram,'/proc'])||
-            request.timeoutMs>30000||request.maxBytes>4096||request.input)throw Error();
+          const stopProcess=JSON.stringify(request.args)===JSON.stringify(['/usr/bin/python3','-I','-c',stopProgram,'/proc']);
+          // Upstream retires a bot with a process sweep followed by exactly
+          // this narrow unlink. Both use a /var/tmp launcher; the latter is
+          // NOT a second process sweep. Never allow arbitrary recover commands.
+          const teamNote=typeof request.args[3]==='string'&&
+            /^\/workspace\/[a-zA-Z0-9_-]{1,100}\/team\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.md$/.test(request.args[3]);
+          const retireNote=!bot&&request.args.length===4&&
+            request.args[0]==='/bin/rm'&&request.args[1]==='-f'&&
+            request.args[2]==='--'&&teamNote;
+          if((!stopProcess&&!retireNote)||request.timeoutMs>30000||
+             request.maxBytes>4096||request.input)throw Error();
         }else if(uncertain||recovering||active.size>=2)throw Error();
       }catch{
         if(bot||recover)console.warn('NOD_WORKSPACE_BOT_REQUEST_REJECTED',JSON.stringify({
