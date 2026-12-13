@@ -1,7 +1,7 @@
 // Transport preflight only. No caller-supplied commands, paths or code.
 import net from 'node:net';
 import {spawn} from 'node:child_process';
-import {chmodSync} from 'node:fs';
+import {chmodSync,chownSync} from 'node:fs';
 import {openCommandSession} from './command-session.mjs';
 const commandsEnabled=process.argv.includes('--commands');
 const path='/run/nod-workspace/control.sock';
@@ -31,7 +31,8 @@ const server=net.createServer(socket=>{
       const wait=line==='wait';
       const program=wait?'import time; time.sleep(60)':'print(42)';
       child=spawn('/opt/nod-artifacts/bin/python',['-I','-c',program],{
-        cwd:'/workspace',env:{PATH:'/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin',HOME:'/data/workspace-home',LANG:'C.UTF-8'},stdio:['ignore','pipe','ignore'],shell:false});
+        cwd:'/workspace',uid:61043,gid:1000,
+        env:{PATH:'/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin',HOME:'/data/workspace-home',LANG:'C.UTF-8'},stdio:['ignore','pipe','ignore'],shell:false});
       child.on('error',()=>socket.destroy());
       child.stdout.on('data',chunk=>{if(!closed&&!wait&&chunk.toString().trim()==='42')socket.write('result:42\n');});
       child.once('close',(code,signal)=>{
@@ -42,5 +43,5 @@ const server=net.createServer(socket=>{
   });
 });
 server.maxConnections=4;
-server.listen(path,()=>{chmodSync(path,0o660);console.log('NOD_WORKSPACE_PROBE_WORKER_READY');});
+server.listen(path,()=>{chownSync(path,0,1000);chmodSync(path,0o660);console.log('NOD_WORKSPACE_PROBE_WORKER_READY');});
 server.on('error',()=>process.exit(1));
