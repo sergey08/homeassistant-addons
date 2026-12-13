@@ -11,6 +11,14 @@ function isBundleAsset(path) {
   return /^\/assets\/[A-Za-z0-9_-]+\.(?:m?js|css|woff2?|png|svg)(?:\?v=[A-Za-z0-9_-]+)?$/.test(path);
 }
 
+// Cache only content-addressed, public build output in this browser profile.
+// HTML and all session, account and artifact reads must reach HA every time.
+function panelCacheControl(path) {
+  return isBundleAsset(path) && /-[A-Za-z0-9_-]{8}\.(?:m?js|css|woff2?|png|svg)$/.test(path)
+    ? 'private, max-age=86400, immutable'
+    : 'private, no-store';
+}
+
 function isBundledLogo(path) {
   return /^\/logos\/(?:(?:models|sign-in)\/)?[A-Za-z0-9_-]+\.svg$/.test(path);
 }
@@ -291,7 +299,7 @@ function servePanelRead(req, res, port = 4310) {
     res.writeHead(reply.statusCode, {
       'Content-Type': reply.headers['content-type'],
       'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': 'private, no-store',
+      'Cache-Control': panelCacheControl(req.url),
       ...((logo || icon) ? { 'Content-Security-Policy': "default-src 'none'; sandbox; frame-ancestors 'none'", 'Cross-Origin-Resource-Policy': 'same-origin' } : {}),
     });
     pipeline(reply, res, () => {});

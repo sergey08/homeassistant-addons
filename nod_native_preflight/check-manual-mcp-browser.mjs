@@ -40,6 +40,30 @@ if(process.argv[2]==='relay'){
     });
     const page=browser.pages()[0]??await browser.newPage();
     const base='http://127.0.0.1:18099';
+    // Playwright routing disables the HTTP cache. Test the packaged mobile
+    // entry point twice on an unmodified page before enabling any routes.
+    const probe=await browser.newPage();
+    try {
+      await probe.setViewportSize({width:390,height:844});
+      async function entry() {
+        const session=probe.waitForResponse(r=>new URL(r.url()).pathname===mount+'/api/session');
+        const html=await probe.goto(base+mount+'/');
+        assert.match(html.headers()['cache-control'],/no-store/);
+        assert.match((await session).headers()['cache-control'],/no-store/);
+        const sizes=await probe.evaluate(()=>performance.getEntriesByType('resource')
+          .filter(e=>/\/assets\/index-[\w-]{8}\.(js|css)$/.test(e.name))
+          .map(e=>[new URL(e.name).pathname,e.transferSize,e.decodedBodySize]));
+        assert.ok(sizes.some(([path])=>path.endsWith('.js')));
+        assert.ok(sizes.some(([path])=>path.endsWith('.css')));
+        return sizes;
+      }
+      const cold=await entry();
+      const warm=await entry();
+      assert.deepEqual(warm.map(x=>x[0]).sort(),cold.map(x=>x[0]).sort());
+      assert.ok(cold.every(([,bytes])=>bytes>0));
+      assert.ok(warm.every(([,bytes,decoded])=>bytes===0&&decoded>0));
+      console.log('NOD_MOBILE_CACHE_OK',JSON.stringify({cold,warm}));
+    } finally { await probe.close(); }
     // Bypass first-run model/email onboarding only; all MCP calls use the actual API.
     let sessionFailure=0;
     let introSeen=false;
