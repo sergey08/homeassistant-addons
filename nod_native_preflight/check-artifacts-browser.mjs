@@ -14,6 +14,7 @@ const imageTitle = 'CI artifact thumbnail';
 const name = 'Version two content';
 const csv = 'Item,Total\nPaper,42\n';
 const absentId = '00000000-0000-4000-8000-000000000001';
+const avatarBotId = 'e56a341e-6ee3-4f69-9033-1b9dd25d154e';
 
 const pdfTitle = 'CI mobile PDF';
 function previewPdf() {
@@ -60,9 +61,16 @@ async function seedArtifacts() {
       signal: AbortSignal.timeout(10000),
     });
     assert.equal(response.status, 200);
-    const { rows } = await pool.query('SELECT id FROM threads WHERE archived_at IS NULL');
+    const { rows } = await pool.query('SELECT id,owner_id FROM threads WHERE archived_at IS NULL');
     assert.equal(rows.length, 1);
     const threadId = rows[0].id;
+    // This disposable CI account has no configured AI provider. Pre-seed only
+    // a bot profile; the avatar PATCH does not invoke models or send a request.
+    await pool.query(
+      'INSERT INTO bots(id,owner_id,name,job,instructions,avatar,model,uid) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8)',
+      [avatarBotId,rows[0].owner_id,'CI Avatar Upload Bot','','','🧪',
+       JSON.stringify({connectionId:'00000000-0000-4000-8000-000000000005',modelId:'ci-no-requests',effort:'low'}),100002],
+    );
     const publish = (file, title, bytes) =>
       localArtifacts.publishArtifact(threadId, file, title, async () => Buffer.from(bytes));
     const page = (heading) => '<!doctype html><title>' + reportTitle + '</title><h1>' + heading + '</h1>';
@@ -126,6 +134,51 @@ async function savedPdf(directory) {
 export async function checkArtifacts(page, base, mount, printDirectory) {
   const result = await page.goto(base + mount + '/artifacts');
   assert.equal(result.status(), 200);
+  // Upstream bot avatar picker resizes PNG/JPG to a data:image URL, then
+  // fetch(dataUrl).blob() before posting the multipart avatar. HA Ingress CSP
+  // must allow only this local data conversion, not new remote origins.
+  const avatarBytes=await page.evaluate(async () => {
+    const blob=await (await fetch('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=')).blob();
+    return {type:blob.type,size:blob.size};
+  });
+  assert.equal(avatarBytes.type,'image/png');
+  assert.ok(avatarBytes.size>0);
+  const csp=result.headers()['content-security-policy'] || '';
+  assert.match(csp,/connect-src 'self' data:/);
+  assert.doesNotMatch(csp,/connect-src[^;]*https?:\/\//);
+  console.log('NOD_BOT_AVATAR_DATA_URL_CSP_OK');
+  // Exercise actual owner-scoped multipart upload + bot avatar persistence,
+  // not merely local data URL decoding. Runs only in the disposable CI account.
+  const avatarSaved=await page.evaluate(async ([mount,avatarBotId]) => {
+    const marker={'x-nod-ingress-request':'1'};
+    const image=await (await fetch('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=')).blob();
+    const multipart=new FormData();
+    multipart.append('file',new File([image],'avatar.png',{type:'image/png'}));
+    const uploaded=await fetch(mount+'/api/uploads',{method:'POST',headers:marker,body:multipart});
+    if(!uploaded.ok)throw Error('Avatar multipart rejected: '+uploaded.status);
+    const file=await uploaded.json();
+    if(typeof file.url!=='string')throw Error('Avatar upload returned no URL');
+    const changed=await fetch(mount+'/api/bots/'+avatarBotId,{method:'PATCH',
+      headers:{...marker,'content-type':'application/json'},body:JSON.stringify({avatar:file.url})});
+    if(!changed.ok)throw Error('Could not set bot avatar: '+changed.status);
+    const saved=await changed.json();
+    if(saved.avatar!==file.url)throw Error('Bot avatar was not persisted');
+    const fetched=await fetch(file.url.startsWith('/') ? mount+file.url : file.url);
+    if(!fetched.ok||!(await fetched.blob()).size)throw Error('Bot avatar not available');
+    return true;
+  }, [mount, avatarBotId]);
+  assert.equal(avatarSaved,true);
+  console.log('NOD_BOT_AVATAR_UPLOAD_AND_PERSISTENCE_OK');
+  // Image rendering is a separate regression: a canonical /api/artifacts/UUID
+  // is persisted, but the <img> request must use the HA Ingress path.
+  await page.goto(base+mount+'/');
+  await page.waitForFunction(() => {
+    const images=[...document.querySelectorAll('img[src*="/api/artifacts/"]')];
+    return images.some(img=>img.complete && img.naturalWidth>0 &&
+      img.getAttribute('src')?.startsWith('/api/hassio_ingress/'));
+  },undefined,{timeout:15000});
+  console.log('NOD_BOT_AVATAR_RENDER_INGRESS_OK');
+  await page.goto(base+mount+'/artifacts');
   const library = base + mount + '/api/artifacts';
   const response = await page.request.get(library);
   assert.equal(response.status(), 200);

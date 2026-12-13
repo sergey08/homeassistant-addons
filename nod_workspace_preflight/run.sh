@@ -49,6 +49,10 @@ if [ ! -f "$migration" ]; then
     (umask 077; : > "$migration")
 fi
 chown "$workspace_uid:1000" /data/workspaces /data/workspace-home
+# Bots use distinct kernel UIDs. Allow traversal of known task paths,
+# but no listing of the task root and no access to private HOME.
+chmod 0711 /data/workspaces
+chmod 0700 /data/workspace-home
 if [ -L /workspace ]; then
     [ "$(readlink /workspace)" = /data/workspaces ] || exit 1
 else
@@ -74,7 +78,13 @@ if [ -z "$peer" ]; then
 fi
 as_worker /opt/nod-artifacts/bin/python /opt/nod-workspace-selftest.py --once
 mkdir -m 0750 /run/nod-workspace
-chown "$workspace_uid:1000" /run/nod-workspace
+# With command execution enabled, the broker owns the socket directory so
+# ordinary command users cannot replace the broker endpoint.
+if [ -n "$command_flag" ]; then
+    chown 0:1000 /run/nod-workspace
+else
+    chown "$workspace_uid:1000" /run/nod-workspace
+fi
 worker_pid=
 gateway_pid=
 pairing_pid=
@@ -93,7 +103,17 @@ trap 'exit 0' TERM INT
     node /app/pairing-receiver.mjs <&3 3<&- &
     pairing_pid=$!
 } 3<&0
-env -i PATH=/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin HOME=/data/workspace-home LANG=C.UTF-8 setpriv --reuid="$workspace_uid" --regid=1000 --clear-groups --no-new-privs --bounding-set=-all --inh-caps=-all --ambient-caps=-all node /app/probe-worker.mjs "$command_flag" &
+# A narrow root identity broker is needed to spawn per-bot processes with
+# uid>=100000. It only accepts pinned command protocol through a private socket;
+# actual commands always drop to node or to the validated bot UID.
+if [ -n "$command_flag" ]; then
+    # Drop network-administration capability after the offline firewall is set.
+    env -i PATH=/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin HOME=/data/workspace-home LANG=C.UTF-8 \
+      setpriv --bounding-set=-net_admin --inh-caps=-all --ambient-caps=-all \
+      node /app/probe-worker.mjs "$command_flag" &
+else
+    as_worker node /app/probe-worker.mjs &
+fi
 worker_pid=$!
 for i in $(seq 1 15); do
     if as_worker test -S /run/nod-workspace/control.sock; then break; fi

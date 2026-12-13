@@ -43,6 +43,20 @@ if(process.argv[2]==='relay'){
     // Playwright routing disables the HTTP cache. Test the packaged mobile
     // entry point twice on an unmodified page before enabling any routes.
     const probe=await browser.newPage();
+    // Read-only startup timing: no tokens, URLs, chats or private payloads
+    // are sent to CI logs. Collect render blocking and long tasks separately.
+    await probe.addInitScript(() => {
+      window.__nodStartupProbe={longTasks:[]};
+      try {
+        new PerformanceObserver(entries=>{
+          for(const e of entries.getEntries()){
+            window.__nodStartupProbe.longTasks.push({
+              start:Math.round(e.startTime),duration:Math.round(e.duration),
+            });
+          }
+        }).observe({type:'longtask',buffered:true});
+      } catch {}
+    });
     try {
       await probe.setViewportSize({width:390,height:844});
       async function entry() {
@@ -55,6 +69,20 @@ if(process.argv[2]==='relay'){
           .map(e=>[new URL(e.name).pathname,e.transferSize,e.decodedBodySize]));
         assert.ok(sizes.some(([path])=>path.endsWith('.js')));
         assert.ok(sizes.some(([path])=>path.endsWith('.css')));
+        const timings=await probe.evaluate(()=>{
+          const nav=performance.getEntriesByType('navigation')[0];
+          const session=performance.getEntriesByType('resource')
+            .filter(e=>new URL(e.name).pathname.endsWith('/api/session'))
+            .map(e=>({start:Math.round(e.startTime),duration:Math.round(e.duration)}));
+          const paints=performance.getEntriesByType('paint').map(e=>({
+            type:e.name,at:Math.round(e.startTime),
+          }));
+          return {domContentLoaded:Math.round(nav?.domContentLoadedEventEnd??-1),
+            load:Math.round(nav?.loadEventEnd??-1),
+            responseStart:Math.round(nav?.responseStart??-1),
+            session,paints,longTasks:window.__nodStartupProbe?.longTasks??[]};
+        });
+        console.log('NOD_STARTUP_TIMINGS',JSON.stringify(timings));
         return sizes;
       }
       const cold=await entry();
@@ -64,6 +92,73 @@ if(process.argv[2]==='relay'){
       assert.ok(warm.every(([,bytes,decoded])=>bytes===0&&decoded>0));
       console.log('NOD_MOBILE_CACHE_OK',JSON.stringify({cold,warm}));
     } finally { await probe.close(); }
+    // A/B startup comparison for Nod 0.10.15's new Clay WebGL2 renderer.
+    // Diagnostic only: browser flags are applied to a disposable CI page,
+    // never to Home Assistant, production Chrome, or a user's preferences.
+    for(const mode of ['webgl-default','webgl2-disabled']){
+      const trial=await browser.newPage();
+      try{
+        await trial.setViewportSize({width:390,height:844});
+        if(mode==='webgl2-disabled'){
+          await trial.addInitScript(()=>{
+            const getContext=HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext=function(type,...args){
+              if(type==='webgl2')return null;
+              return getContext.call(this,type,...args);
+            };
+          });
+        }
+        await trial.addInitScript(()=>{
+          window.__startup={longTasks:[]};
+          try{
+            new PerformanceObserver(list=>{
+              for(const entry of list.getEntries())window.__startup.longTasks.push({
+                start:Math.round(entry.startTime),duration:Math.round(entry.duration),
+              });
+            }).observe({type:'longtask',buffered:true});
+          }catch{}
+        });
+        // Make A/B exercise the actual authenticated bot shell rather than
+        // the first-run onboarding. Same CI-only settings override as below.
+        await trial.route('**/api/session',async route=>{
+          const response=await route.fetch();
+          if(!response.ok())return route.fulfill({response});
+          const session=await response.json();
+          if(session.settings){
+            session.settings.onboardingCompleted=true;
+            session.settings.botsIntroSeen=true;
+          }
+          await route.fulfill({response,json:session});
+        });
+        await trial.goto(base+mount+'/');
+        await trial.waitForTimeout(3800);
+        const metrics=await trial.evaluate(()=>{
+          const nav=performance.getEntriesByType('navigation')[0];
+          const longTasks=window.__startup?.longTasks??[];
+          const session=performance.getEntriesByType('resource')
+            .filter(e=>new URL(e.name).pathname.endsWith('/api/session'))
+            .map(e=>({start:Math.round(e.startTime),duration:Math.round(e.duration)}));
+          return {
+            responseStart:Math.round(nav?.responseStart??-1),
+            domContentLoaded:Math.round(nav?.domContentLoadedEventEnd??-1),
+            load:Math.round(nav?.loadEventEnd??-1),session,
+            longTasksCount:longTasks.length,
+            longTasksTotalMs:longTasks.reduce((sum,e)=>sum+e.duration,0),
+            maxLongTaskMs:Math.max(0,...longTasks.map(e=>e.duration)),
+            clayCanvasCount:document.querySelectorAll('canvas.avatar-canvas').length,
+            shellVisible:Boolean(document.querySelector('.app-shell')),
+            progressVisible:Boolean(document.querySelector('.setup-progress')),
+            documentVisibility:document.visibilityState,
+          };
+        });
+        console.log('NOD_STARTUP_CLAY_AB',mode,JSON.stringify(metrics));
+        assert.equal(metrics.shellVisible,true,'Nod must finish authenticated shell startup');
+        assert.equal(metrics.progressVisible,false,'Nod must not remain in opening-progress screen');
+        assert.equal(metrics.clayCanvasCount,0,'HA Ingress must not create costly Clay/WebGL2 canvases');
+        assert.ok(metrics.maxLongTaskMs<1500,
+          'HA Ingress startup has a severe main-thread stall: '+JSON.stringify(metrics));
+      } finally { await trial.close(); }
+    }
     // Bypass first-run model/email onboarding only; all MCP calls use the actual API.
     let sessionFailure=0;
     let introSeen=false;
@@ -108,6 +203,7 @@ if(process.argv[2]==='relay'){
     const initial=page.waitForResponse(r=>new URL(r.url()).pathname===mount+'/api/session');
     await page.goto(base+mount+'/');
     await initial;
+    const sessionReadyAt=await page.evaluate(()=>Math.round(performance.now()));
     // A fresh account gets the upstream bot introduction once state loads.
     if(!introSeen){
       const later=page.getByRole('dialog').getByRole('button',{name:'Maybe later',exact:true});
@@ -119,6 +215,10 @@ if(process.argv[2]==='relay'){
     }
     const open=page.getByRole('button',{name:'Connect MCP',exact:true});
     await open.waitFor({timeout:30000});
+    console.log('NOD_STARTUP_INTERACTIVE',JSON.stringify({
+      sessionReadyMs:sessionReadyAt,
+      actionableButtonMs:await page.evaluate(()=>Math.round(performance.now())),
+    }));
     // Simulate Supervisor returning 401 while the HA parent renews Ingress.
     // The real packaged UI must conceal private content and recover automatically
     // without navigating away or asking for the internal server token.

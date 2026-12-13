@@ -118,8 +118,12 @@ jobs:
           test "$(grep -Fc 'assert os.getuid()==1000;' "$fixture")" = 1
           sed 's/assert os.getuid()==1000;/assert os.getuid()==61043;/' "$fixture" > "$RUNNER_TEMP/nod-workspace-runtime.mjs"
           docker cp "$RUNNER_TEMP/nod-workspace-runtime.mjs" nod-runtime-server:/app/check-workspace-runtime.mjs
-          docker exec --user 1000:1000 -e NOD_HA_BROWSER_REMOTE=1 -e NOD_HA_WORKSPACE_REMOTE=1 nod-runtime-server node --import tsx /app/check-workspace-runtime.mjs --ci | tee "$RUNNER_TEMP/nod-runtime.log"
+          docker exec --user 1000:1000 -e NOD_HA_BROWSER_REMOTE=1 -e NOD_HA_WORKSPACE_REMOTE=1 -e NOD_HA_BOT_DIAGNOSTICS=1 nod-runtime-server node --import tsx /app/check-workspace-runtime.mjs --ci | tee "$RUNNER_TEMP/nod-runtime.log"
           grep -q NOD_RUNTIME_ADAPTER_TASK_OK "$RUNNER_TEMP/nod-runtime.log"
+          # Run a real authenticated remote command as the main user and two
+          # independent bots. Verify PDF creation/readback and denied writes.
+          docker exec --user 1000:1000 -e NOD_HA_WORKSPACE_REMOTE=1 nod-runtime-server             node --import tsx /app/workspace-command-diagnostic.mjs | tee "$RUNNER_TEMP/nod-bot-workspace.log"
+          grep -q NOD_WORKSPACE_BOT_UID_AND_ISOLATION_OK "$RUNNER_TEMP/nod-bot-workspace.log"
           test "$(docker inspect -f '{{.State.Running}}' nod-runtime-uid-pressure)" = true
       - name: Verify the actual voice endpoint, turn and original recording
         shell: bash
