@@ -141,21 +141,21 @@ export async function checkArtifacts(page, base, mount, printDirectory) {
   console.log('NOD_BOT_AVATAR_DATA_URL_CSP_OK');
   // Exercise actual owner-scoped multipart upload + bot avatar persistence,
   // not merely local data URL decoding. Runs only in the disposable CI account.
-  const avatarSaved=await page.evaluate(async () => {
+  const avatarSaved=await page.evaluate(async (mount) => {
     const marker={'x-nod-ingress-request':'1'};
     const image=await (await fetch('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=')).blob();
     const multipart=new FormData();
     multipart.append('file',new File([image],'avatar.png',{type:'image/png'}));
-    const uploaded=await fetch('/api/uploads',{method:'POST',headers:marker,body:multipart});
+    const uploaded=await fetch(mount+'/api/uploads',{method:'POST',headers:marker,body:multipart});
     if(!uploaded.ok)throw Error('Avatar multipart rejected: '+uploaded.status);
     const file=await uploaded.json();
     if(typeof file.url!=='string')throw Error('Avatar upload returned no URL');
-    const created=await fetch('/api/bots',{method:'POST',headers:{...marker,'content-type':'application/json'},
+    const created=await fetch(mount+'/api/bots',{method:'POST',headers:{...marker,'content-type':'application/json'},
       body:JSON.stringify({name:'CI Avatar Upload Bot'})});
     if(!created.ok)throw Error('Could not create disposable avatar bot: '+created.status);
     const bot=await created.json();
     try{
-      const changed=await fetch('/api/bots/'+bot.id,{method:'PATCH',
+      const changed=await fetch(mount+'/api/bots/'+bot.id,{method:'PATCH',
         headers:{...marker,'content-type':'application/json'},body:JSON.stringify({avatar:file.url})});
       if(!changed.ok)throw Error('Could not set bot avatar: '+changed.status);
       const saved=await changed.json();
@@ -166,7 +166,7 @@ export async function checkArtifacts(page, base, mount, printDirectory) {
     }finally{
       await fetch('/api/bots/'+bot.id,{method:'DELETE',headers:marker});
     }
-  });
+  }, mount);
   assert.equal(avatarSaved,true);
   console.log('NOD_BOT_AVATAR_UPLOAD_AND_PERSISTENCE_OK');
   const library = base + mount + '/api/artifacts';
