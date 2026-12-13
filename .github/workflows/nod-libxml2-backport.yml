@@ -68,8 +68,8 @@ jobs:
             -ec '
               dpkg -i /input/libxml2.deb
               install -d -o postgres -g postgres /tmp/backport-db
-              gosu postgres initdb -D /tmp/backport-db --auth=peer --no-locale
-              gosu postgres pg_ctl -D /tmp/backport-db -l /tmp/backport-db/server.log -o "-h 127.0.0.1 -k /tmp" -w start
+              gosu postgres initdb -D /tmp/backport-db --auth-local=peer --auth-host=scram-sha-256 --no-locale
+              gosu postgres pg_ctl -D /tmp/backport-db -l /tmp/backport-db/server.log -o "-c listen_addresses= -k /tmp" -w start
               result=$(gosu postgres psql -h /tmp -At -v ON_ERROR_STOP=1 -c "SELECT xpath_exists(\$\$/root/item\$\$, XMLPARSE(DOCUMENT \$\$<root><item/></root>\$\$));")
               test "$result" = t
               gosu postgres pg_ctl -D /tmp/backport-db -m fast -w stop
