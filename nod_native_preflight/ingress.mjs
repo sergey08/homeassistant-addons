@@ -568,7 +568,7 @@ const server = http.createServer((req, res) => {
   if (isPanelRead(req.url)) {
     if (isUiPage(req.url)) {
       // Allow only the fixed upstream print script in the sandboxed PDF preview.
-      res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'sha256-/3mccPpr3ECzJVq0LVFc97jGg/WaogTIZFifsLO/5ME='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+      res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'sha256-/3mccPpr3ECzJVq0LVFc97jGg/WaogTIZFifsLO/5ME='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; connect-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
     }
     servePanelRead(req, res);
     return;
