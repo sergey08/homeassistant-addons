@@ -83,8 +83,14 @@ export function openCommandSession(socket,header){
       const home=bot&&header.type==='command'
         ? `/workspace/${header.threadId}/bots/${bot.id}/.home`
         : '/data/workspace-home';
-      child=spawn('/usr/bin/python3',['-I','-u','/app/command-entry.py',recover?'@recover':header.threadId],{
-        cwd:'/var/tmp',shell:false,uid:bot?.uid??61043,gid:bot?1003:1000,
+      child=spawn('/usr/bin/setpriv',[
+        '--reuid',String(bot?.uid??61043),'--regid',String(bot?1003:1000),
+        '--clear-groups','--no-new-privs','--bounding-set=-all',
+        '--inh-caps=-all','--ambient-caps=-all',
+        '/usr/bin/python3','-I','-u','/app/command-entry.py',
+        recover?'@recover':header.threadId,
+      ],{
+        cwd:'/var/tmp',shell:false,
         env:{PATH:bot?`${home}/.local/bin:/opt/nod-artifacts/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`:'/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin',
           HOME:home,NPM_CONFIG_PREFIX:bot?`${home}/.local`:'/data/workspace-home/.local',
           PIPX_HOME:bot?`${home}/.local/pipx`:'/data/workspace-home/.local/pipx',
