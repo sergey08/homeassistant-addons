@@ -19,7 +19,7 @@ function args(bot=true,recover=false){
 }
 const options={shell:false};
 const parse=(a)=>parseWorkspaceLaunch('docker',a,options,hash);
-assert.deepEqual(parse(args(false)),{thread});
+assert.deepEqual(parse(args(false)),{thread,bot:undefined});
 assert.deepEqual(parse(args()),{thread,bot:{id,uid:100001}});
 assert.deepEqual(parse(args(true,true)),{thread:'@recover',bot:{id,uid:100001}});
 for(const bad of [
