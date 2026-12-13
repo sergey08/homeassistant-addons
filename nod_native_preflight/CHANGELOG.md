@@ -1,5 +1,17 @@
 # Changelog / Historial de cambios
 
+## 1.5.0-beta.3
+
+### English
+
+- Reopening Nod can now reuse unchanged interface files for up to 24 hours within the same Ingress session. The private browser cache excludes HTML, session data, chats and documents.
+- Update only Nod Server. Keep Browser and Workspace on 1.5.0-beta.1.
+
+### Español
+
+- Al volver a abrir Nod en la misma sesión de Ingress, el navegador puede reutilizar los archivos de interfaz sin cambios durante 24 horas. La caché privada excluye el HTML, los datos de sesión, los chats y los documentos.
+- Actualiza solo Nod Server. Mantén Browser y Workspace en 1.5.0-beta.1.
+
 ## 1.5.0-beta.2
 
 ### English
