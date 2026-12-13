@@ -87,7 +87,7 @@ jobs:
           docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" "nod_${{ matrix.folder }}_preflight"
           test "$(docker image inspect -f '{{.Architecture}}' "$image")" = "${{ matrix.platform }}"
       - name: Trivy audit — reject critical OS and dependency vulnerabilities
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
           image-ref: ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.5.0
@@ -97,7 +97,7 @@ jobs:
           exit-code: '1'
           format: table
       - name: Produce CycloneDX SBOM
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
           image-ref: ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.5.0
