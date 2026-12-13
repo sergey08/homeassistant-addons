@@ -185,10 +185,26 @@ jobs:
           set -euo pipefail
           # The verified, tested Debian rebuild fixes this CVE without changing the package version.
           jq -e '(.SchemaVersion == 2) and (.ArtifactType == "container_image") and (.Results | type == "array" and length > 0) and any(.Results[]; .Class == "os-pkgs" and .Type == "debian")' nod-critical-findings.json >/dev/null
-          jq '[.Results[] as $result |
+          image="ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.5.0"
+          mbed_tls_absent=false
+          case "${{ matrix.role }}" in
+            browser|workspace)
+              # These two advisories affect the TLS handshake library, not the separate crypto package.
+              if docker run --rm --network none --read-only --entrypoint /bin/sh "$image" -ec '
+                packages=$(dpkg-query -W -f="\${binary:Package}\t\${Status}\n")
+                files=$(find / -xdev \( -name "libmbedtls.so*" -o -name "libmbedtls.a" \) -print)
+                test -z "$files" && ! printf "%s\n" "$packages" | grep -Eq "^libmbedtls[0-9]+(:[^[:space:]]+)?[[:space:]]+install ok installed$"
+              '; then
+                mbed_tls_absent=true
+              fi
+              ;;
+          esac
+          printf "Mbed TLS protocol library absent: %s\n" "$mbed_tls_absent"
+          jq --argjson mbed_tls_absent "$mbed_tls_absent" '[.Results[] as $result |
             ($result.Vulnerabilities[]? |
               select(.Severity == "CRITICAL") |
               select(($result.Class == "os-pkgs" and $result.Type == "debian" and .VulnerabilityID == "CVE-2026-6653" and .PkgName == "libxml2" and .InstalledVersion == "2.12.7+dfsg+really2.9.14-2.1+deb13u3") | not) |
+              select(($mbed_tls_absent and $result.Class == "os-pkgs" and $result.Type == "debian" and .PkgName == "libmbedcrypto16" and .InstalledVersion == "3.6.6-0.1~deb13u1" and (.VulnerabilityID == "CVE-2026-115490" or .VulnerabilityID == "CVE-2026-116375")) | not) |
               {id: .VulnerabilityID, package: .PkgName}),
             ($result.Secrets[]? | select(.Severity == "CRITICAL") | {rule: .RuleID, target: $result.Target})
           ]' nod-critical-findings.json > nod-unresolved-critical.json
