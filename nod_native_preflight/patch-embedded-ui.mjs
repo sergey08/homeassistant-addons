@@ -199,6 +199,15 @@ for (const [file, module, replacements] of logoPatches) {
   writeFileSync(target, "import { panelPath } from '" + module + "';\n" + ui);
 }
 
+// Bot avatars have canonical artifact URLs, but image reads must use the
+// authenticated Home Assistant mount instead of the site's absolute root.
+const botAvatarPath='/app/src/web/components/bot-avatar.tsx';
+let botAvatarUi=readFileSync(botAvatarPath,'utf8');
+const botImageAnchor='<img src={image} alt="" draggable={false} />';
+if(botAvatarUi.split(botImageAnchor).length!==2)throw Error('Unexpected bot avatar image call site');
+botAvatarUi=botAvatarUi.replace(botImageAnchor,
+  '<img src={panelPath(image)} alt="" draggable={false} />');
+writeFileSync(botAvatarPath, "import { panelPath } from '../lib/panel-path.js';\n"+botAvatarUi);
  // Use the same secure UUID generator for all request and UI identifiers on HTTP.
 writeFileSync('/app/src/web/lib/request-uuid.mjs', readFileSync('/tmp/request-uuid.mjs'));
 const uuidSites = [
