@@ -1,5 +1,17 @@
 # Changelog / Historial de cambios
 
+## 1.5.0-beta.2
+
+### English
+
+- Fix PDF previews in Home Assistant by allowing the two PDF.js viewer modules through Ingress. A mobile viewport test now checks the rendered page.
+- Update Nod Server only. Keep Browser and Workspace on 1.5.0-beta.1.
+
+### Español
+
+- Se corrige la vista previa de PDF en Home Assistant al permitir que Ingress cargue los dos módulos del visor PDF.js. Una nueva prueba comprueba que la página se dibuja en una pantalla de tamaño móvil.
+- Actualiza solo Nod Server. Mantén Browser y Workspace en 1.5.0-beta.1.
+
 ## 1.5.0-beta.1
 
 ### English
