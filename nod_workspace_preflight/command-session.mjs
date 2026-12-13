@@ -6,6 +6,12 @@ const manifest=JSON.parse(readFileSync('/opt/nod-workspace-programs/manifest.jso
 const stopProgram=readFileSync('/opt/nod-workspace-programs/stop.py','utf8');
 const active=new Set();
 let uncertain=false,recovering=false;
+export function isRetireNoteCommand(args,bot){
+  if(bot||!Array.isArray(args)||args.length!==4||
+     args[0]!=='/bin/rm'||args[1]!=='-f'||args[2]!=='--'||typeof args[3]!=='string')
+    return false;
+  return /^\/workspace\/[a-zA-Z0-9_-]{1,100}\/team\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.md$/.test(args[3]);
+}
 export function validateWorkspaceHeader(header,expectedProgram=manifest.command){
   const recover=header?.type==='recover';
   const bot=header?.bot;
@@ -70,11 +76,7 @@ export function openCommandSession(socket,header){
           // Upstream retires a bot with a process sweep followed by exactly
           // this narrow unlink. Both use a /var/tmp launcher; the latter is
           // NOT a second process sweep. Never allow arbitrary recover commands.
-          const teamNote=typeof request.args[3]==='string'&&
-            /^\/workspace\/[a-zA-Z0-9_-]{1,100}\/team\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.md$/.test(request.args[3]);
-          const retireNote=!bot&&request.args.length===4&&
-            request.args[0]==='/bin/rm'&&request.args[1]==='-f'&&
-            request.args[2]==='--'&&teamNote;
+          const retireNote=isRetireNoteCommand(request.args,bot);
           if((!stopProcess&&!retireNote)||request.timeoutMs>30000||
              request.maxBytes>4096||request.input)throw Error();
         }else if(uncertain||recovering||active.size>=2)throw Error();
