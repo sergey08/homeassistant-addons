@@ -14,10 +14,48 @@ FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc
 ARG NOD_RUNTIME_REFRESH
 RUN apt-get update && apt-get install -y --no-install-recommends iptables python3 python-is-python3 python3-pip python3-venv python3-requests python3-bs4 pipx ffmpeg poppler-utils jq tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu tesseract-ocr-por tesseract-ocr-spa tesseract-ocr-fra ca-certificates curl git unzip ripgrep libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji qpdf ghostscript zip xz-utils file sqlite3 tesseract-ocr-cat tesseract-ocr-ita tesseract-ocr-nld && rm -rf /var/lib/apt/lists/*
 COPY --from=upstream /src/src/providers/docker/workspace-video.txt /tmp/workspace-video.txt
-RUN python3 -m venv /opt/yt-dlp && /opt/yt-dlp/bin/pip install --no-cache-dir --require-hashes -r /tmp/workspace-video.txt && ln -s /opt/yt-dlp/bin/yt-dlp /usr/local/bin/yt-dlp
-COPY --from=upstream --chmod=555 /src/src/providers/docker/save-video.py /usr/local/bin/save-video
 COPY --from=upstream /src/src/providers/docker/workspace-artifacts.txt /tmp/workspace-artifacts.txt
-RUN python3 -m venv --system-site-packages /opt/nod-artifacts && /opt/nod-artifacts/bin/pip install --no-cache-dir --require-hashes -r /tmp/workspace-artifacts.txt
+# Refresh security fixes in the pinned upstream locks until upstream adopts them.
+RUN <<'PYTHON'
+#!/usr/bin/env python3
+from pathlib import Path
+import re
+
+replacements = {
+    "workspace-video.txt": {
+        "brotli==1.2.0": [
+            "1.2.1",
+            "6b3c3d5794212a54434b4856f808f7bdf7ad48eacadaadb5b2346fc9a639365a",
+            "b0faa0b9af9367748388345d5b12f6add2a9cf896481e72910e88fbfe14ecd54"
+        ],
+        "certifi==2026.7.22": [
+            "2026.10.18",
+            "73191c47aaa79da394e8fee2dbc2ec827432cab56311122c9e47abf79e390f62"
+        ]
+    },
+    "workspace-artifacts.txt": {
+        "pillow==12.3.0": [
+            "13.0.0",
+            "a625df9a2a5597fa5e5266e01aefc82604bb85d291e3547981e863560d75da6c",
+            "7c88c10dd432f3b39ccdafc9ed81d0c21b8fd634502574da76d1bfa4fe2c76d0"
+        ]
+    }
+}
+for filename, pins in replacements.items():
+    lock = Path("/tmp") / filename
+    content = lock.read_text()
+    for old_pin, (version, *hashes) in pins.items():
+        name = old_pin.split("==")[0]
+        updated = " \\\n    ".join([f"{name}=={version}", *(f"--hash=sha256:{digest}" for digest in hashes)])
+        pattern = rf"^{re.escape(old_pin)} \\\n(?:[ \t]+--hash=sha256:[a-f0-9]{{64}}(?: \\\n|(?=\n|\Z)))+"
+        content, count = re.subn(pattern, lambda _: updated, content, flags=re.MULTILINE)
+        if count != 1:
+            raise SystemExit(f"Expected one hashed requirement for {old_pin} in {filename}")
+    lock.write_text(content)
+PYTHON
+RUN python3 -m venv /opt/yt-dlp && /opt/yt-dlp/bin/pip install --no-cache-dir --require-hashes -r /tmp/workspace-video.txt && ln -s /opt/yt-dlp/bin/yt-dlp /usr/local/bin/yt-dlp && /opt/yt-dlp/bin/pip check
+RUN python3 -m venv --system-site-packages /opt/nod-artifacts && /opt/nod-artifacts/bin/pip install --no-cache-dir --require-hashes -r /tmp/workspace-artifacts.txt && /opt/nod-artifacts/bin/pip check
+COPY --from=upstream --chmod=555 /src/src/providers/docker/save-video.py /usr/local/bin/save-video
 COPY --from=rtk --chmod=555 /opt/rtk/bin/rtk /usr/local/bin/rtk
 COPY --from=rtk /opt/rtk/LICENSE /usr/share/doc/rtk/LICENSE
 # Keep the command user's Linux thread budget separate from Browser and Server.
