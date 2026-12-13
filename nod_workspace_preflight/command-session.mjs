@@ -23,7 +23,7 @@ export function openCommandSession(socket,header){
   const {recover,bot}=validateWorkspaceHeader(header);
   // Only this narrow session broker may launch a bot with a different Linux UID.
   if(process.getuid()!==0)throw Error('Workspace identity broker unavailable');
-  let pending=Buffer.alloc(0),child,started=false,closed=false,confirmed=false,stdoutPending='',timer,finished=false;
+  let pending=Buffer.alloc(0),child,started=false,closed=false,confirmed=false,stdoutPending='',timer,finished=false,childErrorKind='none';
   const initial=setTimeout(()=>socket.destroy(),5000);
   socket.setTimeout(0);
   function stop(){
@@ -118,9 +118,17 @@ export function openCommandSession(socket,header){
       });
       socket.on('drain',()=>child.stdout.resume());
       // Transport stderr is deliberately generic; user stderr is in upstream frames.
-      child.stderr.resume();
+      child.stderr.on('data',bytes=>{
+        // Classify only; never log raw child stderr, filenames or user commands.
+        const str=bytes.toString('utf8').slice(0,512);
+        if(/Permission denied|Operation not permitted|EACCES/.test(str))childErrorKind='permission';
+        else if(/setpriv|failed to set|group/.test(str))childErrorKind='identity';
+        else if(/No such file|not found/.test(str))childErrorKind='missing';
+        else if(/Traceback|SyntaxError|ImportError/.test(str))childErrorKind='python';
+        else childErrorKind='other';
+      });
       child.once('close',async code=>{
-        if(!confirmed||code!==0)console.warn('NOD_WORKSPACE_BROKER_CHILD_UNCONFIRMED',JSON.stringify({code,signal:child.signalCode,bot:Boolean(bot),recover,stderrBytes:0}));
+        if(!confirmed||code!==0)console.warn('NOD_WORKSPACE_BROKER_CHILD_UNCONFIRMED',JSON.stringify({code,signal:child.signalCode,bot:Boolean(bot),recover,childErrorKind}));
         finished=true;active.delete(child);clearTimeout(timer);
         if(!confirmed||code!==0)uncertain=true;
         else if(recover){await Promise.allSettled(earlier);if(active.size===0)uncertain=false;}
