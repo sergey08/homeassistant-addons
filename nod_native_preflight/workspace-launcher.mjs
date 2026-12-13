@@ -17,7 +17,7 @@ const botValues=(thread,bot)=> {
     `PATH=${home}/.local/bin:/opt/nod-artifacts/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`,
   ];
 };
-export function parseWorkspaceLaunch(command,args,options){
+export function parseWorkspaceLaunch(command,args,options,expectedProgram=manifest.command){
   if(command!=='docker'||options?.shell!==false||!Array.isArray(args)||
      JSON.stringify(args.slice(0,3))!==JSON.stringify(['exec','-i','--user']))
     throw Error('Unsupported workspace launch');
@@ -48,7 +48,7 @@ export function parseWorkspaceLaunch(command,args,options){
     throw Error('Unsupported workspace directory');
   if(args.length!==at+6||args[at++]!=='nod-workspace-unavailable'||
       JSON.stringify(args.slice(at,at+4))!==JSON.stringify(['/usr/bin/python3','-I','-u','-c'])||
-      createHash('sha256').update(args[at+4]??'').digest('hex')!==manifest.command)
+      createHash('sha256').update(args[at+4]??'').digest('hex')!==expectedProgram)
     throw Error('Unsupported workspace program');
   return {thread,bot:bot&&{id:bot.id,uid:bot.uid}};
 }
