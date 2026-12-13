@@ -46,7 +46,7 @@ export function parseWorkspaceLaunch(command,args,options){
   const thread=cwd==='/var/tmp'?'@recover':/^\/workspace\/([a-zA-Z0-9_-]{1,100})$/.exec(cwd)?.[1];
   if(!thread||bot&&thread!=='@recover'&&bot.thread!==thread)
     throw Error('Unsupported workspace directory');
-  if(args.length!==at+5||args[at++]!=='nod-workspace-unavailable'||
+  if(args.length!==at+6||args[at++]!=='nod-workspace-unavailable'||
       JSON.stringify(args.slice(at,at+4))!==JSON.stringify(['/usr/bin/python3','-I','-u','-c'])||
       createHash('sha256').update(args[at+4]??'').digest('hex')!==manifest.command)
     throw Error('Unsupported workspace program');
