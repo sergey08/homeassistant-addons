@@ -1,102 +1,24 @@
 # Changelog / Historial de cambios
 
-## 1.5.0-beta.7 — Chrome freezes fixed in HA Ingress / Corregidos los bloqueos de Chrome en Ingress
-
-### Español
-
-- **Corregido un bloqueo grave del navegador al iniciar Nod en Home Assistant Ingress.** Las pruebas reales de Chromium reprodujeron una tarea de **12.638 ms** del nuevo motor WebGL2 Clay, mientras que sin él la tarea más larga fue de 171 ms.
-- La interfaz servida por Home Assistant Ingress utiliza ahora el avatar alternativo ligero sin WebGL. Se conservan los avatares de imágenes PNG/JPG/WebP subidas por el usuario y el almacenamiento del agente. El Nod original fuera de Ingress no cambia.
-- Se añadió una prueba de regresión en navegador móvil autenticado que exige que se muestre la interfaz y que no se creen canvas Clay ni haya tareas largas superiores a 1.500 ms.
-- **Pendiente de confirmación en móvil y PC reales.** No liberar estable hasta comprobar que desaparecen las congelaciones. Workspace beta.4 y Browser beta.1 sin cambios.
+## 1.5.0
 
 ### English
 
-- **Fix a severe browser main-thread stall on Home Assistant Ingress startup.** Chromium reproduced a **12,638 ms** long task from the new Clay WebGL2 renderer; with WebGL2 unavailable, the maximum was 171 ms.
-- HA Ingress now uses Nod's lightweight non-WebGL avatar fallback. Uploaded PNG/JPG/WebP bot avatars and account storage remain intact. Original Nod outside Ingress is unaffected.
-- Add an authenticated mobile browser regression requiring the app shell to load without Clay canvases or long tasks above 1,500 ms.
-- **Real PC/mobile verification is still required.** Do not release stable until freezes are confirmed gone. Workspace beta.4 and Browser beta.1 are unchanged.
+**Multiple bots, faster startup and document previews**
 
-## 1.5.0-beta.6 — Avatar image display in Home Assistant Ingress / Visualización del avatar en Ingress
-
-### Español
-
-- **Corregido el avatar que aparecía roto tras subir correctamente una imagen.** El avatar estaba almacenado, pero Nod intentaba mostrarlo desde la raíz de Home Assistant en lugar de la ruta autenticada de Ingress. Ahora la imagen utiliza la misma ruta de Ingress que los demás adjuntos, sin alterar la URL canónica guardada.
-- Añadida una prueba en Chromium que verifica que, después de recargar la página, el avatar se ve realmente (imagen cargada, ancho natural mayor que cero y URL con prefijo Ingress).
-- **Seguimos investigando las congelaciones intermitentes de Chrome.** Esta beta no las considera solucionadas (incidencia #200). Nod Workspace permanece en beta.4 y Browser en beta.1.
-
-### English
-
-- **Fix a bot avatar showing as a broken image after successful upload.** The image was stored, but Nod tried to load it at Home Assistant's root instead of the authenticated Ingress mount. The avatar now uses the same mounted URL handling as attachments without changing the saved canonical avatar value.
-- Added a Chromium regression test ensuring the saved avatar actually renders after a page reload (nonzero natural width and Ingress-prefixed image URL).
-- **Intermittent full-Chrome freezes remain under investigation.** They are not claimed fixed by this beta (issue #200). Workspace remains beta.4 and Browser beta.1.
-
-## 1.5.0-beta.5
-
-### English
-
-- **Fix custom image uploads for bot avatars in Home Assistant Ingress.** Nod's avatar picker converts a selected PNG/JPG into a local `data:image` URL before uploading it. Ingress' restrictive CSP blocked the in-browser conversion with `Failed to fetch`; this release permits only local `data:` fetches while continuing to block external connections.
-- Add a browser regression test that checks the data URL conversion and the narrowly scoped CSP allowance. No changes to the authentication, attachment upload limits, Workspace isolation or Browser app.
-- **Experimental:** update only Nod Server to `1.5.0-beta.5`; keep Nod Workspace `1.5.0-beta.4` and Browser `1.5.0-beta.1`. Verify avatar upload and persistence before any stable release.
+- Create bots with separate chats, scheduled tasks and files.
+- Generate, preview and download PDF, DOCX and XLSX. PDF previews also work on mobile.
+- Fix startup freezes in Home Assistant Ingress on desktop Chrome and mobile. Uploaded bot avatars display correctly.
+- Update to Nod 0.10.15 and refresh runtime security dependencies for AMD64 and ARM64.
 
 ### Español
 
-- **Corregida la subida de imágenes personalizadas para los avatares de los agentes en Home Assistant Ingress.** El selector convierte PNG/JPG en una URL local `data:image` antes de subirla; la política CSP de Ingress bloqueaba esa conversión y mostraba `Failed to fetch`. Ahora permite únicamente peticiones locales `data:` sin habilitar conexiones externas.
-- Se añade una prueba de regresión en Chromium para comprobar la conversión y el alcance restringido de la excepción CSP. Sin cambios en autenticación, límites de adjuntos, aislamiento de Workspace ni Nod Browser.
-- **Experimental:** actualiza solamente Nod Server a `1.5.0-beta.5`; mantén Nod Workspace en `1.5.0-beta.4` y Browser en `1.5.0-beta.1`. Verifica la subida y persistencia del avatar antes de publicar la versión estable.
+**Varios agentes, arranque más rápido y vista previa de documentos**
 
-## 1.5.0-beta.4
-
-### English
-
-- **Additional bots can now use Workspace.** Fixed the Home Assistant remote adapter so each bot can generate and attach PDFs and other files under its own isolated Linux UID.
-- Bot removal now safely distinguishes process recovery from the single allowed team-note cleanup command, while rejecting arbitrary paths and commands.
-- Includes the PDF preview fix and the mobile static-cache improvement from the earlier beta candidates.
-- **Experimental:** update Workspace to 1.5.0-beta.4 first, then Server to 1.5.0-beta.4. Keep Browser at 1.5.0-beta.1. Back up apps before upgrading; do not treat this as the stable 1.5.0 release.
-
-### Español
-
-- **Los agentes adicionales ya pueden utilizar Workspace.** El adaptador de Home Assistant permite que cada bot genere y adjunte PDF y otros archivos con su propio usuario Linux aislado.
-- La retirada de bots distingue la recuperación de procesos de la eliminación estrictamente autorizada de su nota interna, rechazando rutas o comandos arbitrarios.
-- Incluye la corrección del visor PDF y la optimización de caché móvil de las betas anteriores.
-- **Experimental:** actualiza primero Workspace a 1.5.0-beta.4 y después Server a 1.5.0-beta.4. Mantén Browser en 1.5.0-beta.1. Realiza una copia de seguridad antes; todavía no es la versión estable 1.5.0.
-
-## 1.5.0-beta.3
-
-### English
-
-- Reopening Nod can now reuse unchanged interface files for up to 24 hours within the same Ingress session. The private browser cache excludes HTML, session data, chats and documents.
-- Update only Nod Server. Keep Browser and Workspace on 1.5.0-beta.1.
-
-### Español
-
-- Al volver a abrir Nod en la misma sesión de Ingress, el navegador puede reutilizar los archivos de interfaz sin cambios durante 24 horas. La caché privada excluye el HTML, los datos de sesión, los chats y los documentos.
-- Actualiza solo Nod Server. Mantén Browser y Workspace en 1.5.0-beta.1.
-
-## 1.5.0-beta.2
-
-### English
-
-- Fix PDF previews in Home Assistant by allowing the two PDF.js viewer modules through Ingress. A mobile viewport test now checks the rendered page.
-- Update Nod Server only. Keep Browser and Workspace on 1.5.0-beta.1.
-
-### Español
-
-- Se corrige la vista previa de PDF en Home Assistant al permitir que Ingress cargue los dos módulos del visor PDF.js. Una nueva prueba comprueba que la página se dibuja en una pantalla de tamaño móvil.
-- Actualiza solo Nod Server. Mantén Browser y Workspace en 1.5.0-beta.1.
-
-## 1.5.0-beta.1
-
-### English
-
-- **Multiple bots in Nod.** Create a bot for each job, such as home automation or energy monitoring. Each has its own chat, tasks, schedules, work notes and files. Bots share memory across the account.
-- Experimental update to Nod 0.10.15 for AMD64 and ARM64. Manual testing only.
-- Back up all three Nod apps before upgrading. Update Browser and Workspace first, then Server. Keep the 1.4.0 backup for rollback.
-
-### Español
-
-- **Varios bots en Nod.** Puedes dedicar un bot a la domótica y otro al seguimiento del consumo eléctrico. Cada uno tiene su propio chat, tareas, recordatorios, notas de trabajo y archivos. Los bots de la cuenta comparten la memoria.
-- Actualización experimental a Nod 0.10.15 para AMD64 y ARM64. Solo para pruebas manuales.
-- Haz una copia de las tres aplicaciones de Nod antes de actualizar. Actualiza primero Browser y Workspace y después Server. Conserva la copia de 1.4.0 para poder volver atrás.
+- Crea agentes con chats, tareas programadas y archivos propios.
+- Genera, previsualiza y descarga documentos PDF, DOCX y XLSX. La vista previa de PDF también funciona en el móvil.
+- Se corrigen los bloqueos al abrir Nod desde Home Assistant en Chrome de escritorio y en el móvil. Los avatares personalizados se muestran correctamente.
+- Actualización a Nod 0.10.15 y revisión de seguridad de las dependencias para AMD64 y ARM64.
 
 ## 1.4.0
 

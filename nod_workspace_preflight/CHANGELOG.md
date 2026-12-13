@@ -1,32 +1,22 @@
 # Changelog / Historial de cambios
 
-## 1.5.0-beta.4
+## 1.5.0
 
 ### English
 
-- **Workspace for additional bots.** The private authenticated worker now supports per-bot Linux identities, isolated writable directories and command execution without elevated privileges.
-- Bot retirement preserves the upstream process sweep and permits only its exact team-note removal command, validated against path traversal and arbitrary execution.
-- CI tests PDF creation/attachment, cross-bot write denial, no-new-privileges, process cleanup and AMD64/ARM64.
-- **Experimental:** update Workspace first, then Server to matching 1.5.0-beta.4. Keep Browser on 1.5.0-beta.1. Back up before upgrading.
+**Private Workspace for multiple bots**
+
+- Run supervised tasks and generate PDF, DOCX and XLSX files with separate writable directories and unprivileged identities per bot.
+- Update the runtime to Debian 13 and refresh document and media dependencies for AMD64 and ARM64.
+- The Shahid extractor is disabled in this release.
 
 ### Español
 
-- **Workspace para agentes adicionales.** El trabajador privado autenticado utiliza identidades Linux separadas, carpetas de escritura aisladas y comandos sin privilegios elevados.
-- La retirada de agentes conserva la detención de procesos y solo permite eliminar su nota interna mediante un comando y una ruta validados.
-- CI comprueba creación y adjunto de PDF, bloqueo de escrituras entre agentes, ausencia de privilegios elevados, limpieza y compatibilidad AMD64/ARM64.
-- **Experimental:** actualiza primero Workspace y después Server a 1.5.0-beta.4; conserva Browser en 1.5.0-beta.1. Realiza una copia antes.
+**Workspace privado para varios agentes**
 
-## 1.5.0-beta.1
-
-### English
-
-- Experimental update to Nod 0.10.15 for AMD64 and ARM64. Manual testing only.
-- Back up all three Nod apps before upgrading. Update Browser and Workspace first, then Server. Keep the 1.4.0 backup for rollback.
-
-### Español
-
-- Actualización experimental a Nod 0.10.15 para AMD64 y ARM64. Solo para pruebas manuales.
-- Haz una copia de las tres aplicaciones de Nod antes de actualizar. Actualiza primero Browser y Workspace y después Server. Conserva la copia de 1.4.0 para poder volver atrás.
+- Ejecuta tareas supervisadas y genera PDF, DOCX y XLSX con carpetas de escritura separadas y usuarios sin privilegios por agente.
+- Migración a Debian 13 y actualización de las dependencias de documentos y multimedia para AMD64 y ARM64.
+- El extractor de Shahid queda desactivado en esta versión.
 
 ## 1.4.0
 

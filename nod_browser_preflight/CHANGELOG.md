@@ -1,16 +1,20 @@
 # Changelog / Historial de cambios
 
-## 1.5.0-beta.1
+## 1.5.0
 
 ### English
 
-- Experimental update to Nod 0.10.15 for AMD64 and ARM64. Manual testing only.
-- Back up all three Nod apps before upgrading. Update Browser and Workspace first, then Server. Keep the 1.4.0 backup for rollback.
+**Isolated browsing for multiple bots**
+
+- Use Browser for navigation, screenshots and sign-in handoffs from agent tasks.
+- Update the Chromium runtime and move to Debian 13 on AMD64 and ARM64.
 
 ### Español
 
-- Actualización experimental a Nod 0.10.15 para AMD64 y ARM64. Solo para pruebas manuales.
-- Haz una copia de las tres aplicaciones de Nod antes de actualizar. Actualiza primero Browser y Workspace y después Server. Conserva la copia de 1.4.0 para poder volver atrás.
+**Navegación aislada para varios agentes**
+
+- Usa Browser desde las tareas de los agentes para navegar, hacer capturas y completar inicios de sesión manualmente.
+- Chromium actualizado y migración a Debian 13 en AMD64 y ARM64.
 
 ## 1.4.0
 
