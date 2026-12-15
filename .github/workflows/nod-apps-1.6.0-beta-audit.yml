@@ -1,4 +1,4 @@
-name: Audit Nod 1.6.0 beta.1 images
+name: Audit and publish Nod 1.6.0 beta.1 images
 
 on:
   pull_request:
@@ -210,3 +210,59 @@ jobs:
           ]' nod-critical-findings.json > nod-unresolved-critical.json
           cat nod-unresolved-critical.json
           jq -e 'length == 0' nod-unresolved-critical.json >/dev/null
+      - name: Save the exact audited image
+        run: |
+          set -euo pipefail
+          image="ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.6.0-beta.1"
+          docker save "$image" | gzip -1 > nod-beta-image.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nod-beta-image-${{ matrix.role }}-${{ matrix.arch }}
+          path: nod-beta-image.tar.gz
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+  publish:
+    needs: [audit-node, images]
+    if: github.repository == 'sergey08/homeassistant-addons' && github.event.pull_request.number == 205 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/nod-upstream-0.10.16' && github.base_ref == 'main'
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [server, browser, workspace]
+        target:
+          - {runner: ubuntu-24.04, arch: amd64, platform: amd64}
+          - {runner: ubuntu-24.04-arm, arch: aarch64, platform: arm64}
+    runs-on: ${{ matrix.target.runner }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nod-beta-image-${{ matrix.role }}-${{ matrix.target.arch }}
+      - name: Publish and verify the audited beta image by digest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.target.arch }}:1.6.0-beta.1"
+          docker load -i nod-beta-image.tar.gz
+          expected="$(docker image inspect -f '{{.Id}}' "$image")"
+          test "$(docker image inspect -f '{{.Architecture}}' "$image")" = "${{ matrix.target.platform }}"
+          test "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$GITHUB_SHA"
+          anonymous="$(mktemp -d)"
+          printf "%s" "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+            docker --config "$anonymous" pull "$image"
+            test "$(docker image inspect -f '{{.Id}}' "$image")" = "$expected"
+          else
+            for attempt in 1 2 3; do
+              if docker push "$image"; then break; fi
+              if [ "$attempt" -eq 3 ]; then exit 1; fi
+              if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then break; fi
+              sleep 10
+            done
+          fi
+          docker --config "$anonymous" pull "$image"
+          test "$(docker image inspect -f '{{.Id}}' "$image")" = "$expected"
+          echo "VERIFIED $image $(docker image inspect -f '{{index .RepoDigests 0}}' "$image")"
