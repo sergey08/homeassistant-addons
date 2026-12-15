@@ -41,8 +41,10 @@ async function checkBrowserHandoff() {
   try {
     await computer.act(id,{action:'open',url:new URL('/handoff',origin).href},signal);
     await waitForOrigin(origin);
+    console.log('NOD_HANDOFF_OPEN_CLICK');
     await click();
     await waitForOrigin(popup.origin);
+    console.log('NOD_HANDOFF_RETURN_CLICK');
     await click();
     await waitForOrigin(origin);
     console.log('NOD_RUNTIME_BROWSER_HANDOFF_POPUP_OK');

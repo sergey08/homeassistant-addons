@@ -117,7 +117,8 @@ jobs:
             createServer((q,r)=>r.end(q.url==="/handoff"
               ? button("Open sign-in popup","window.open(\x27http://93.184.216.34:443/\x27)")
               : "<html><title>Nod runtime browser fixture</title><h1>Nod runtime browser fixture</h1></html>")).listen(80,"0.0.0.0");
-            createServer((q,r)=>r.end(button("Return to Nod","window.close()"))).listen(443,"0.0.0.0");
+            // Let Chromium acknowledge mouse-up before destroying its target.
+            createServer((q,r)=>r.end(button("Return to Nod","setTimeout(()=>window.close(),250)"))).listen(443,"0.0.0.0");
           '
           docker network connect nod-runtime-public nod-runtime-browser
           # Reproduce the old UID's 256-thread limit in a disposable, offline container.
