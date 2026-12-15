@@ -14,8 +14,8 @@ On Home Assistant OS, open **Settings → Apps → App Store → ⋮ → Reposit
 
 | App | What it does |
 | --- | --- |
-| [Obsidian MCP for Home Assistant](./obsidian_suite/) | Search your notes, look up a checklist or add an entry to your journal from ChatGPT. The app brings together a Markdown MCP server, an optional OpenAI Secure MCP Tunnel and optional synchronization with Obsidian Self-hosted LiveSync. [Setup guide](./obsidian_suite/DOCS.md) |
-| [Obsidian MCP (Beta)](./obsidian_suite_beta/) | Try optional authenticated remote MCP with Grok or other compatible clients. The beta appears as a separate app with its own storage. |
+| [Obsidian MCP for Home Assistant](./obsidian_suite/) · **Deprecated** | **Deprecated — use the [Obsidian MCP Integration](https://github.com/sergey08/obsidian-mcp-integration) from Marketplace/HACS instead.** This app remains installable for existing users but receives no further development. Search your notes, look up a checklist or add an entry to your journal from ChatGPT. The app brings together a Markdown MCP server, an optional OpenAI Secure MCP Tunnel and optional synchronization with Obsidian Self-hosted LiveSync. [Setup guide](./obsidian_suite/DOCS.md) |
+| [Obsidian MCP (Beta)](./obsidian_suite_beta/) · **Deprecated** | **Deprecated**, like the stable app. Try optional authenticated remote MCP with Grok or other compatible clients. The beta appears as a separate app with its own storage. |
 | [Obsidian Client](./obsidian_client/) · Developer preview | Browse and work with Markdown notes from a Home Assistant panel. This independent app also explores read-only access to notes synced through CouchDB and LiveSync. [Development history](./obsidian_client/CHANGELOG.md) |
 | [Moonraker MCP](./moonraker_mcp/) | Ask whether your Klipper printer is online and check recent nozzle and bed temperatures. It connects directly to Moonraker and uses read-only tools by default. The 0.2.0 candidate integrates optional Safe Print controls, staged G-code upload and persistent operation tracking. |
 | [Moonraker MCP Safe Print BETA](./moonraker_mcp_safeprint_beta/) | Legacy test installation retained for migration and rollback only; do not share an active tunnel with the main app. |
@@ -42,7 +42,7 @@ Each project repository has its own installation guide and lists the available M
 
 | Project | What it does |
 | --- | --- |
-| [Obsidian MCP Integration](https://github.com/sergey08/obsidian-mcp-integration) | Gives Home Assistant Core users another way to connect a Markdown vault to ChatGPT or another compatible MCP client. It supports local files and Self-hosted LiveSync. |
+| [Obsidian MCP Integration](https://github.com/sergey08/obsidian-mcp-integration) | **Recommended way** to connect an Obsidian vault to MCP clients, installable from Marketplace/HACS. Gives Home Assistant Core users a way to connect a Markdown vault to ChatGPT or another compatible MCP client. It supports local files and Self-hosted LiveSync. |
 | [VE Builder Card](https://github.com/sergey08/ve-builder-card) | Build an EV dashboard with a visual editor. Combine your car's location, charge level, range, charging controls, tyre pressures and costs using entities from your own integrations. |
 | [Snapmaker U1 Card](https://github.com/sergey08/snapmaker-u1-card) | Check a print, open the camera, see what's loaded in the four toolheads and track energy use. It can show filament data from Spoolman when available. |
 | [FBM Card](https://github.com/sergey08/Fbm-card) | Follow teams and competitions from the Madrid Basketball Federation. Browse upcoming games, results, standings, rosters and available player stats. It is an independent community project. |
@@ -67,8 +67,8 @@ En Home Assistant OS, ve a **Configuración → Aplicaciones → Tienda de aplic
 
 | Aplicación | Qué hace |
 | --- | --- |
-| [Obsidian MCP para Home Assistant](./obsidian_suite/) | Busca tus notas, recupera una lista de tareas o añade una entrada al diario desde ChatGPT. Reúne un servidor MCP para Markdown, un túnel seguro opcional de OpenAI y sincronización opcional con Obsidian Self-hosted LiveSync. [Guía de configuración](./obsidian_suite/DOCS.md) |
-| [Obsidian MCP (Beta)](./obsidian_suite_beta/) | Prueba el acceso remoto MCP autenticado con Grok u otros clientes compatibles. La beta aparece como aplicación independiente y tiene su propio almacenamiento. |
+| [Obsidian MCP para Home Assistant](./obsidian_suite/) · **Deprecada** | **Deprecada: usa la [Integración Obsidian MCP](https://github.com/sergey08/obsidian-mcp-integration) desde Marketplace/HACS.** La aplicación sigue instalable para quien ya la usa, pero no recibirá más desarrollo. Busca tus notas, recupera una lista de tareas o añade una entrada al diario desde ChatGPT. Reúne un servidor MCP para Markdown, un túnel seguro opcional de OpenAI y sincronización opcional con Obsidian Self-hosted LiveSync. [Guía de configuración](./obsidian_suite/DOCS.md) |
+| [Obsidian MCP (Beta)](./obsidian_suite_beta/) · **Deprecada** | **Deprecada**, igual que la aplicación estable. Prueba el acceso remoto MCP autenticado con Grok u otros clientes compatibles. La beta aparece como aplicación independiente y tiene su propio almacenamiento. |
 | [Obsidian Client](./obsidian_client/) · Vista previa de desarrollo | Consulta y trabaja con notas Markdown desde un panel de Home Assistant. Esta aplicación independiente también explora el acceso en solo lectura a notas sincronizadas con CouchDB y LiveSync. [Historial de desarrollo](./obsidian_client/CHANGELOG.md) |
 | [Moonraker MCP](./moonraker_mcp/) | Pregunta si tu impresora Klipper está conectada o consulta las últimas temperaturas del extrusor y la cama. Se conecta directamente a Moonraker y usa herramientas de solo lectura de forma predeterminada. La candidata 0.2.0 integra controles Safe Print opcionales, subida de G-code por etapas y registro persistente de operaciones. |
 | [Moonraker MCP Safe Print BETA](./moonraker_mcp_safeprint_beta/) | Instalación de pruebas anterior, conservada para migración y reversión. No compartir un túnel activo con la aplicación principal. |
@@ -95,7 +95,7 @@ Cada proyecto tiene su propia guía de instalación y explica las opciones dispo
 
 | Proyecto | Qué hace |
 | --- | --- |
-| [Integración Obsidian MCP](https://github.com/sergey08/obsidian-mcp-integration) | Permite conectar una bóveda Markdown a ChatGPT u otro cliente MCP compatible desde Home Assistant Core. Admite archivos locales y Self-hosted LiveSync. |
+| [Integración Obsidian MCP](https://github.com/sergey08/obsidian-mcp-integration) | **Vía recomendada** para conectar una bóveda de Obsidian con clientes MCP, instalable desde Marketplace/HACS. Permite conectar una bóveda Markdown a ChatGPT u otro cliente MCP compatible desde Home Assistant Core. Admite archivos locales y Self-hosted LiveSync. |
 | [VE Builder Card](https://github.com/sergey08/ve-builder-card) | Monta un panel para tu coche eléctrico con un editor visual. Combina ubicación, batería, autonomía, controles de carga, presión de neumáticos y costes usando las entidades de tus integraciones. |
 | [Snapmaker U1 Card](https://github.com/sergey08/snapmaker-u1-card) | Sigue una impresión, abre la cámara, comprueba qué hay cargado en los cuatro cabezales y consulta el consumo eléctrico. Puede mostrar datos de filamento de Spoolman si está disponible. |
 | [FBM Card](https://github.com/sergey08/Fbm-card) | Sigue equipos y competiciones de la Federación de Baloncesto de Madrid. Consulta próximos partidos, resultados, clasificaciones, plantillas y estadísticas disponibles de jugadores. Es un proyecto comunitario independiente. |
