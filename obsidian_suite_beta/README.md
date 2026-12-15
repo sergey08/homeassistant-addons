@@ -1,5 +1,9 @@
 # Obsidian MCP for Home Assistant (Beta)
 
+> **Deprecated:** this app is no longer developed. Use the **[Obsidian MCP Integration](https://github.com/sergey08/obsidian-mcp-integration)**, available from Marketplace/HACS, which is the actively maintained distribution. This app remains installable for existing users; back up your vault and configuration before migrating, and do not run two LiveSync writers or two tunnels against the same vault.
+>
+> **Deprecada:** esta aplicación ya no se desarrolla. Usa la **[Integración Obsidian MCP](https://github.com/sergey08/obsidian-mcp-integration)**, disponible en Marketplace/HACS, que es la distribución con mantenimiento activo. La aplicación sigue instalable para quien ya la usa; haz copia de la bóveda y de la configuración antes de migrar y no ejecutes dos escritores LiveSync ni dos túneles sobre la misma bóveda.
+
 **Optional beta add-on** — appears alongside the stable *Obsidian MCP for Home Assistant*.
 
 | | Stable | This beta |
