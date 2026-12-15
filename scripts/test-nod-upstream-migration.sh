@@ -62,6 +62,17 @@ copy_volume() {
 docker run --rm --network none -v "$live:/data" --entrypoint node "$candidate" \
   -e 'require("fs").writeFileSync("/data/options.json","{}",{mode:0o600})'
 start "$baseline" "$live" NOD_NATIVE_STORAGE_CREATED
+# Exercise a real text index across libc versions and verify its physical rebuild.
+db_query() {
+  docker exec "$container" sh -ec 'exec gosu postgres psql -XAtq -h "$(dirname /tmp/nod-pg.*/.s.PGSQL.5432)" -U postgres -d nod -v ON_ERROR_STOP=1 -c "$1"' sh "$1"
+}
+db_query "CREATE SCHEMA ci_collation; CREATE TABLE ci_collation.words (word text PRIMARY KEY); INSERT INTO ci_collation.words VALUES ('ábaco'),('niño'),('zeta');"
+index_file="SELECT pg_relation_filenode('ci_collation.words_pkey'::regclass)"
+old_index=$(db_query "$index_file")
+old_locale=$(db_query "SELECT datcollversion FROM pg_database WHERE datname='nod'")
+verify_words() {
+  test "$(db_query "SET enable_seqscan=off; SELECT count(*) FROM ci_collation.words WHERE word IN ('ábaco','niño','zeta')")" = 3
+}
 snapshot=$(docker exec -i "$container" node --import tsx --input-type=module - seed < nod_native_preflight/check-migration.mjs)
 pairing_id=000000000000000000000000000000cc
 printf '{"version":1,"id":"%s","pairings":{"browser":{"enabled":false,"host":"test-nod-browser-preflight","key":"%064d"},"workspace":{"enabled":false,"host":"test-nod-workspace-preflight","key":"%064d"}}}\n' "$pairing_id" 1 2 |
@@ -79,10 +90,23 @@ stop
 # Snapshot only after the previous server and database have stopped.
 copy_volume "$live" "$backup"
 start "$candidate" "$live" NOD_NATIVE_STORAGE_REUSED
+new_locale=$(db_query "SELECT pg_database_collation_actual_version(oid) FROM pg_database WHERE datname='nod'")
+new_index=$(db_query "$index_file")
+if [[ "$old_locale" != "$new_locale" ]]; then
+  for db in template1 postgres nod; do grep -Fxq "NOD_COLLATION_REINDEX_OK $db" "$log"; done
+  test "$old_index" != "$new_index"
+  echo "NOD_COLLATION_MIGRATION_OK $old_locale -> $new_locale"
+fi
+test "$(db_query "SELECT count(*) FROM pg_database WHERE datname IN ('template1','postgres','nod') AND datcollversion IS DISTINCT FROM pg_database_collation_actual_version(oid)")" = 0
+verify_words
 docker exec -i "$container" node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
 check_pairing
 stop
 start "$candidate" "$live" NOD_NATIVE_STORAGE_REUSED
+if grep -Eq 'NOD_COLLATION_REINDEX_START|collation version mismatch' "$log"; then exit 1; fi
+test "$new_index" = "$(db_query "$index_file")"
+verify_words
+echo NOD_COLLATION_SECOND_BOOT_OK
 docker exec -i "$container" node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
 check_pairing
 stop
@@ -90,6 +114,8 @@ echo NOD_CURRENT_STABLE_UPGRADE_OK
 # Restore to a new volume; never attempt a downgrade on migrated PostgreSQL files.
 copy_volume "$backup" "$restore"
 start "$baseline" "$restore" NOD_NATIVE_STORAGE_REUSED
+test "$old_index" = "$(db_query "$index_file")"
+verify_words
 docker exec -i "$container" node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
 check_pairing
 stop

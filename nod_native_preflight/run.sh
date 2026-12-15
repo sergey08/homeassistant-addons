@@ -81,12 +81,38 @@ mkdir -p "$root/nod"
 chown node:node "$root/nod"
 chmod 0700 "$root/nod"
 gosu postgres pg_ctl -D "$root/db" -l "$root/db/server.log" -o "-h 127.0.0.1 -p 5432 -k $socket" -w start >/dev/null
+# The OS upgrade can change libc sort order. Repair before serving requests.
+# Each statement runs separately. A failed REINDEX leaves the previous
+# version recorded so the next start retries instead of masking the error.
+check_collation() {
+    gosu postgres psql -X -h "$socket" -U postgres -v ON_ERROR_STOP=1 -q -d "$1" <<'SQL'
+SELECT datcollversion IS DISTINCT FROM pg_database_collation_actual_version(oid) AS changed,
+       current_database() AS dbname
+FROM pg_database WHERE datname=current_database() \gset
+\if :changed
+\echo NOD_COLLATION_REINDEX_START :dbname
+REINDEX DATABASE :"dbname";
+ALTER DATABASE :"dbname" REFRESH COLLATION VERSION;
+SELECT datcollversion IS NOT DISTINCT FROM pg_database_collation_actual_version(oid) AS repaired
+FROM pg_database WHERE datname=current_database() \gset
+\if :repaired
+\echo NOD_COLLATION_REINDEX_OK :dbname
+\else
+DO $ BEGIN RAISE EXCEPTION 'Database collation version still mismatched'; END $;
+\endif
+\endif
+SQL
+}
+# CREATE DATABASE copies template1. Leave the pristine template0 alone.
+check_collation template1
+check_collation postgres
 {
     printf "SELECT 'CREATE ROLE nod LOGIN PASSWORD ''%s''' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='nod');\n" "$password"
     printf '\\gexec\n'
     printf "SELECT 'CREATE DATABASE nod OWNER nod' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname='nod');\n"
     printf '\\gexec\n'
 } | gosu postgres psql -h "$socket" -U postgres -v ON_ERROR_STOP=1 -q postgres >/dev/null
+check_collation nod
 echo NOD_NATIVE_POSTGRES_OK
 export NODE_ENV=production NOD_ENVIRONMENT=production NOD_HOST=127.0.0.1 PORT=4310 NOD_PUBLIC_URL=http://localhost:4310
 export NOD_DATA_ROOT="$root/nod" NOD_AUTH_TOKEN="$token" NOD_VAULT_KEY="$vault"
