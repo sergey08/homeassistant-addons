@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   compare-source:
-    if: github.repository == 'sergey08/homeassistant-addons' && (github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'release/nod-apps-1.5.0' || (github.event.pull_request.number == 205 && github.head_ref == 'feat/nod-upstream-0.10.16' && github.base_ref == 'main'))))
+    if: github.repository == 'sergey08/homeassistant-addons' && (github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'release/nod-apps-1.5.0' || (github.event.pull_request.number == 206 && github.head_ref == 'fix/nod-postgres-collation-upgrade' && github.base_ref == 'main'))))
     strategy:
       fail-fast: false
       matrix:
