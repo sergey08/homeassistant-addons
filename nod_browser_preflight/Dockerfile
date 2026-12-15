@@ -1,7 +1,7 @@
 FROM node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 AS upstream
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-ARG NOD_UPSTREAM_REV=e4e871457210910bbc1ef744b09c4a2ec7c05f13
+ARG NOD_UPSTREAM_REV=b90b9561ba98358f7d8e383f96bc23a18cb8a501
 RUN git init && git remote add origin https://github.com/n8n-io/nod.git && git fetch --depth=1 origin "$NOD_UPSTREAM_REV" && git checkout --detach FETCH_HEAD && test "$(git rev-parse HEAD)" = "$NOD_UPSTREAM_REV"
 
 FROM node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 AS build
