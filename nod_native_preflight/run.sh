@@ -98,7 +98,7 @@ FROM pg_database WHERE datname=current_database() \gset
 \if :repaired
 \echo NOD_COLLATION_REINDEX_OK :dbname
 \else
-DO $ BEGIN RAISE EXCEPTION 'Database collation version still mismatched'; END $;
+DO $check$ BEGIN RAISE EXCEPTION 'Database collation version still mismatched'; END $check$;
 \endif
 \endif
 SQL
