@@ -70,6 +70,7 @@ db_query "CREATE SCHEMA ci_collation; CREATE TABLE ci_collation.words (word text
 index_file="SELECT pg_relation_filenode('ci_collation.words_pkey'::regclass)"
 old_index=$(db_query "$index_file")
 old_locale=$(db_query "SELECT datcollversion FROM pg_database WHERE datname='nod'")
+test -n "$old_locale"
 verify_words() {
   test "$(db_query "SET enable_seqscan=off; SELECT count(*) FROM ci_collation.words WHERE word IN ('ábaco','niño','zeta')")" = 3
 }
@@ -89,14 +90,19 @@ check_pairing
 stop
 # Snapshot only after the previous server and database have stopped.
 copy_volume "$live" "$backup"
+# CI runners can share a libc version across both images. Exercise the
+# mismatch path deterministically on the disposable live volume only.
+# Keep the already stopped backup pristine for the restore test.
+start "$baseline" "$live" NOD_NATIVE_STORAGE_REUSED
+db_query "UPDATE pg_database SET datcollversion='ci-stale' WHERE datname IN ('template1','postgres','nod')"
+stop
 start "$candidate" "$live" NOD_NATIVE_STORAGE_REUSED
 new_locale=$(db_query "SELECT pg_database_collation_actual_version(oid) FROM pg_database WHERE datname='nod'")
 new_index=$(db_query "$index_file")
-if [[ "$old_locale" != "$new_locale" ]]; then
-  for db in template1 postgres nod; do grep -Fxq "NOD_COLLATION_REINDEX_OK $db" "$log"; done
-  test "$old_index" != "$new_index"
-  echo "NOD_COLLATION_MIGRATION_OK $old_locale -> $new_locale"
-fi
+test -n "$new_locale"
+for db in template1 postgres nod; do grep -Fxq "NOD_COLLATION_REINDEX_OK $db" "$log"; done
+test "$old_index" != "$new_index"
+echo "NOD_COLLATION_MIGRATION_OK simulated mismatch -> $new_locale"
 test "$(db_query "SELECT count(*) FROM pg_database WHERE datname IN ('template1','postgres','nod') AND datcollversion IS DISTINCT FROM pg_database_collation_actual_version(oid)")" = 0
 verify_words
 docker exec -i "$container" node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
@@ -115,6 +121,7 @@ echo NOD_CURRENT_STABLE_UPGRADE_OK
 copy_volume "$backup" "$restore"
 start "$baseline" "$restore" NOD_NATIVE_STORAGE_REUSED
 test "$old_index" = "$(db_query "$index_file")"
+test "$old_locale" = "$(db_query "SELECT datcollversion FROM pg_database WHERE datname='nod'")"
 verify_words
 docker exec -i "$container" node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
 check_pairing
