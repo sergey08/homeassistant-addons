@@ -1,23 +1,6 @@
 name: Build, audit and publish Nod applications 1.5.0
 on:
-  pull_request:
-    paths:
-      - 'nod_native_preflight/**'
-      - 'nod_workspace_preflight/**'
-      - 'nod_browser_preflight/**'
-      - 'README.md'
-      - 'docs/releases/nod-apps-v1.5.0.md'
-      - '.github/workflows/nod-apps-1.5.0-release.yml'
-      - '.github/workflows/nod-libxml2-backport.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'nod_native_preflight/**'
-      - 'nod_workspace_preflight/**'
-      - 'nod_browser_preflight/**'
-      - 'docs/releases/nod-apps-v1.5.0.md'
-      - '.github/workflows/nod-apps-1.5.0-release.yml'
-      - '.github/workflows/nod-libxml2-backport.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:

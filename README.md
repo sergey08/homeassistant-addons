@@ -32,9 +32,9 @@ Install Nod Server and any optional apps manually from the [Nod app catalog](htt
 - **Nod Browser** handles browsing and screenshots in an isolated worker.
 - **Nod Workspace** runs code and creates downloadable documents in an isolated worker.
 
-Nod for Home Assistant runs on Home Assistant OS on `amd64` and `aarch64` (64-bit ARM, including compatible Raspberry Pi and Banana Pi installations). Enable **Start on boot** on each app you use and manage app updates in **Settings → Apps**. [Stable release 1.5.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.5.0)
+Nod for Home Assistant runs on Home Assistant OS on `amd64` and `aarch64` (64-bit ARM, including compatible Raspberry Pi and Banana Pi installations). Enable **Start on boot** on each app you use and manage app updates in **Settings → Apps**. [Stable release 1.6.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.6.0)
 
-**Nod 1.5.0 — Multiple bots and a responsive, reliable Home Assistant experience.** Based on original Nod 0.10.15, it brings separate agents/bots with their own chats and tasks, secure Browser and Workspace integration, downloadable PDF/DOCX/XLSX documents, artifact previews, uploaded bot avatars, and mobile Ingress fixes. The Home Assistant Ingress interface avoids the new Clay 3D WebGL shader startup stall and uses a lightweight fallback while preserving uploaded avatar images. No Chrome flags or GPU driver changes are needed. All three applications have native AMD64 and ARM64 images and retain their existing app slugs and data directories. Update installed Server, Browser and Workspace in place; do not uninstall or recreate them. The optional Nod integration is managed separately.
+**Nod 1.6.0 — Faster replies and clearer scheduled tasks.** Nod 0.10.16 trims long conversations and reuses cached prompts. Questions from scheduled agents stay visible in the sidebar. Back up your apps, update installed Browser and Workspace first, then Server in place. The first startup may take longer while PostgreSQL rebuilds affected indexes.
 
 ### Integrations and dashboard cards
 
@@ -85,9 +85,9 @@ Instala Nod Server y las aplicaciones opcionales manualmente desde el [catálogo
 - **Nod Browser** navega y hace capturas en un proceso aislado.
 - **Nod Workspace** ejecuta código y crea documentos descargables en un proceso aislado.
 
-Nod para Home Assistant funciona en Home Assistant OS sobre `amd64` y `aarch64` (ARM de 64 bits, incluidas instalaciones compatibles de Raspberry Pi y Banana Pi). Activa **Iniciar en el arranque** en cada aplicación que uses y actualízalas desde **Configuración → Aplicaciones**. [Versión estable 1.5.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.5.0)
+Nod para Home Assistant funciona en Home Assistant OS sobre `amd64` y `aarch64` (ARM de 64 bits, incluidas instalaciones compatibles de Raspberry Pi y Banana Pi). Activa **Iniciar en el arranque** en cada aplicación que uses y actualízalas desde **Configuración → Aplicaciones**. [Versión estable 1.6.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.6.0)
 
-**Nod 1.5.0 — Varios agentes y una experiencia Home Assistant fluida y fiable.** Basado en Nod original 0.10.15, incorpora bots/agentes independientes con sus chats y tareas, integración segura con Browser y Workspace, generación descargable de PDF/DOCX/XLSX, vistas previas de artefactos, avatares de imágenes subidas y correcciones para Ingress móvil. En Home Assistant Ingress evita el bloqueo de inicio provocado por el shader 3D WebGL de Clay y utiliza la alternativa ligera sin perder las imágenes personalizadas. No es necesario cambiar Chrome ni el controlador gráfico. Las tres aplicaciones tienen imágenes nativas AMD64/ARM64 y conservan sus identificadores y datos. Actualiza Server, Browser y Workspace sobre la instalación existente; no los desinstales ni los vuelvas a crear. La integración Nod opcional se actualiza por separado.
+**Nod 1.6.0 — Respuestas más rápidas y tareas programadas más fáciles de seguir.** Nod 0.10.16 reduce el contexto de los chats largos y reutiliza instrucciones en caché. Las preguntas de los agentes programados permanecen visibles en la barra lateral. Haz una copia de seguridad y actualiza primero Browser y Workspace si los tienes instalados. Después actualiza Server sin desinstalarlo. El primer arranque puede tardar más mientras PostgreSQL reconstruye los índices afectados.
 
 ### Integraciones y tarjetas para el panel
 
