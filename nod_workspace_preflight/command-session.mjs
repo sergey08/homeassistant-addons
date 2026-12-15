@@ -6,11 +6,30 @@ const manifest=JSON.parse(readFileSync('/opt/nod-workspace-programs/manifest.jso
 const stopProgram=readFileSync('/opt/nod-workspace-programs/stop.py','utf8');
 const active=new Set();
 let uncertain=false,recovering=false;
-export function openCommandSession(socket,header){
+export function isRetireNoteCommand(args,bot){
+  if(bot||!Array.isArray(args)||args.length!==4||
+     args[0]!=='/bin/rm'||args[1]!=='-f'||args[2]!=='--'||typeof args[3]!=='string')
+    return false;
+  return /^\/workspace\/[a-zA-Z0-9_-]{1,100}\/team\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.md$/.test(args[3]);
+}
+export function validateWorkspaceHeader(header,expectedProgram=manifest.command){
   const recover=header?.type==='recover';
-  if(!header||header.program!==manifest.command||Object.keys(header).sort().join(',')!==(recover?'program,type':'program,threadId,type')||
-    (!recover&&(header.type!=='command'||typeof header.threadId!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(header.threadId))))throw Error();
-  let pending=Buffer.alloc(0),child,started=false,closed=false,confirmed=false,stdoutPending='',timer,finished=false;
+  const bot=header?.bot;
+  const hasBot=bot!==undefined;
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  if(!header||typeof header!=='object'||Array.isArray(header)||header.program!==expectedProgram||
+    Object.keys(header).sort().join(',')!==(recover?(hasBot?'bot,program,type':'program,type'):(hasBot?'bot,program,threadId,type':'program,threadId,type'))||
+    (hasBot&&(!bot||typeof bot!=='object'||Array.isArray(bot)||Object.keys(bot).sort().join(',')!=='id,uid'||
+      !uuid.test(bot.id)||!Number.isSafeInteger(bot.uid)||bot.uid<100000||bot.uid>1000000000))||
+    (!recover&&(header.type!=='command'||typeof header.threadId!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(header.threadId))))
+    throw Error('Invalid Workspace identity or protocol');
+  return {recover,bot};
+}
+export function openCommandSession(socket,header){
+  const {recover,bot}=validateWorkspaceHeader(header);
+  // Only this narrow session broker may launch a bot with a different Linux UID.
+  if(process.getuid()!==0)throw Error('Workspace identity broker unavailable');
+  let pending=Buffer.alloc(0),child,started=false,closed=false,confirmed=false,stdoutPending='',timer,finished=false,childErrorKind='none';
   const initial=setTimeout(()=>socket.destroy(),5000);
   socket.setTimeout(0);
   function stop(){
@@ -53,10 +72,26 @@ export function openCommandSession(socket,header){
           !Number.isInteger(request.maxBytes)||request.maxBytes<1||request.maxBytes>16*1024*1024)throw Error();
         if(recover){
           if(recovering)throw Error();
-          if(JSON.stringify(request.args)!==JSON.stringify(['/usr/bin/python3','-I','-c',stopProgram,'/proc'])||
-            request.timeoutMs>30000||request.maxBytes>4096||request.input)throw Error();
+          const stopProcess=JSON.stringify(request.args)===JSON.stringify(['/usr/bin/python3','-I','-c',stopProgram,'/proc']);
+          // Upstream retires a bot with a process sweep followed by exactly
+          // this narrow unlink. Both use a /var/tmp launcher; the latter is
+          // NOT a second process sweep. Never allow arbitrary recover commands.
+          const retireNote=isRetireNoteCommand(request.args,bot);
+          if((!stopProcess&&!retireNote)||request.timeoutMs>30000||
+             request.maxBytes>4096||request.input)throw Error();
         }else if(uncertain||recovering||active.size>=2)throw Error();
-      }catch{socket.destroy();return;}
+      }catch{
+        if(bot||recover)console.warn('NOD_WORKSPACE_BOT_REQUEST_REJECTED',JSON.stringify({
+          recover,hasBot:Boolean(bot),inputKind:typeof request?.input,
+          argsCount:Array.isArray(request?.args)?request.args.length:-1,
+          stopProgramMatch:recover&&JSON.stringify(request?.args)===JSON.stringify(['/usr/bin/python3','-I','-c',stopProgram,'/proc']),
+          inputEmpty:request?.input==='',
+          timeoutValid:Number.isInteger(request?.timeoutMs)&&request.timeoutMs<=30000,
+          maxBytesValid:Number.isInteger(request?.maxBytes)&&request.maxBytes<=4096,
+          // No commands, arguments, file paths, keys or content logged.
+        }));
+        socket.destroy();return;
+      }
       started=true;clearTimeout(initial);
       if(!recover){
         const refusal=checkWorkspaceResources();
@@ -67,8 +102,21 @@ export function openCommandSession(socket,header){
           return;
         }
       }
-      child=spawn('/usr/bin/python3',['-I','-u','/app/command-entry.py',recover?'@recover':header.threadId],{
-        cwd:'/var/tmp',shell:false,env:{PATH:'/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin',HOME:'/data/workspace-home',LANG:'C.UTF-8'},
+      const home=bot&&header.type==='command'
+        ? `/workspace/${header.threadId}/bots/${bot.id}/.home`
+        : '/data/workspace-home';
+      child=spawn('/usr/bin/setpriv',[
+        '--reuid',String(bot?.uid??61043),'--regid',String(bot?1003:1000),
+        '--clear-groups','--no-new-privs','--bounding-set=-all',
+        '--inh-caps=-all','--ambient-caps=-all',
+        '/usr/bin/python3','-I','-u','/app/command-entry.py',
+        recover?'@recover':header.threadId,
+      ],{
+        cwd:'/var/tmp',shell:false,
+        env:{PATH:bot?`${home}/.local/bin:/opt/nod-artifacts/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`:'/opt/nod-artifacts/bin:/usr/local/bin:/usr/bin:/bin',
+          HOME:home,NPM_CONFIG_PREFIX:bot?`${home}/.local`:'/data/workspace-home/.local',
+          PIPX_HOME:bot?`${home}/.local/pipx`:'/data/workspace-home/.local/pipx',
+          PIPX_BIN_DIR:bot?`${home}/.local/bin`:'/data/workspace-home/.local/bin',LANG:'C.UTF-8'},
         stdio:['pipe','pipe','pipe']});
       const earlier=recover?[...active].map(process=>new Promise(resolve=>{
         if(process.exitCode!==null||process.signalCode!==null)resolve();else process.once('close',resolve);
@@ -92,8 +140,17 @@ export function openCommandSession(socket,header){
       });
       socket.on('drain',()=>child.stdout.resume());
       // Transport stderr is deliberately generic; user stderr is in upstream frames.
-      child.stderr.resume();
+      child.stderr.on('data',bytes=>{
+        // Classify only; never log raw child stderr, filenames or user commands.
+        const str=bytes.toString('utf8').slice(0,512);
+        if(/Permission denied|Operation not permitted|EACCES/.test(str))childErrorKind='permission';
+        else if(/setpriv|failed to set|group/.test(str))childErrorKind='identity';
+        else if(/No such file|not found/.test(str))childErrorKind='missing';
+        else if(/Traceback|SyntaxError|ImportError/.test(str))childErrorKind='python';
+        else childErrorKind='other';
+      });
       child.once('close',async code=>{
+        if(!confirmed||code!==0)console.warn('NOD_WORKSPACE_BROKER_CHILD_UNCONFIRMED',JSON.stringify({code,signal:child.signalCode,bot:Boolean(bot),recover,childErrorKind}));
         finished=true;active.delete(child);clearTimeout(timer);
         if(!confirmed||code!==0)uncertain=true;
         else if(recover){await Promise.allSettled(earlier);if(active.size===0)uncertain=false;}

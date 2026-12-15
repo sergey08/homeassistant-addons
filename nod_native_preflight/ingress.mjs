@@ -6,7 +6,17 @@ import { pipeline } from 'node:stream';
 // The UI bundle is served by Nod on loopback. Only generated Vite assets
 // qualify here. Session, uploads and API routes use separate handlers.
 function isBundleAsset(path) {
+  // Vite emits a URL module and a module worker for the PDF.js viewer.
+  if (/^\/assets\/pdf\.worker\.min-[A-Za-z0-9_-]{8}\.m?js$/.test(path)) return true;
   return /^\/assets\/[A-Za-z0-9_-]+\.(?:m?js|css|woff2?|png|svg)(?:\?v=[A-Za-z0-9_-]+)?$/.test(path);
+}
+
+// Cache only content-addressed, public build output in this browser profile.
+// HTML and all session, account and artifact reads must reach HA every time.
+function panelCacheControl(path) {
+  return isBundleAsset(path) && /-[A-Za-z0-9_-]{8}\.(?:m?js|css|woff2?|png|svg)$/.test(path)
+    ? 'private, max-age=86400, immutable'
+    : 'private, no-store';
 }
 
 function isBundledLogo(path) {
@@ -16,10 +26,8 @@ function isAppIcon(path) {
   return /^\/api\/apps\/(?:catalog\/)?[A-Za-z0-9_-]{1,128}\/icon$/.test(path);
 }
 
-// Artifact bodies have a dedicated read-only handler. Never route arbitrary paths.
-function isArtifactRead(path) {
-  return /^\/api\/artifacts\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(path);
-}
+// Keep binary reads separate from JSON library operations.
+const artifactIdPath = /^\/api\/artifacts\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 function serveArtifact(req, res, port = 4310) {
   if (!['GET', 'HEAD'].includes(req.method)) {
@@ -167,9 +175,100 @@ async function serveConnectorBridge(req, res, port = 4310) {
   upstream.end(body);
 }
 
-const uiFiles = new Set(['/', '/theme-init.js', '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png']);
+// Only two exact routes accept multipart. Upstream validates the audio schema,
+// thread, MIME and 25 MiB file/8 MiB metadata limits, or the 90 MiB attachment
+// limit. The envelope includes bounded overhead and supports chunked ingress.
+// Reserve worst-case body size before reading; prevent unbounded concurrency.
+const multipartLimits = new Map([
+  ['/api/messages/audio', 34 * 1024 * 1024],
+  ['/api/uploads', 91 * 1024 * 1024],
+]);
+let reservedMultipartBytes = 0;
+let activeMultipartUploads = 0;
+const maxMultipartBytes = 128 * 1024 * 1024;
+async function serveMultipart(req, res, port = 4310) {
+  const bodyLimit = multipartLimits.get(req.url);
+  if (req.method !== 'POST') {
+    res.writeHead(405, {Allow:'POST'}).end();
+    return;
+  }
+  const type = req.headers['content-type'];
+  const length = req.headers['content-length'];
+  if (req.headers['x-nod-ingress-request'] !== '1' ||
+      typeof type !== 'string' ||
+      !/^multipart\/form-data;\s*boundary=(?:[A-Za-z0-9'()+_,.\/:=?-]{1,70}|"[A-Za-z0-9'()+_,.\/:=?-]{1,70}")$/i.test(type)) {
+    res.writeHead(403).end();
+    return;
+  }
+  if (length !== undefined && (!/^\d{1,10}$/.test(length) || Number(length) > bodyLimit)) {
+    res.writeHead(413, {'Connection':'close'}).end();
+    return;
+  }
+  if (activeMultipartUploads >= 2 || reservedMultipartBytes + bodyLimit > maxMultipartBytes) {
+    res.writeHead(429, {'Connection':'close','Content-Type':'application/json'}).end(JSON.stringify({error:'Too many uploads. Try again.'}));
+    return;
+  }
+  activeMultipartUploads++;
+  reservedMultipartBytes += bodyLimit;
+  let released = false;
+  const release = () => {
+    if (!released) { released = true; activeMultipartUploads--; reservedMultipartBytes -= bodyLimit; }
+  };
+  res.once('finish',release);
+  res.once('close',release);
+  // Collect only bounded input before dispatch, so an oversized/truncated upload
+  // cannot cause a partial message submission. Never persist or log audio here.
+  const chunks = [];
+  let size = 0;
+  try {
+    for await (const chunk of req.iterator({destroyOnReturn:false})) {
+      size += chunk.length;
+      if (size > bodyLimit) {
+        res.writeHead(413, {'Connection':'close'}).end();
+        return;
+      }
+      chunks.push(chunk);
+    }
+  } catch {
+    if (!res.destroyed) res.writeHead(400).end();
+    return;
+  }
+  if (res.destroyed) return;
+  if (!size || (length !== undefined && size !== Number(length))) {
+    res.writeHead(400).end();
+    return;
+  }
+  const headers = {Host:upstreamHost, Cookie:backendCookie, 'Content-Type':type, 'Content-Length':size};
+  if (req.headers['x-nod-account']) headers['X-Nod-Account'] = req.headers['x-nod-account'];
+  const upstream = http.request({
+    hostname:'127.0.0.1', port, path:req.url, method:'POST', headers,
+  }, reply => {
+    if (reply.headers['content-type']?.split(';')[0] !== 'application/json') {
+      reply.resume();
+      res.writeHead(502).end();
+      return;
+    }
+    res.writeHead(reply.statusCode, {'Content-Type':'application/json','Cache-Control':'no-store'});
+    pipeline(reply,res,()=>{});
+  });
+  res.once('close',()=>upstream.destroy());
+  upstream.setTimeout(125000,()=>upstream.destroy(new Error('Upload request timeout')));
+  upstream.on('error',()=>{
+    if(!res.headersSent&&!res.destroyed)res.writeHead(502).end();
+    else if(!res.destroyed)res.destroy();
+  });
+  // The bounded chunks are written only after the complete body has arrived.
+  for (const chunk of chunks) upstream.write(chunk);
+  upstream.end();
+}
+
+const uiPages = new Set(['/', '/artifacts', '/apps', '/channels', '/tasks', '/settings/skills']);
+function isUiPage(path) {
+  return uiPages.has(path) || /^\/bot\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(path);
+}
+const uiFiles = new Set(['/theme-init.js', '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png']);
 function isPanelRead(path) {
-  return uiFiles.has(path) || isBundleAsset(path) || isBundledLogo(path) || isAppIcon(path) || path === '/api/session';
+  return isUiPage(path) || uiFiles.has(path) || isBundleAsset(path) || isBundledLogo(path) || isAppIcon(path) || path === '/api/session';
 }
 
 function servePanelRead(req, res, port = 4310) {
@@ -177,8 +276,9 @@ function servePanelRead(req, res, port = 4310) {
     res.writeHead(404).end();
     return;
   }
+  const page = isUiPage(req.url);
   const upstream = http.request({
-    hostname: '127.0.0.1', port, path: req.url, method: req.method,
+    hostname: '127.0.0.1', port, path: page ? '/' : req.url, method: req.method,
     headers: { Host: upstreamHost, 'Accept-Encoding': 'identity',
       ...((req.url === '/api/session' || isAppIcon(req.url)) ? { Cookie: backendCookie } : {}),
     },
@@ -187,7 +287,7 @@ function servePanelRead(req, res, port = 4310) {
     const session = req.url === '/api/session';
     const logo = isBundledLogo(req.url);
     const icon = isAppIcon(req.url);
-    const validType = req.url === '/' ? type === 'text/html' :
+    const validType = page ? type === 'text/html' :
       session ? type === 'application/json' : logo ? type === 'image/svg+xml' :
       icon ? ['image/svg+xml', 'image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/x-icon', 'image/vnd.microsoft.icon'].includes(type) :
       type && type !== 'text/html';
@@ -199,7 +299,7 @@ function servePanelRead(req, res, port = 4310) {
     res.writeHead(reply.statusCode, {
       'Content-Type': reply.headers['content-type'],
       'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': 'private, no-store',
+      'Cache-Control': panelCacheControl(req.url),
       ...((logo || icon) ? { 'Content-Security-Policy': "default-src 'none'; sandbox; frame-ancestors 'none'", 'Cross-Origin-Resource-Policy': 'same-origin' } : {}),
     });
     pipeline(reply, res, () => {});
@@ -227,11 +327,53 @@ const chatReads = new Set(['/api/state', '/api/events', '/api/messages', '/api/p
 const chatWrites = new Set(['/api/messages', '/api/account/welcome', '/api/onboarding/profile',
   '/api/onboarding/updates-email', '/api/onboarding/suggestions', '/api/account/model-setup', '/api/account/prepare']);
 
+const browserHandoffStream = '/api/browser-handoff/stream';
+const browserHandoffWrites = new Set([
+  '/api/browser-handoff', '/api/browser-handoff/frame-ack', '/api/browser-handoff/navigate',
+  '/api/browser-handoff/done', '/api/browser-handoff/save-login',
+]);
+
 // Explicit method/path pairs for the pinned upstream UI. Never proxy webhooks.
 // Vault reveal operations retain upstream authorization and require the Ingress write marker.
 const settingsRoutes = [
+  ['GET', /^\/api\/memory\/added-skills\/local$/],
+  ['POST', /^\/api\/memory\/added-skills(?:\/preview)?$/],
+  ['POST', /^\/api\/bots$/],
+  ['PATCH', /^\/api\/bots\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/],
+  ['DELETE', /^\/api\/bots\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/],
+  ['GET', /^\/api\/bots\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/messages$/],
+  ['GET', /^\/api\/memory\/skills\/[a-z0-9]+(?:-[a-z0-9]+)*\/history$/],
+  ['POST', /^\/api\/memory\/skills\/[a-z0-9]+(?:-[a-z0-9]+)*\/restore$/],
+  ['POST', /^\/api\/memory\/skills$/],
+  ['POST', /^\/api\/memory\/skill-archive\/restore$/],
+  ['POST', /^\/api\/memory\/skill-archive\/forget$/],
+  ['DELETE', /^\/api\/memory\/added-skills\/[a-z0-9]+(?:-[a-z0-9]+)*$/],
+  ['POST', /^\/api\/memory\/added-skills\/[a-z0-9]+(?:-[a-z0-9]+)*\/confirm$/],
+  // Phone delivery offer: only the upstream choice endpoint, not arbitrary channel APIs.
+  ['POST', /^\/api\/phone-offer$/],
+  // Feedback preview is local. External delivery remains an explicit upstream
+  // user action with the existing JSON, owner and administrator checks.
+  ['GET', /^\/api\/feedback\/context$/],
+  ['POST', /^\/api\/feedback(?:\/report)?$/],
+  ['GET', /^\/api\/feedback\/(?:drafts\/)?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/],
+  ['POST', /^\/api\/feedback\/drafts\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/send$/],
+  ['POST', /^\/api\/feedback\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/retry$/],
+  // Stop the current owner's foreground turn using the original cancellation handler.
+  ['POST', /^\/api\/thread\/stop$/],
+  // Only JSON renewal of already uploaded, owner-scoped artifacts.
+  ['POST', /^\/api\/uploads\/renew$/],
+  // Interactive answer cards: upstream validates UUID, owner, thread and state.
+  ['POST', /^\/api\/interactions\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/(?:select|dismiss)$/],
+  ['POST', /^\/api\/messages\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/dismiss$/],
+  // Manual MCP proposal; credentials are collected by the existing private setup flow.
+  ['POST', /^\/api\/apps\/mcp$/],
+  // Private discovery setup: UUID only; no public OAuth callback or arbitrary routes.
+  ['GET', /^\/api\/apps\/discovery\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/],
+  ['POST', /^\/api\/apps\/discovery\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/(?:complete|authorize)$/],
   ['POST', /^\/api\/apps\/setup-(?:status|cancel|complete)$/],
-  ['GET', /^\/api\/artifacts\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/metadata$/],
+  ['GET', /^\/api\/artifacts$/],
+  ['GET', /^\/api\/artifacts\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/(?:metadata|versions)$/],
+  ['DELETE', artifactIdPath],
   // Headless server exposes desktop capability status only, not desktop control.
   ['GET', /^\/api\/computer-use$/],
   // Upstream validates the exact failed turn and active thread; never clear history.
@@ -286,30 +428,42 @@ const settingsRoutes = [
   ['GET', /^\/api\/trust\/entries\/[^/]+\/steps$/],
 ];
 function settingsAllowed(method, path) {
+  if (method === 'GET' && path === browserHandoffStream) return true;
+  if (method === 'POST' && browserHandoffWrites.has(path)) return true;
   return !/%(?:2f|5c|2e|25)/i.test(path) && settingsRoutes.some(([verb, pattern]) => verb === method && pattern.test(path));
 }
 
 async function serveChat(req, res, port = 4310) {
   const path = req.url.split('?')[0];
-  const events = req.url.split('?')[0] === '/api/events';
+  const events = path === '/api/events';
+  const handoffStream = req.method === 'GET' && path === browserHandoffStream;
+  const handoff = handoffStream || (req.method === 'POST' && browserHandoffWrites.has(path));
   const write = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
   if (!((req.method === 'GET' && chatReads.has(path)) || (req.method === 'POST' && chatWrites.has(path)) || settingsAllowed(req.method, path))) {
     res.writeHead(405).end();
     return;
   }
-  // Supervisor ingress_stream forwards even a bodyless POST using chunked framing.
-  // Refresh is an exact, bodyless upstream action. Verify actual EOF before dispatch;
-  // never infer emptiness from the absence of Content-Length.
-  const bodylessRefresh = req.method === 'POST' &&
-    /^\/api\/models\/connections\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/refresh$/.test(path) &&
-    !req.headers['content-type'];
+  // Private handoff frames and input stay in the authenticated HA browser context.
+  if (handoff && (req.headers['x-nod-ingress-request'] !== '1' ||
+      req.headers['sec-fetch-site'] !== 'same-origin' ||
+      (write && !connectorHttpsOrigin(req.headers.origin)))) {
+    res.writeHead(403, {'Content-Type': 'application/json'}).end(
+      JSON.stringify({error: 'Open Nod through Home Assistant over HTTPS to use the browser handoff.'}));
+    return;
+  }
+  // ingress_stream can frame bodyless actions as chunked. Validate EOF before forwarding.
+  const artifactDelete = req.method === 'DELETE' && artifactIdPath.test(path);
+  const modelRefresh = req.method === 'POST' &&
+    /^\/api\/models\/connections\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/refresh$/.test(path);
+  const bodylessWrite = (modelRefresh || artifactDelete) && !req.headers['content-type'];
   if (write && (req.headers['x-nod-ingress-request'] !== '1' ||
+      (artifactDelete && !bodylessWrite) ||
       (req.headers['content-type'] && req.headers['content-type'].split(';')[0] !== 'application/json') ||
-      (!req.headers['content-type'] && (Number(req.headers['content-length'] || 0) > 0 || (!bodylessRefresh && req.headers['transfer-encoding']))))) {
+      (!req.headers['content-type'] && (Number(req.headers['content-length'] || 0) > 0 || (!bodylessWrite && req.headers['transfer-encoding']))))) {
     res.writeHead(403).end();
     return;
   }
-  if (bodylessRefresh) {
+  if (bodylessWrite) {
     // Reject any data, including an unexpected JSON body; do not forward partial data.
     // The global request deadline still applies. No buffering is required.
     const empty = await new Promise(resolve => {
@@ -340,23 +494,25 @@ async function serveChat(req, res, port = 4310) {
   }
   const headers = { Host: upstreamHost, Cookie: backendCookie };
   if (write && req.headers['content-type']) headers['Content-Type'] = 'application/json';
-  if (bodylessRefresh) headers['Content-Length'] = '0';
+  if (bodylessWrite) headers['Content-Length'] = '0';
   if (req.headers['x-nod-account']) headers['X-Nod-Account'] = req.headers['x-nod-account'];
   const upstream = http.request({ hostname: '127.0.0.1', port, path: req.url,
     method: req.method, headers }, reply => {
     const type = reply.headers['content-type']?.split(';')[0];
-    // Binary/text exceptions are restricted to the two exact documented routes.
+    // Only the active browser handoff can stream opaque frame bytes.
+    const frames = handoffStream && reply.statusCode === 200 && type === 'application/octet-stream';
     const speechPreview = req.method === 'POST' && path === '/api/speech/preview' &&
       reply.statusCode === 200 && ['audio/mpeg','audio/mp3','audio/wav','audio/x-wav','audio/ogg','audio/webm','audio/mp4','audio/aac','audio/flac'].includes(type);
     const memoryExport = req.method === 'GET' && path === '/api/memory/export' &&
       reply.statusCode === 200 && type === 'text/markdown';
-    if (!(type === 'application/json' || (events && type === 'text/event-stream') || speechPreview || memoryExport || reply.statusCode === 204)) {
+    if (!(type === 'application/json' || (events && type === 'text/event-stream') || frames || speechPreview || memoryExport || reply.statusCode === 204)) {
       reply.resume();
       res.writeHead(502).end();
       return;
     }
     res.writeHead(reply.statusCode, { 'Content-Type': type || 'application/json',
-      'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no',
+      'Cache-Control': frames || events ? 'no-store, no-transform' : 'no-store',
+      'X-Accel-Buffering': 'no',
       ...(memoryExport ? {'Content-Disposition':'attachment; filename="nod-memory.md"'} : {}) });
     res.flushHeaders();
     pipeline(reply, res, () => {});
@@ -364,7 +520,7 @@ async function serveChat(req, res, port = 4310) {
   res.once('close', () => upstream.destroy());
   upstream.on('error', () => { if (!res.headersSent && !res.destroyed) res.writeHead(502).end(); });
   req.on('error', () => upstream.destroy());
-  if (write && !bodylessRefresh) req.pipe(upstream);
+  if (write && !bodylessWrite) req.pipe(upstream);
   else upstream.end();
 }
 
@@ -386,11 +542,15 @@ const server = http.createServer((req, res) => {
     res.writeHead(403).end('Home Assistant administrator session required');
     return;
   }
+  if (multipartLimits.has(req.url)) {
+    void serveMultipart(req,res).catch(()=>{if(!res.headersSent&&!res.destroyed)res.writeHead(502).end();else if(!res.destroyed)res.destroy();});
+    return;
+  }
   if (isConnectorBridge(req.url)) {
     void serveConnectorBridge(req,res).catch(()=>{if(!res.headersSent&&!res.destroyed)res.writeHead(502).end();else if(!res.destroyed)res.destroy();});
     return;
   }
-  if (isArtifactRead(req.url)) {
+  if (req.method !== 'DELETE' && artifactIdPath.test(req.url)) {
     serveArtifact(req, res);
     return;
   }
@@ -402,9 +562,13 @@ const server = http.createServer((req, res) => {
     res.writeHead(405, {Allow: 'GET, HEAD'}).end();
     return;
   }
+  // Vite resolves relative bundle URLs against the nested page on hard reload.
+  const nested = req.url.replace(/^\/(?:settings|bot)\//, '/');
+  if (uiFiles.has(nested) || isBundleAsset(nested)) req.url = nested;
   if (isPanelRead(req.url)) {
-    if (req.url === '/') {
-      res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+    if (isUiPage(req.url)) {
+      // Allow only the fixed upstream print script in the sandboxed PDF preview.
+      res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'sha256-/3mccPpr3ECzJVq0LVFc97jGg/WaogTIZFifsLO/5ME='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; connect-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
     }
     servePanelRead(req, res);
     return;

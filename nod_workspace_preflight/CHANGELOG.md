@@ -1,5 +1,101 @@
 # Changelog / Historial de cambios
 
+## 1.6.0
+
+### English
+
+**Nod 1.6.0 — Faster replies and clearer scheduled tasks.** Nod 0.10.16 trims long conversations and reuses cached prompts. Questions from scheduled agents stay visible in the sidebar. Back up your apps, update installed Browser and Workspace first, then Server in place. The first startup may take longer while PostgreSQL rebuilds affected indexes.
+
+- Scheduled agents can read across more flexible dates and folders. Notifications reflect pending questions.
+- Corrects memory handling on Claude plans and prevents two WhatsApp bots from replying to each other indefinitely. Update both bots.
+- Server checks for a change in the database sort order version and rebuilds indexes before recording the new version.
+- Existing app IDs and data directories are preserved on amd64 and aarch64. The optional Home Assistant integration is unchanged. To roll back, restore the matching pre-upgrade backup of all installed Nod apps.
+
+### Español
+
+**Nod 1.6.0 — Respuestas más rápidas y tareas programadas más fáciles de seguir.** Nod 0.10.16 reduce el contexto de los chats largos y reutiliza instrucciones en caché. Las preguntas de los agentes programados permanecen visibles en la barra lateral. Haz una copia de seguridad y actualiza primero Browser y Workspace si los tienes instalados. Después actualiza Server sin desinstalarlo. El primer arranque puede tardar más mientras PostgreSQL reconstruye los índices afectados.
+
+- Los agentes programados admiten más flexibilidad al leer por fechas y carpetas. Las notificaciones reflejan las preguntas pendientes.
+- Se corrige el uso de memoria con los planes de Claude y se evitan las respuestas en bucle entre dos bots de WhatsApp. Hay que actualizar ambos.
+- Si cambia la versión de las reglas de ordenación de la base de datos, Server reconstruye los índices antes de registrar la nueva versión.
+- Se conservan los identificadores y directorios de datos en amd64 y aarch64. La integración opcional de Home Assistant sigue igual. Para volver atrás, restaura la copia previa de todas las aplicaciones de Nod que uses.
+
+## 1.5.0
+
+### English
+
+**Private Workspace for multiple bots**
+
+- Run supervised tasks and generate PDF, DOCX and XLSX files with separate writable directories and unprivileged identities per bot.
+- Update the runtime to Debian 13 and refresh document and media dependencies for AMD64 and ARM64.
+- The Shahid extractor is disabled in this release.
+
+### Español
+
+**Workspace privado para varios agentes**
+
+- Ejecuta tareas supervisadas y genera PDF, DOCX y XLSX con carpetas de escritura separadas y usuarios sin privilegios por agente.
+- Migración a Debian 13 y actualización de las dependencias de documentos y multimedia para AMD64 y ARM64.
+- El extractor de Shahid queda desactivado en esta versión.
+
+## 1.4.0
+
+### English
+
+- Add native ARM64 (`aarch64`) images alongside AMD64, retaining the existing app identity, configuration, permissions and installation procedure.
+- Keep Nod upstream 0.10.9 and existing runtime functionality.
+- Native CI passed on both architectures for the beta; installation and operation on Raspberry Pi were confirmed by the user. Stable image validation is performed separately.
+
+### Español
+
+- Añade imágenes ARM64 (`aarch64`) nativas junto a AMD64, conservando la identidad, configuración, permisos y procedimiento de instalación.
+- Mantiene Nod original 0.10.9 y las funciones existentes.
+- La beta superó CI nativa en ambas arquitecturas y el usuario confirmó su instalación y funcionamiento en Raspberry Pi. Las imágenes estables se validan por separado.
+
+## 1.3.0
+
+### English
+
+Nod 1.3.0 updates upstream to [0.10.9](https://github.com/n8n-io/nod/releases/tag/nod-v0.10.9), adds the Artifacts library with PDF export and supports browser handoff for sign-in popups through Ingress. Workspace now has a dedicated process user to prevent Browser and Server threads from exhausting its attachment budget. Back up the installed Nod apps before updating in place. Restoring an older Workspace requires the pre-update backup.
+
+Server, Browser and Workspace are all at 1.3.0 for Home Assistant OS on AMD64. This is a manual update because Workspace migrates existing file ownership.
+
+### Español
+
+Nod 1.3.0 actualiza Nod original a [0.10.9](https://github.com/n8n-io/nod/releases/tag/nod-v0.10.9), incorpora la biblioteca de artefactos con exportación a PDF y permite tomar el control de ventanas de inicio de sesión desde Ingress. Workspace usa un usuario propio para que los hilos de Browser y Server no agoten su límite al preparar adjuntos. Haz copia de las aplicaciones Nod antes de actualizar. Para volver a una versión anterior de Workspace, restaura la copia previa.
+
+Server, Browser y Workspace pasan a 1.3.0 para Home Assistant OS sobre AMD64. La actualización es manual porque Workspace migra la propiedad de los archivos existentes.
+
+## 1.3.0-beta.2
+
+### English
+
+- Give Workspace its own process user and retain the existing thread limit. Move ownership of existing workspace files at first boot. Restore the pre-update Workspace backup if reverting to an older version.
+
+### Español
+
+- Asigna un usuario de procesos propio a Workspace y conserva el límite de hilos. Migra el propietario de los archivos existentes al arrancar. Si vuelves a una versión anterior, restaura la copia de Workspace hecha antes de actualizar.
+
+## 1.2.0
+
+### English
+
+- Update upstream to 0.10.8 with coordinated Server compatibility and existing worker isolation.
+
+### Español
+
+- Actualiza Nod original a 0.10.8 con compatibilidad coordinada con Server y aislamiento existente.
+
+## 1.2.0-beta.1
+
+### English
+
+- Update the isolated worker to Nod upstream 0.10.8; keep the existing slug, private pairing and network isolation. Use with Server 1.2.0-beta.1.
+
+### Español
+
+- Actualiza el componente aislado a Nod upstream 0.10.8; conserva slug, emparejamiento privado y aislamiento de red. Utilizar con Server 1.2.0-beta.1.
+
 ## 1.1.0
 
 ### English

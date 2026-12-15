@@ -68,8 +68,73 @@ for (const [before, after] of [
 }
 writeFileSync(vaultPath, "import { appPath, panelPath } from '../lib/panel-path.js';\n" + vaultUi);
 
+// HA owns the Ingress session. An expired HA session is not a request for
+// the private Nod server token. Keep upstream invalidation and never retry writes.
+const sessionPath = '/app/src/web/lib/session.ts';
+let sessionUi = readFileSync(sessionPath, 'utf8');
+const sessionCatch = 'if (cause instanceof ApiError && cause.status === 401) invalidate(\'\', true);';
+if (sessionUi.split(sessionCatch).length !== 2) throw Error('Unexpected session error anchor');
+sessionUi = sessionUi.replace(sessionCatch, () =>
+  'if (cause instanceof ApiError && (cause.status === 401 || (cause.status === 403 && typeof window !== "undefined" && nodApiPath("/api/session", window.location.pathname) !== "/api/session"))) invalidate(\'\', true);');
+writeFileSync(sessionPath, "import { nodApiPath } from './nod-api-path';\n" + sessionUi);
+
+const sessionHookPath = '/app/src/web/hooks/use-session.ts';
+let sessionHook = readFileSync(sessionHookPath, 'utf8');
+const focusAnchor = "    window.addEventListener('focus', focus);";
+const cleanupAnchor = "      window.removeEventListener('focus', focus);";
+if (sessionHook.split(focusAnchor).length !== 2 || sessionHook.split(cleanupAnchor).length !== 2) throw Error('Unexpected session focus hook');
+sessionHook = sessionHook.replace(focusAnchor, () => focusAnchor + "\n    const visible = () => { if (!document.hidden && nodApiPath('/api/session', window.location.pathname) !== '/api/session') focus(); };\n    document.addEventListener('visibilitychange', visible);");
+sessionHook = sessionHook.replace(cleanupAnchor, () => cleanupAnchor + "\n      document.removeEventListener('visibilitychange', visible);");
+writeFileSync(sessionHookPath, "import { nodApiPath } from '../lib/nod-api-path';\n" + sessionHook);
+
+const recoveryApp = '/app/src/web/app.tsx';
+let recoveryUi = readFileSync(recoveryApp, 'utf8');
+const recoveryAnchor = 'function AccountApp({';
+const lockAnchor = '  if (sessionState.locked)\n    if (!desktopSettingsAvailable()) return <ServerAccess onConnected={sessionState.refresh} />;';
+if (recoveryUi.split(recoveryAnchor).length !== 2 || recoveryUi.split(lockAnchor).length !== 2) throw Error('Unexpected Ingress recovery UI anchor');
+const recoveryComponent = [
+  'function IngressReconnect({ refresh }: { refresh: () => Promise<boolean> }) {',
+  '  const spanish = navigator.language.toLowerCase().startsWith("es");',
+  '  useEffect(() => {',
+  '    let active = true;',
+  '    let timer: ReturnType<typeof setTimeout> | undefined;',
+  '    const delays = [1000, 2000, 4000, 8000];',
+  '    const next = () => {',
+  '      if (!active || !delays.length) return;',
+  '      timer = setTimeout(async () => {',
+  '        if (!active) return;',
+  '        if (!document.hidden && await refresh()) return;',
+  '        next();',
+  '      }, delays.shift());',
+  '    };',
+  '    next();',
+  '    return () => { active = false; if (timer !== undefined) clearTimeout(timer); };',
+  '  }, [refresh]);',
+  '  return <main className="initial-loading" data-nod-ingress-reconnect="true">',
+  '    <Notice>{spanish ? "Reconectando con Home Assistant…" : "Reconnecting to Home Assistant…"}</Notice>',
+  '    <p>{spanish ? "Si no se recupera la conexión, vuelve a abrir Nod desde el menú lateral de Home Assistant." : "If the connection does not recover, reopen Nod from the Home Assistant sidebar."}</p>',
+  '    <Button variant="outline" onClick={() => void refresh()}>{spanish ? "Reintentar" : "Try again"}</Button>',
+  '  </main>;',
+  '}',
+  '',
+].join('\n');
+recoveryUi = recoveryUi.replace(recoveryAnchor, () => recoveryComponent + recoveryAnchor);
+recoveryUi = recoveryUi.replace(lockAnchor, () =>
+  '  if (sessionState.locked && panelPath("/api/session") !== "/api/session") return <IngressReconnect refresh={sessionState.refresh} />;\n' + lockAnchor);
+writeFileSync(recoveryApp, recoveryUi);
+
 // Keep original Nod logo URLs under the authenticated Ingress mount.
 const logoPatches = [
+  [
+    "components/phone-offer.tsx",
+    "../lib/panel-path.js",
+    [
+      [
+        "src={`/logos/${channel}.svg`}",
+        "src={panelPath(`/logos/${channel}.svg`)}"
+      ]
+    ]
+  ],
   [
     "components/service-logo.tsx",
     "../lib/panel-path.js",
@@ -134,10 +199,32 @@ for (const [file, module, replacements] of logoPatches) {
   writeFileSync(target, "import { panelPath } from '" + module + "';\n" + ui);
 }
 
+// Bot avatars have canonical artifact URLs, but image reads must use the
+// authenticated Home Assistant mount instead of the site's absolute root.
+const botAvatarPath='/app/src/web/components/bot-avatar.tsx';
+let botAvatarUi=readFileSync(botAvatarPath,'utf8');
+const botImageAnchor='<img src={image} alt="" draggable={false} />';
+if(botAvatarUi.split(botImageAnchor).length!==2)throw Error('Unexpected bot avatar image call site');
+botAvatarUi=botAvatarUi.replace(botImageAnchor,
+  '<img src={panelPath(image)} alt="" draggable={false} />');
+writeFileSync(botAvatarPath, "import { panelPath } from '../lib/panel-path.js';\n"+botAvatarUi);
+// In HA Ingress, the new upstream Clay/WebGL2 shader can synchronously block
+// Chromium's UI thread. CI measured a 12,638 ms long task on normal startup
+// versus 171 ms with WebGL2 unavailable. Keep uploaded image avatars working;
+// use Nod's native non-WebGL glyph fallback only inside the HA Ingress mount.
+// Do not affect the original Nod app outside Home Assistant.
+const clayRendererPath='/app/src/web/lib/clay/clay.js';
+let clayRenderer=readFileSync(clayRendererPath,'utf8');
+const clayInitAnchor="function scheduleInit() {\n  if (state !== 'untried') return;";
+if(clayRenderer.split(clayInitAnchor).length!==2)throw Error('Unexpected upstream Clay initializer');
+clayRenderer=clayRenderer.replace(clayInitAnchor,clayInitAnchor+
+  "\n  if (/^\\/api\\/hassio_ingress\\/[A-Za-z0-9_-]+(?:\\/|$)/.test(window.location.pathname)) {\n    setState('failed');\n    return;\n  }");
+writeFileSync(clayRendererPath,clayRenderer);
  // Use the same secure UUID generator for all request and UI identifiers on HTTP.
 writeFileSync('/app/src/web/lib/request-uuid.mjs', readFileSync('/tmp/request-uuid.mjs'));
 const uuidSites = [
-  ['app.tsx', './lib/request-uuid.mjs', 1],
+  ['app.tsx', './lib/request-uuid.mjs', 2],
+  ['lib/print.ts', './request-uuid.mjs', 1],
   ['pages/chat.tsx', '../lib/request-uuid.mjs', 2],
   ['pages/schedule.tsx', '../lib/request-uuid.mjs', 1],
   ['components/schedule-run.tsx', '../lib/request-uuid.mjs', 1],
@@ -158,10 +245,17 @@ const attachmentPath = '/app/src/web/lib/attachment-url.ts';
 writeFileSync(attachmentPath, "import { panelPath } from './panel-path.js';\n" + readFileSync(attachmentPath, 'utf8') +
   "\nexport function artifactRequestUrl(url: string, current = typeof window === 'undefined' ? '/' : window.location.pathname) { return ownedArtifactUrl(url) ? panelPath(url, current) : url; }\n");
 const artifactSites = [
-  ['components/message.tsx', [["href={link.kind === 'external' ? href : link.href}", "href={link.kind === 'artifact' ? artifactRequestUrl(link.href) : link.kind === 'external' ? href : link.href}"], ['<img src={src} alt={alt', '<img src={artifactRequestUrl(src)} alt={alt']]],
+  ['components/message.tsx', [["<a href={link.href} {...anchor}>", "<a href={link.kind === 'artifact' ? artifactRequestUrl(link.href) : link.href} {...anchor}>"], ['<img src={src} alt={alt', '<img src={artifactRequestUrl(src)} alt={alt']]],
   ['pages/prepared.tsx', [['href={link.href}', "href={link.kind === 'artifact' ? artifactRequestUrl(link.href) : link.href}"]]],
-  ['components/file-actions.tsx', [["href={artifact.url}", "href={artifactRequestUrl(artifact.url)}"], ["new URL(artifact.url, location.origin)", "new URL(artifactRequestUrl(artifact.url), location.origin)"]]],
-  ['components/attachment-data.tsx', [["href={item.downloadUrl}", "href={artifactRequestUrl(item.downloadUrl)}"], ["fetch(item.url, {", "fetch(artifactRequestUrl(item.url), {"], ['<a href={link.href} target="_blank" rel="noopener noreferrer">', "<a href={link.kind === 'artifact' ? artifactRequestUrl(link.href) : link.href} target=\"_blank\" rel=\"noopener noreferrer\">"]]],
+  ['components/file-actions.tsx', [
+    ["href={artifact.url}", "href={artifactRequestUrl(artifact.url)}"],
+    ["new URL(artifact.url, location.origin)", "new URL(artifactRequestUrl(artifact.url), location.origin)"],
+    ["link.href = artifact.url;", "link.href = artifactRequestUrl(artifact.url);"],
+    ["const note = await exportFile(\n          artifact.url,", "const note = await exportFile(\n          artifactRequestUrl(artifact.url),"],
+  ]],
+  ['pages/artifacts.tsx', [['src={entry.artifact.url}', 'src={artifactRequestUrl(entry.artifact.url)}']]],
+  ['components/attachment-status.tsx', [["href={item.downloadUrl}", "href={artifactRequestUrl(item.downloadUrl)}"]]],
+  ['components/attachment-data.tsx', [["fetch(item.url, {", "fetch(artifactRequestUrl(item.url), {"], ['<a href={link.href} target="_blank" rel="noopener noreferrer">', "<a href={link.kind === 'artifact' ? artifactRequestUrl(link.href) : link.href} target=\"_blank\" rel=\"noopener noreferrer\">"]]],
   ['components/attachment-images.tsx', [["src={image.url}", "src={artifactRequestUrl(image.url)}"]]],
   ['components/artifact-drawer.tsx', [["src={item.url}", "src={artifactRequestUrl(item.url)}"], ["const url = link?.getAttribute('href');", "const href = link?.getAttribute('href');\n          const url = href?.replace(/^\\/api\\/hassio_ingress\\/[A-Za-z0-9_-]+(?=\\/|$)/, '');"]]],
   ['components/attachment-video.tsx', [["src={item.url}", "src={artifactRequestUrl(item.url)}"]]],
@@ -172,7 +266,7 @@ for (const [file, replacements] of artifactSites) {
   const target = '/app/src/web/' + file;
   let ui = readFileSync(target, 'utf8');
   for (const [before, after] of replacements) {
-    if (ui.split(before).length !== 2) throw Error('Unexpected artifact URL call site in ' + file);
+    if (ui.split(before).length !== 2) throw Error('Unexpected artifact URL call site in ' + file + ': ' + before);
     ui = ui.replace(before, () => after);
   }
   writeFileSync(target, "import { artifactRequestUrl } from '../lib/attachment-url';\n" + ui);
@@ -193,7 +287,7 @@ for (const route of ['/api/artifacts/:id/metadata', '/api/artifacts/:id']) {
 // Never intercept the public OAuth callback or require headers on direct downloads.
 const settingsGuardAnchor = "  app.addHook('preValidation', async (request) => {\n    validateRequestText([request.body, request.query, request.params]);\n  });";
 if (artifactSource.split(settingsGuardAnchor).length !== 2) throw Error('Unexpected upstream request validation hook');
-artifactSource = artifactSource.replace(settingsGuardAnchor, () => settingsGuardAnchor + "\n" + "  const accountScopedSettings = new Set([\"/api/models\",\"/api/models/keys\",\"/api/models/azure\",\"/api/models/endpoints\",\"/api/models/selection\",\"/api/models/backups\",\"/api/models/routes\",\"/api/models/connections/:id\",\"/api/models/connections/:id/refresh\",\"/api/models/oauth\",\"/api/models/oauth/status/:attempt\",\"/api/models/oauth/:attempt\",\"/api/models/oauth/complete\",\"/api/memory\",\"/api/memory/export\",\"/api/memory/notes\",\"/api/memory/import\",\"/api/memory/notes/:area/:slug\",\"/api/memory/notes/:area/:slug/archive\",\"/api/memory/archive/restore\",\"/api/memory/archive/forget\",\"/api/memory/skills/:name\",\"/api/speech\",\"/api/speech/voices/refresh\",\"/api/speech/prepare\",\"/api/speech/preview\",\"/api/preferences\",\"/api/computer-use\",\"/api/conversation/restart-context\"]);\n  app.addHook('preValidation', async (request, reply) => {\n    const expected = request.headers['x-nod-account'];\n    if (expected !== undefined && expected !== ownerId && accountScopedSettings.has(request.routeOptions.url ?? '')) {\n      return reply.code(401).send({ error: 'Sign in to continue.' });\n    }\n  });\n");
+artifactSource = artifactSource.replace(settingsGuardAnchor, () => settingsGuardAnchor + "\n" + "  const accountScopedSettings = new Set([\"/api/memory/added-skills/local\",\"/api/memory/added-skills/preview\",\"/api/memory/added-skills\",\"/api/bots\",\"/api/bots/:id\",\"/api/bots/:id/messages\",\"/api/memory/skills/:name/history\",\"/api/memory/skills/:name/restore\",\"/api/memory/skills\",\"/api/memory/skill-archive/restore\",\"/api/memory/skill-archive/forget\",\"/api/memory/added-skills/:name\",\"/api/memory/added-skills/:name/confirm\",\"/api/browser-handoff\",\"/api/browser-handoff/stream\",\"/api/browser-handoff/frame-ack\",\"/api/browser-handoff/navigate\",\"/api/browser-handoff/done\",\"/api/browser-handoff/save-login\",\"/api/artifacts\",\"/api/artifacts/:id/versions\",\"/api/artifacts/:id\",\"/api/models\",\"/api/models/keys\",\"/api/models/azure\",\"/api/models/endpoints\",\"/api/models/selection\",\"/api/models/backups\",\"/api/models/routes\",\"/api/models/connections/:id\",\"/api/models/connections/:id/refresh\",\"/api/models/oauth\",\"/api/models/oauth/status/:attempt\",\"/api/models/oauth/:attempt\",\"/api/models/oauth/complete\",\"/api/memory\",\"/api/memory/export\",\"/api/memory/notes\",\"/api/memory/import\",\"/api/memory/notes/:area/:slug\",\"/api/memory/notes/:area/:slug/archive\",\"/api/memory/archive/restore\",\"/api/memory/archive/forget\",\"/api/memory/skills/:name\",\"/api/speech\",\"/api/speech/voices/refresh\",\"/api/speech/prepare\",\"/api/speech/preview\",\"/api/preferences\",\"/api/computer-use\",\"/api/conversation/restart-context\",\"/api/apps/mcp\",\"/api/apps/mcp/:service\",\"/api/apps/discovery/:id\",\"/api/apps/discovery/:id/complete\",\"/api/apps/discovery/:id/authorize\",\"/api/interactions/:id/select\",\"/api/interactions/:id/dismiss\",\"/api/messages/:id/dismiss\",\"/api/phone-offer\",\"/api/messages/audio\",\"/api/uploads\",\"/api/uploads/renew\",\"/api/thread/stop\",\"/api/feedback/context\",\"/api/feedback/report\",\"/api/feedback\",\"/api/feedback/drafts/:id\",\"/api/feedback/drafts/:id/send\",\"/api/feedback/:id\",\"/api/feedback/:id/retry\"]);\n  app.addHook('preValidation', async (request, reply) => {\n    const expected = request.headers['x-nod-account'];\n    if (expected !== undefined && expected !== ownerId && accountScopedSettings.has(request.routeOptions.url ?? '')) {\n      return reply.code(401).send({ error: 'Sign in to continue.' });\n    }\n  });\n");
 writeFileSync(artifactServer, artifactSource);
 
  // Hosted broker connection links must retain the canonical URL for hashing/polling.
@@ -225,6 +319,20 @@ for (const [file, replacements] of connectorSites) {
   }
   writeFileSync(target, "import { connectorNavigationUrl } from '../lib/connection-url';\n" + ui);
 }
+
+// Apps' private setup dialog updates history directly, bypassing navigation.ts.
+// Preserve the current mount for proposal handoff, completion and cancellation.
+const appsPage = '/app/src/web/pages/apps.tsx';
+let appsUi = readFileSync(appsPage, 'utf8');
+for (const [before, after, count] of [
+  ["window.history.pushState(null, '', `${proposal.pathname}${proposal.search}`);", "window.history.pushState(null, '', panelPath(`${proposal.pathname}${proposal.search}`));", 1],
+  ["window.history.pushState(null, '', `/apps?connect=${id}`);", "window.history.pushState(null, '', panelPath(`/apps?connect=${id}`));", 1],
+  ["window.history.replaceState(null, '', '/apps');", "window.history.replaceState(null, '', panelPath('/apps'));", 2],
+]) {
+  if (appsUi.split(before).length !== count + 1) throw Error('Unexpected Apps history anchor: ' + before);
+  appsUi = appsUi.replaceAll(before, () => after);
+}
+writeFileSync(appsPage, "import { panelPath } from '../lib/panel-path.js';\n" + appsUi);
 
 // Preserve upstream capability expiry, one-use bridge key and ECDSA challenge.
 // Only the dedicated HA proxy can supply the actual HTTPS browser origin.
@@ -320,3 +428,20 @@ dialog = dialog.replace(actionsAnchor, () =>
 dialog=dialog.replace("import { useEffect, useRef, type ComponentProps } from 'react';","import { useEffect, useRef, useState, type ComponentProps } from 'react';");
 dialog=dialog.replace("import { connectorNavigationUrl } from '../lib/connection-url';","import { connectorNavigationUrl, setupLinkHash } from '../lib/connection-url';\nimport { post } from '../lib/api';");
 writeFileSync(dialogFile,dialog);
+
+// Retain the HA schedule shortcut in the upstream bot sidebar and preserve
+// the panel mount for modified clicks and copied links.
+{
+  const path = '/app/src/web/components/bots.tsx';
+  let source = readFileSync(path, 'utf8');
+  for (const [before, after] of [
+    ["const sidebarFootPaths = new Set(['/apps', '/channels', '/artifacts']);", "const sidebarFootPaths = new Set(['/apps', '/channels', '/artifacts', '/tasks']);"],
+    ['href="/"', "href={panelPath('/')}"],
+    ['href={botPath(bot.id)}', 'href={panelPath(botPath(bot.id))}'],
+    ['href={item.path}', 'href={panelPath(item.path)}'],
+  ]) {
+    if (source.split(before).length !== 2) throw Error('Unexpected bot sidebar anchor: ' + before);
+    source = source.replace(before, after);
+  }
+  writeFileSync(path, "import { panelPath } from '../lib/panel-path.js';\n" + source);
+}
