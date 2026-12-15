@@ -1,4 +1,4 @@
-name: Nod upstream pin consistency
+name: Legacy Nod upstream-pins
 
 on:
   pull_request:
@@ -15,15 +15,26 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare application trees and load only the matching test fixtures
+        run: |
+          set -euo pipefail
+          stable=7048c5fb1069ea86fe216300ec18d316848ea149
+          test "$(git rev-parse 'refs/tags/nod-apps-v1.6.0^{commit}')" = "$stable"
+          for dir in nod_{native,browser,workspace}_preflight; do
+            test "$(git rev-parse "HEAD:$dir")" = "$(git rev-parse "$stable:$dir")"
+          done
+          git restore --source="$stable" -- nod-upstream.json scripts/check-nod-upstream.mjs scripts/prepare-nod-voice-fixture.mjs scripts/test-nod-upstream-migration.sh
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - run: node scripts/check-nod-upstream.mjs
-      - name: Verify official tag resolves to pinned commit
-        shell: bash
+      - name: Verify official tag
         run: |
           set -euo pipefail
           tag=$(node -p "require('./nod-upstream.json').tag")

@@ -12,49 +12,51 @@ permissions:
   contents: read
 jobs:
   anonymous-pull:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
         include:
-          - component: server
-            directory: nod_native_preflight
-          - component: browser
-            directory: nod_browser_preflight
-          - component: workspace
-            directory: nod_workspace_preflight
+          - {component: server, arch: aarch64, platform: arm64, runner: ubuntu-24.04-arm, digest: "sha256:637528b75dd7c4e834a3db5eeb0eca77d55b38d1ca5ea3d6c7ab89c8f8d066a3"}
+          - {component: workspace, arch: amd64, platform: amd64, runner: ubuntu-24.04, digest: "sha256:dbfd55c9d271944ff02db8332aa82981f9abc26e0359eaebc17c9fb74a190243"}
+          - {component: workspace, arch: aarch64, platform: arm64, runner: ubuntu-24.04-arm, digest: "sha256:b38899e626cd136bcea0ea7812a37e24137ed06195abfea5d59d0222e11a63c6"}
+          - {component: browser, arch: aarch64, platform: arm64, runner: ubuntu-24.04-arm, digest: "sha256:da887b939fb52ada97d20751338685cd0a5b5f268d8326fc8f91e363614f0a3c"}
+          - {component: browser, arch: amd64, platform: amd64, runner: ubuntu-24.04, digest: "sha256:a0a8ff6722393c46cd0cb9234c760ee3f8e2b7e0553048fea0842c8fdd63fdf7"}
+          - {component: server, arch: amd64, platform: amd64, runner: ubuntu-24.04, digest: "sha256:9e8f286d6cebacfde560ad62ef4f8d5b6c4e6b1456dd4ace1a6957ca9b24d346"}
     steps:
       - uses: actions/checkout@v4
-      - name: Pull published image without registry credentials
-        env:
-          COMPONENT: ${{ matrix.component }}
-          DIRECTORY: ${{ matrix.directory }}
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare application trees and load only the matching test fixtures
         run: |
           set -euo pipefail
-          version=$(python -c 'import sys,yaml; print(yaml.safe_load(open(sys.argv[1]))["version"])' "$DIRECTORY/config.yaml")
-          image="ghcr.io/sergey08/nod-$COMPONENT-amd64:$version"
-          export DOCKER_CONFIG="$(mktemp -d)"
-          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
-          # Image publication runs on the trusted candidate branch, never from PRs.
-          # Promotion to the Home Assistant distribution branch requires this check.
-          # Retry missing tags only, then require a successful anonymous pull.
-          for attempt in $(seq 1 40); do
-            if result=$(docker pull --platform linux/amd64 "$image" 2>&1); then
-              printf '%s\n' "$result"
-              break
-            fi
-            printf '%s\n' "$result" >&2
-            if [ "$attempt" -eq 40 ] || ! printf '%s\n' "$result" | grep -Eiq 'manifest unknown|no such manifest|: not found'; then
-              exit 1
-            fi
-            echo "NOD_PUBLIC_IMAGE_WAIT $COMPONENT $version attempt=$attempt/40"
-            sleep 30
+          stable=7048c5fb1069ea86fe216300ec18d316848ea149
+          test "$(git rev-parse 'refs/tags/nod-apps-v1.6.0^{commit}')" = "$stable"
+          for dir in nod_{native,browser,workspace}_preflight; do
+            test "$(git rev-parse "HEAD:$dir")" = "$(git rev-parse "$stable:$dir")"
           done
-          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = linux/amd64
-          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' "$image")" = https://github.com/sergey08/homeassistant-addons
-          docker image inspect --format '{{json .RepoDigests}}' "$image"
-          docker image inspect --format 'NOD_PUBLIC_IMAGE_REVISION {{index .Config.Labels "org.opencontainers.image.revision"}}' "$image"
+          git restore --source="$stable" -- nod-upstream.json scripts/check-nod-upstream.mjs scripts/prepare-nod-voice-fixture.mjs scripts/test-nod-upstream-migration.sh
+      - name: Verify published image without credentials and smoke test
+        env:
+          COMPONENT: ${{ matrix.component }}
+          ARCH: ${{ matrix.arch }}
+          PLATFORM: ${{ matrix.platform }}
+          DIGEST: ${{ matrix.digest }}
+        run: |
+          set -euo pipefail
+          folder=$COMPONENT
+          if [[ $folder == server ]]; then folder=native; fi
+          version=$(python3 -c 'import sys,yaml; print(yaml.safe_load(open(sys.argv[1]))["version"])' "nod_${folder}_preflight/config.yaml")
+          test "$version" = 1.6.0
+          repo="ghcr.io/sergey08/nod-$COMPONENT-$ARCH"
+          image="$repo:$version"
+          export DOCKER_CONFIG="$(mktemp -d)"
+          docker pull "$image"
+          docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image" | grep -Fx "$repo@$DIGEST"
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = "linux/$PLATFORM"
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "7048c5fb1069ea86fe216300ec18d316848ea149"
           case "$COMPONENT" in
             server)
               docker run --rm --network none --entrypoint sh "$image" -ec 'test -s /app/dist/web/index.html && node --version && postgres --version'

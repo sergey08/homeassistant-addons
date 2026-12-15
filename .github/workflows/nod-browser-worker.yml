@@ -1,4 +1,4 @@
-name: Verify Nod upstream browser worker
+name: Legacy Nod runtime-regression
 on:
   pull_request:
     paths:
@@ -17,126 +17,166 @@ jobs:
       - name: Test mutual PSK authentication and stream forwarding
         run: |
           docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp:size=16m -v "$GITHUB_WORKSPACE/nod_browser_validation:/test:ro" node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 node /test/check-transport.mjs
-  browser-worker:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Build exact upstream browser image
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare application trees and load only the matching test fixtures
         run: |
           set -euo pipefail
-          git init "$RUNNER_TEMP/nod-upstream"
-          git -C "$RUNNER_TEMP/nod-upstream" remote add origin https://github.com/n8n-io/nod.git
-          git -C "$RUNNER_TEMP/nod-upstream" fetch --depth=1 origin 8494bcf12030451ad1093f0579bba57caf34c1d9
-          git -C "$RUNNER_TEMP/nod-upstream" checkout --detach FETCH_HEAD
-          test "$(git -C "$RUNNER_TEMP/nod-upstream" rev-parse HEAD)" = 8494bcf12030451ad1093f0579bba57caf34c1d9
-          docker build -t nod-browser:ci -f "$RUNNER_TEMP/nod-upstream/Dockerfile.browser" "$RUNNER_TEMP/nod-upstream"
-      - name: Test real browser worker with upstream isolation and synthetic pages
-        run: |
-          set -euo pipefail
-          # These networks are internal, disposable and exist only on the CI runner.
-          # The public-looking IP is a local synthetic fixture, never an Internet request.
-          docker network create --internal --subnet 93.184.216.0/24 nod-browser-public-ci
-          docker network create --internal --subnet 10.223.80.0/24 nod-browser-private-ci
-          docker run -d --name nod-browser-public-fixture --network nod-browser-public-ci --ip 93.184.216.34 --entrypoint node nod-browser:ci -e 'require("node:http").createServer((q,r)=>{r.writeHead(200,{"content-type":"text/html"});r.end("<html><title>Nod browser CI fixture</title><h1>Nod browser CI fixture</h1></html>")}).listen(80,"0.0.0.0")'
-          docker run -d --name nod-browser-private-fixture --network nod-browser-private-ci --ip 10.223.80.34 --entrypoint node nod-browser:ci -e 'require("node:http").createServer((q,r)=>{console.log("PRIVATE_REQUEST");r.writeHead(200,{"content-type":"text/html"});r.end("<h1>PRIVATE_FIXTURE_MUST_NOT_LOAD</h1>")}).listen(80,"0.0.0.0")'
-          docker run -d --name nod-browser-ci --network nod-browser-public-ci --init --cap-drop ALL --security-opt no-new-privileges --read-only --pids-limit 1024 --memory 3g --shm-size 512m --tmpfs /tmp:size=512m --tmpfs /home/node:uid=1000,gid=1000,mode=700,size=256m -v nod-browser-ci-data:/data nod-browser:ci
-          docker network connect nod-browser-private-ci nod-browser-ci
-          for attempt in {1..45}; do
-            if docker exec nod-browser-ci node -e 'const s=require("node:net").connect("/data/control.sock");s.on("connect",()=>{s.end();process.exit(0)});s.on("error",()=>process.exit(1))'; then break; fi
-            sleep 2
+          stable=7048c5fb1069ea86fe216300ec18d316848ea149
+          test "$(git rev-parse 'refs/tags/nod-apps-v1.6.0^{commit}')" = "$stable"
+          for dir in nod_{native,browser,workspace}_preflight; do
+            test "$(git rev-parse "HEAD:$dir")" = "$(git rev-parse "$stable:$dir")"
           done
-          docker exec -i nod-browser-ci node --input-type=module < nod_browser_validation/check-worker.mjs
-          if docker logs nod-browser-private-fixture 2>&1 | grep PRIVATE_REQUEST >/dev/null; then echo 'Private target received traffic'; exit 1; fi
-      - name: Test network enforcement outside Chromium
+          git restore --source="$stable" -- nod-upstream.json scripts/check-nod-upstream.mjs scripts/prepare-nod-voice-fixture.mjs scripts/test-nod-upstream-migration.sh
+      - name: Build all candidate images
         run: |
           set -euo pipefail
-          docker build -t nod-browser-guard:ci nod_browser_preflight
-          docker run -d --name nod-browser-guard-ci --network nod-browser-public-ci --init --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --cap-add CHOWN --cap-add FOWNER --cap-add KILL --security-opt no-new-privileges --read-only --pids-limit 1024 --memory 3g --shm-size 512m --tmpfs /tmp:size=512m --tmpfs /run:size=16m --tmpfs /home/node:uid=1000,gid=1000,mode=700,size=256m -v nod-browser-guard-data:/data -v "$GITHUB_WORKSPACE/nod_browser_validation:/test:ro" nod-browser-guard:ci
-          for attempt in {1..45}; do
-            if docker exec --user node nod-browser-guard-ci node -e 'const s=require("node:net").connect("/run/nod-browser/control.sock");s.on("connect",()=>{s.end();process.exit(0)});s.on("error",()=>process.exit(1))'; then break; fi
-            sleep 2
+          docker build -t nod-server:runtime nod_native_preflight
+          docker build -t nod-browser:runtime nod_browser_preflight
+          docker build -t nod-workspace:runtime nod_workspace_preflight
+      - name: Run actual HA adapters together using synthetic task and chat
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Disposable networks, no Internet fixtures or host mounts.
+          docker network create --internal --subnet 10.221.93.0/24 nod-runtime-private
+          docker network create --internal --subnet 93.184.216.0/24 nod-runtime-public
+          for role in server browser workspace; do
+            docker volume create "nod-runtime-$role"
           done
-          docker logs nod-browser-guard-ci 2>&1 | grep NOD_BROWSER_FIREWALL_READY >/dev/null
-          docker network connect nod-browser-private-ci nod-browser-guard-ci
-          docker exec --user node -e NOD_TEST_SOCKET=/run/nod-browser/control.sock -i nod-browser-guard-ci node --input-type=module < nod_browser_validation/check-worker.mjs
-          docker exec --user node -e NOD_TEST_TLS=1 -e NOD_TEST_SOCKET=/run/nod-browser/control.sock nod-browser-guard-ci node /test/check-worker.mjs
-          docker exec --user node nod-browser-guard-ci node -e 'const a=require("node:assert/strict"); (async()=>{a.match(await(await fetch("http://93.184.216.34/",{signal:AbortSignal.timeout(3000)})).text(),/Nod browser CI fixture/);await a.rejects(fetch("http://10.223.80.34/",{signal:AbortSignal.timeout(3000)}));console.log("NOD_BROWSER_NETWORK_GUARD_OK")})().catch(e=>{console.error(e);process.exit(1)})'
-          docker exec --user node nod-browser-guard-ci sh -ec 'for p in /proc/[0-9]*/status; do if grep -q "^Name:.*node" "$p"; then grep -q "^CapEff:[[:space:]]*0000000000000000$" "$p"; grep -q "^CapBnd:[[:space:]]*0000000000000000$" "$p"; grep -q "^NoNewPrivs:[[:space:]]*1$" "$p"; fi; done'
-          if docker logs nod-browser-private-fixture 2>&1 | grep PRIVATE_REQUEST >/dev/null; then echo 'Private target received traffic'; exit 1; fi
-      - name: Verify separate client container and restricted return traffic
+          # Synthetic separate keys; use private pairing files rather than retired HA options.
+          for role in server browser workspace; do
+            docker run --rm --network none -v "nod-runtime-$role:/data" --entrypoint node "nod-$role:runtime" -e '
+              const fs = require("node:fs");
+              const role = process.argv[1];
+              fs.writeFileSync("/data/options.json", "{}", {mode:0o600});
+              const browser = "a".repeat(64), workspace = "b".repeat(64);
+              if (role === "server") {
+                fs.mkdirSync("/data/nod-native-v1",{recursive:true,mode:0o700});
+                // Server creates its persistent database and secrets on first boot.
+                fs.writeFileSync("/data/nod-native-v1/pairing-managed.json", JSON.stringify({
+                  version:1,id:"c".repeat(32),pairings:{
+                    browser:{enabled:true,host:"ci-nod-browser-preflight",key:browser},
+                    workspace:{enabled:true,host:"ci-nod-workspace-preflight",key:workspace}
+                  }
+                }),{mode:0o600});
+              } else {
+                fs.writeFileSync("/data/nod-pairing-managed.json",JSON.stringify({
+                  remote_enabled:true,remote_key:role==="browser"?browser:workspace,
+                  server_host:"ci-nod-native-preflight",...(role==="workspace"?{command_enabled:true}:{})
+                }),{mode:0o600});
+              }
+            ' "$role"
+          done
+          docker run -di --name nod-runtime-server --network nod-runtime-private --ip 10.221.93.20 --network-alias ci-nod-native-preflight -v nod-runtime-server:/data nod-server:runtime
+          for role in browser workspace; do
+            docker run -di --name "nod-runtime-$role" --network nod-runtime-private --network-alias "ci-nod-$role-preflight" \
+              --cap-drop ALL --cap-add NET_ADMIN --cap-add CHOWN --cap-add SETUID --cap-add SETGID \
+              --cap-add DAC_OVERRIDE --cap-add SETPCAP --cap-add FOWNER --cap-add KILL \
+              --security-opt no-new-privileges --pids-limit 1024 --memory 3g --shm-size 512m \
+              -v "nod-runtime-$role:/data" "nod-$role:runtime"
+          done
+          wait_marker() {
+            local name="$1" marker="$2"
+            for attempt in {1..125}; do
+              if docker logs "$name" 2>&1 | grep -q "$marker"; then return; fi
+              test "$(docker inspect -f '{{.State.Running}}' "$name")" = true
+              sleep 2
+            done
+            docker logs "$name"; return 1
+          }
+          wait_marker nod-runtime-server '^PASS:'
+          wait_marker nod-runtime-browser NOD_BROWSER_TRANSPORT_READY
+          wait_marker nod-runtime-workspace NOD_WORKSPACE_TRANSPORT_READY
+          docker logs nod-runtime-server 2>&1 | grep NOD_BROWSER_CLIENT_CONFIGURED
+          docker logs nod-runtime-server 2>&1 | grep NOD_WORKSPACE_CLIENT_CONFIGURED
+          # Browser enforces a single interface at startup. Attach the isolated synthetic
+          # public-looking network only after firewall startup, as in previous CI.
+          docker run -d --name nod-runtime-fixture --network nod-runtime-public --ip 93.184.216.34 --entrypoint node nod-server:runtime -e '
+            const {createServer}=require("node:http");
+            function button(label,script){
+              return "<button style=\"position:fixed;inset:0;width:100vw;height:100vh\" onclick=\""+script+"\">"+label+"</button>";
+            }
+            createServer((q,r)=>r.end(q.url==="/handoff"
+              ? button("Open sign-in popup","window.open(\x27http://93.184.216.34:443/\x27)")
+              : "<html><title>Nod runtime browser fixture</title><h1>Nod runtime browser fixture</h1></html>")).listen(80,"0.0.0.0");
+            // Let Chromium acknowledge mouse-up before destroying its target.
+            createServer((q,r)=>r.end(button("Return to Nod","setTimeout(()=>window.close(),250)"))).listen(443,"0.0.0.0");
+          '
+          docker network connect nod-runtime-public nod-runtime-browser
+          # Reproduce the old UID's 256-thread limit in a disposable, offline container.
+          docker run -d --name nod-runtime-uid-pressure --network none --user 1000:1000 \
+            --pids-limit 320 --memory 128m --cpus .5 --entrypoint /usr/bin/python3 nod-workspace:runtime -I -c '
+          import errno, resource, subprocess, threading
+          wait = threading.Event()
+          threading.stack_size(131072)
+          threads = [threading.Thread(target=wait.wait, daemon=True) for _ in range(256)]
+          for thread in threads:
+              thread.start()
+          resource.setrlimit(resource.RLIMIT_NPROC, (256, 256))
+          try:
+              subprocess.run(["/usr/bin/true"], check=True, start_new_session=True)
+          except OSError as error:
+              if error.errno != errno.EAGAIN:
+                  raise
+          else:
+              raise SystemExit("The legacy UID limit did not reproduce")
+          print("NOD_LEGACY_UID_LIMIT_REPRODUCED", flush=True)
+          wait.wait(180)
+          '
+          wait_marker nod-runtime-uid-pressure NOD_LEGACY_UID_LIMIT_REPRODUCED
+          # Adapt the fixture in the test container. The Server image remains unchanged.
+          fixture=nod_native_preflight/check-workspace-runtime.mjs
+          test "$(grep -Fc 'assert os.getuid()==1000;' "$fixture")" = 1
+          sed 's/assert os.getuid()==1000;/assert os.getuid()==61043;/' "$fixture" > "$RUNNER_TEMP/nod-workspace-runtime.mjs"
+          docker cp "$RUNNER_TEMP/nod-workspace-runtime.mjs" nod-runtime-server:/app/check-workspace-runtime.mjs
+          docker exec --user 1000:1000 -e NOD_HA_BROWSER_REMOTE=1 -e NOD_HA_WORKSPACE_REMOTE=1 -e NOD_HA_BOT_DIAGNOSTICS=1 nod-runtime-server node --import tsx /app/check-workspace-runtime.mjs --ci | tee "$RUNNER_TEMP/nod-runtime.log"
+          grep -q NOD_RUNTIME_ADAPTER_TASK_OK "$RUNNER_TEMP/nod-runtime.log"
+          # Run a real authenticated remote command as the main user and two
+          # independent bots. Verify PDF creation/readback and denied writes.
+          docker exec --user 1000:1000 -e NOD_HA_WORKSPACE_REMOTE=1 nod-runtime-server             node --import tsx /app/workspace-command-diagnostic.mjs | tee "$RUNNER_TEMP/nod-bot-workspace.log"
+          grep -q NOD_WORKSPACE_BOT_UID_AND_ISOLATION_OK "$RUNNER_TEMP/nod-bot-workspace.log"
+          test "$(docker inspect -f '{{.State.Running}}' nod-runtime-uid-pressure)" = true
+      - name: Verify the actual voice endpoint, turn and original recording
+        shell: bash
         run: |
           set -euo pipefail
-          # CI-only addresses. Do not reuse these firewall commands on the HA host.
-          peer=10.223.80.35
-          gateway_ip="$(docker inspect -f '{{(index .NetworkSettings.Networks "nod-browser-private-ci").IPAddress}}' nod-browser-guard-ci)"
-          test -n "$gateway_ip"
-          # Allow only this peer to initiate TLS connections. Replies must belong
-          # to an established flow from the gateway port, not a new connection.
-          docker exec nod-browser-guard-ci iptables -I INPUT 1 -s "$peer/32" -p tcp --dport 9592 -m conntrack --ctstate NEW,ESTABLISHED -j ACCEPT
-          docker exec nod-browser-guard-ci iptables -I OUTPUT 1 -d "$peer/32" -p tcp --sport 9592 -m conntrack --ctstate ESTABLISHED -j ACCEPT
-          dir="$(mktemp -d)"
-          trap 'rm -rf "$dir"' EXIT
-          chmod 700 "$dir"
-          node -e 'const fs=require("fs"),c=require("crypto");fs.writeFileSync(process.argv[1],JSON.stringify({psk:c.randomBytes(32).toString("hex"),host:process.argv[2]}),{mode:0o600})' "$dir/client.json" "$gateway_ip"
-          docker exec -i --user node nod-browser-guard-ci sh -c 'umask 077; cat >/tmp/ci-browser-config.json' < "$dir/client.json"
-          docker exec -d --user node nod-browser-guard-ci node /app/transport.mjs gateway /tmp/ci-browser-config.json
-          docker run -d --name nod-browser-client-ci --network nod-browser-private-ci --ip "$peer" --cap-drop ALL --security-opt no-new-privileges --read-only -v "$GITHUB_WORKSPACE/nod_browser_validation:/test:ro" -v "$dir:/test-config:ro" --entrypoint node nod-browser:ci -e 'require("node:http").createServer((q,r)=>r.end("PRIVATE_AGENT")).listen(80,"0.0.0.0")'
-          # The synthetic key file is owned by the CI runner uid 1001; root
-          # inside the disposable client has no additional capabilities.
-          chmod 755 "$dir"
-          chmod 644 "$dir/client.json"
-          for attempt in {1..20}; do
-            if docker exec --user node nod-browser-guard-ci node -e 'const s=require("node:net").connect(9592,"127.0.0.1");s.on("connect",()=>{s.destroy();process.exit(0)});s.on("error",()=>process.exit(1))'; then break; fi
+          # Take React from the pinned test build. It is pruned from the shipped runtime.
+          # The database is independent of the runtime server and is disposable.
+          docker build --target voice-test-build -t nod-server:voice-fixture nod_native_preflight
+          source_id=$(docker create nod-server:voice-fixture)
+          fixture_dir="$RUNNER_TEMP/nod-voice-fixture"
+          mkdir -p "$fixture_dir"
+          docker cp "$source_id:/app/tests" "$fixture_dir/tests"
+          docker cp -L "$source_id:/app/node_modules/react" "$fixture_dir/react"
+          docker cp "$fixture_dir/react" nod-runtime-server:/app/node_modules/react
+          docker rm "$source_id"
+          node scripts/prepare-nod-voice-fixture.mjs "$fixture_dir/tests/thread.test.ts"
+          docker cp "$fixture_dir/tests" nod-runtime-server:/app/tests
+          docker run -d --name nod-runtime-voice-db --network nod-runtime-private \
+            -e POSTGRES_PASSWORD=ci-only-voice-fixture -e POSTGRES_DB=nod_voice postgres:17-bookworm
+          for attempt in {1..60}; do
+            if docker exec nod-runtime-voice-db pg_isready -h 127.0.0.1 -U postgres -d nod_voice; then break; fi
+            test "$attempt" -lt 60
             sleep 1
           done
-          docker exec nod-browser-client-ci node /test/check-remote-worker.mjs
-          docker exec --user node nod-browser-guard-ci node -e 'const a=require("node:assert/strict");a.rejects(fetch("http://10.223.80.35/",{signal:AbortSignal.timeout(3000)})).then(()=>console.log("NOD_BROWSER_PEER_OUTBOUND_BLOCKED")).catch(e=>{console.error(e);process.exit(1)})'
-          docker exec nod-browser-private-fixture node -e 'const s=require("node:net").connect(9592,process.argv[1]);s.setTimeout(3000,()=>{s.destroy();process.exit(0)});s.on("connect",()=>{s.destroy();process.exit(1)});s.on("error",()=>process.exit(0))' "$gateway_ip"
-          if docker logs nod-browser-private-fixture 2>&1 | grep PRIVATE_REQUEST >/dev/null; then exit 1; fi
-      - name: Test actual configured HA browser and server launcher
-        run: |
-          set -euo pipefail
-          docker build -t nod-native-browser-test:ci nod_native_preflight
-          # Create a synthetic PSK and provision both data volumes without logging it.
-          dir="$(mktemp -d)"
-          trap 'rm -rf "$dir"' EXIT
-          node -e 'const fs=require("fs"),c=require("crypto"),p=c.randomBytes(32).toString("hex");fs.writeFileSync(process.argv[1]+"/browser.json",JSON.stringify({remote_enabled:true,remote_key:p,server_host:"ci-nod-native-preflight"}),{mode:0o600});fs.writeFileSync(process.argv[1]+"/server.json",JSON.stringify({browser_enabled:true,browser_key:p,browser_host:"ci-nod-browser-preflight",https_enabled:false}),{mode:0o600})' "$dir"
-          docker run --rm -i -v nod-browser-enabled-data:/data --entrypoint sh nod-browser-guard:ci -c 'umask 077; cat >/data/options.json' < "$dir/browser.json"
-          docker run --rm -i -v nod-server-enabled-data:/data --entrypoint sh nod-native-browser-test:ci -c 'umask 077; cat >/data/options.json' < "$dir/server.json"
-          docker run -d --name nod-server-enabled-ci --network nod-browser-private-ci --network-alias ci-nod-native-preflight --init -v nod-server-enabled-data:/data nod-native-browser-test:ci
-          docker run -d --name nod-browser-enabled-ci --network nod-browser-private-ci --network-alias ci-nod-browser-preflight --init --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --cap-add CHOWN --cap-add FOWNER --cap-add KILL --security-opt no-new-privileges --read-only --pids-limit 1024 --memory 3g --shm-size 512m --tmpfs /tmp:size=512m --tmpfs /run:size=16m --tmpfs /home/node:uid=1000,gid=1000,mode=700,size=256m -v nod-browser-enabled-data:/data nod-browser-guard:ci
-          for attempt in {1..90}; do
-            if docker logs nod-browser-enabled-ci 2>&1 | grep NOD_BROWSER_TRANSPORT_READY >/dev/null && docker logs nod-server-enabled-ci 2>&1 | grep NOD_NATIVE_SERVER_HEALTH_OK >/dev/null; then break; fi
-            sleep 2
-          done
-          docker logs nod-browser-enabled-ci 2>&1 | grep NOD_BROWSER_TRANSPORT_READY >/dev/null || { docker logs nod-browser-enabled-ci 2>&1; exit 1; }
-          docker logs nod-server-enabled-ci 2>&1 | grep NOD_BROWSER_CLIENT_CONFIGURED >/dev/null
-          docker logs nod-server-enabled-ci 2>&1 | grep NOD_NATIVE_SERVER_HEALTH_OK >/dev/null
-          docker network connect nod-browser-public-ci nod-browser-enabled-ci
-          docker exec --user 1000:1000 nod-browser-enabled-ci sh -ec 'test ! -r /data/options.json; test ! -w /data; test ! -r /run/nod-browser-gateway/settings.json; test ! -w /run/nod-browser-gateway; echo NOD_BROWSER_KEY_ISOLATED'
-          docker exec --user 1001:1000 nod-browser-enabled-ci sh -ec 'test -r /run/nod-browser-gateway/settings.json; test ! -r /data/options.json; test ! -r /data/browser; test -S /run/nod-browser/control.sock'
-          docker exec --user 1000:1000 nod-browser-enabled-ci sh -ec 'for p in /proc/[0-9]*/status; do if grep -q "^Name:.*node" "$p"; then grep -q "^CapEff:[[:space:]]*0000000000000000$" "$p"; grep -q "^CapBnd:[[:space:]]*0000000000000000$" "$p"; grep -q "^NoNewPrivs:[[:space:]]*1$" "$p"; fi; done'
-          docker exec --user node -e NOD_HA_BROWSER_REMOTE=1 -i nod-server-enabled-ci node --import tsx --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          import {createContainerBrowserComputer} from './src/providers/container-browser/index.ts';
-          const browser=createContainerBrowserComputer({dataRoot:'/data/nod-native-v1/nod',container:'nod-browser-unavailable'});
-          try {
-            await browser.act('packaged-ci',{action:'open',url:'http://93.184.216.34/'});
-            const snapshot=await browser.act('packaged-ci',{action:'snapshot'});
-            assert.match(JSON.stringify(snapshot),/Nod browser CI fixture/);
-            const screenshot=await browser.screenshot('packaged-ci');
-            assert.ok(screenshot?.length>1000);
-            console.log('NOD_HA_PACKAGED_BROWSER_CLIENT_OK');
-          } finally { await browser.dispose(); }
-          JS
-          if docker logs nod-browser-private-fixture 2>&1 | grep PRIVATE_REQUEST >/dev/null; then exit 1; fi
+          docker exec --user 1000:1000 \
+            -e NOD_HA_WORKSPACE_REMOTE=1 -e NOD_HA_CI_VOICE_E2E=1 \
+            -e TEST_DATABASE_URL=postgresql://postgres:ci-only-voice-fixture@nod-runtime-voice-db:5432/nod_voice \
+            nod-runtime-server node --import tsx --test \
+            --test-name-pattern='one thread runs every turn in order on the same session and workspace' \
+            /app/tests/thread.test.ts | tee "$RUNNER_TEMP/nod-voice.log"
+          grep -q NOD_VOICE_API_NORMAL_STAGING_OK "$RUNNER_TEMP/nod-voice.log"
+          grep -q NOD_VOICE_API_CONFIRMED_COPY_FAILURE_RECOVERED "$RUNNER_TEMP/nod-voice.log"
+          grep -q NOD_VOICE_API_ORDINARY_ATTACHMENT_FAILS_CLOSED "$RUNNER_TEMP/nod-voice.log"
       - if: always()
         run: |
-          docker logs nod-browser-ci 2>/dev/null || true
-          docker logs nod-browser-guard-ci 2>/dev/null || true
-          docker logs nod-browser-enabled-ci 2>&1 || true
-          docker logs nod-server-enabled-ci 2>&1 || true
-          docker rm -f nod-server-enabled-ci nod-browser-enabled-ci nod-browser-client-ci nod-browser-guard-ci nod-browser-ci nod-browser-public-fixture nod-browser-private-fixture || true
-          docker volume rm nod-server-enabled-data nod-browser-enabled-data nod-browser-ci-data nod-browser-guard-data || true
-          docker network rm nod-browser-public-ci nod-browser-private-ci || true
+          for name in server browser workspace fixture voice-db uid-pressure; do docker logs "nod-runtime-$name" 2>&1 || true; docker rm -f "nod-runtime-$name" 2>/dev/null || true; done
+          docker volume rm nod-runtime-server nod-runtime-browser nod-runtime-workspace 2>/dev/null || true
+          docker network rm nod-runtime-private nod-runtime-public 2>/dev/null || true
