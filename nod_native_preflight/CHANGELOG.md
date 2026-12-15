@@ -1,5 +1,20 @@
 # Changelog / Historial de cambios
 
+## 1.6.0-beta.1
+
+### English
+
+**Faster replies and visible pending agent questions**
+
+Updated to Nod 0.10.16 with improved context handling and prompt caching. Pending questions from scheduled agents stay in the sidebar. Includes fixes for Claude-plan memory and duplicate WhatsApp replies.
+
+### Español
+
+**Respuestas más ágiles y preguntas pendientes visibles**
+
+Actualización a Nod 0.10.16 con mejoras en el contexto y la caché de prompts. Las preguntas de los agentes programados siguen visibles en la barra lateral. Incluye correcciones para la memoria con el plan Claude y las respuestas duplicadas en WhatsApp.
+
+
 ## 1.5.0
 
 ### English

@@ -1,5 +1,20 @@
 # Changelog / Historial de cambios
 
+## 1.6.0-beta.1
+
+### English
+
+**Workspace aligned with Nod 0.10.16**
+
+Coordinated update for isolated agent tasks, file generation and attachments on AMD64 and ARM64.
+
+### Español
+
+**Workspace compatible con Nod 0.10.16**
+
+Actualización coordinada para tareas aisladas de agentes, generación de archivos y adjuntos en AMD64 y ARM64.
+
+
 ## 1.5.0
 
 ### English

@@ -1,5 +1,20 @@
 # Changelog / Historial de cambios
 
+## 1.6.0-beta.1
+
+### English
+
+**Browser aligned with Nod 0.10.16**
+
+Coordinated update for navigation, screenshots and isolated browser sessions on AMD64 and ARM64.
+
+### Español
+
+**Browser compatible con Nod 0.10.16**
+
+Actualización coordinada para navegación, capturas y sesiones aisladas en AMD64 y ARM64.
+
+
 ## 1.5.0
 
 ### English
