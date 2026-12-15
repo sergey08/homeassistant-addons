@@ -1,5 +1,17 @@
 # Changelog / Historial de cambios
 
+## 1.6.0-beta.2
+
+### English
+
+- Nod Server rebuilds PostgreSQL indexes when the operating system's sort rules change. The first startup may take longer.
+- Back up Nod before updating. Keep Browser and Workspace on 1.6.0-beta.1.
+
+### Español
+
+- Nod Server reconstruye los índices de PostgreSQL si cambian las reglas de ordenación del sistema. El primer arranque puede tardar más.
+- Haz una copia de seguridad de Nod antes de actualizar. Mantén Browser y Workspace en 1.6.0-beta.1.
+
 ## 1.6.0-beta.1
 
 ### English
