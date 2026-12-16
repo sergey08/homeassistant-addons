@@ -15,8 +15,6 @@ On Home Assistant OS, open **Settings → Apps → App Store → ⋮ → Reposit
 | App | What it does |
 | --- | --- |
 | [Obsidian Client](./obsidian_client/) · Developer preview | Browse and work with Markdown notes from a Home Assistant panel. This independent app also explores read-only access to notes synced through CouchDB and LiveSync. [Development history](./obsidian_client/CHANGELOG.md) |
-| [Moonraker MCP](./moonraker_mcp/) | Ask whether your Klipper printer is online and check recent nozzle and bed temperatures. It connects directly to Moonraker and uses read-only tools by default. The 0.2.0 candidate integrates optional Safe Print controls, staged G-code upload and persistent operation tracking. |
-| [Moonraker MCP Safe Print BETA](./moonraker_mcp_safeprint_beta/) | Legacy test installation retained for migration and rollback only; do not share an active tunnel with the main app. |
 
 Existing branch-based installations have separate Supervisor identities and storage. Back up app data and configuration before migrating; do not uninstall the old app until the replacement is verified. Legacy branches are retained for compatibility; do not assume automatic migration. [Catalog maintenance policy](./CATALOG-MAINTENANCE.md).
 
@@ -40,6 +38,7 @@ Each project repository has its own installation guide and lists the available M
 
 | Project | What it does |
 | --- | --- |
+| [Moonraker MCP Integration](https://github.com/sergey08/moonraker-mcp-integration) | **Recommended way** to connect a Moonraker/Klipper 3D printer to MCP clients, installable from Marketplace/HACS. 31 tools: read-only profiles plus Safe Print controls behind fail-closed permissions. It replaces the retired Moonraker MCP app from this catalog. |
 | [Obsidian MCP Integration](https://github.com/sergey08/obsidian-mcp-integration) | **Recommended way** to connect an Obsidian vault to MCP clients, installable from Marketplace/HACS. Gives Home Assistant Core users a way to connect a Markdown vault to ChatGPT or another compatible MCP client. It supports local files and Self-hosted LiveSync. |
 | [VE Builder Card](https://github.com/sergey08/ve-builder-card) | Build an EV dashboard with a visual editor. Combine your car's location, charge level, range, charging controls, tyre pressures and costs using entities from your own integrations. |
 | [Snapmaker U1 Card](https://github.com/sergey08/snapmaker-u1-card) | Check a print, open the camera, see what's loaded in the four toolheads and track energy use. It can show filament data from Spoolman when available. |
@@ -66,8 +65,6 @@ En Home Assistant OS, ve a **Configuración → Aplicaciones → Tienda de aplic
 | Aplicación | Qué hace |
 | --- | --- |
 | [Obsidian Client](./obsidian_client/) · Vista previa de desarrollo | Consulta y trabaja con notas Markdown desde un panel de Home Assistant. Esta aplicación independiente también explora el acceso en solo lectura a notas sincronizadas con CouchDB y LiveSync. [Historial de desarrollo](./obsidian_client/CHANGELOG.md) |
-| [Moonraker MCP](./moonraker_mcp/) | Pregunta si tu impresora Klipper está conectada o consulta las últimas temperaturas del extrusor y la cama. Se conecta directamente a Moonraker y usa herramientas de solo lectura de forma predeterminada. La candidata 0.2.0 integra controles Safe Print opcionales, subida de G-code por etapas y registro persistente de operaciones. |
-| [Moonraker MCP Safe Print BETA](./moonraker_mcp_safeprint_beta/) | Instalación de pruebas anterior, conservada para migración y reversión. No compartir un túnel activo con la aplicación principal. |
 
 Las instalaciones desde ramas antiguas tienen identidades y almacenamiento independientes en Supervisor. Haz copia de los datos y la configuración antes de migrar; no desinstales la aplicación antigua hasta verificar la nueva. Se conservan las ramas antiguas por compatibilidad; la migración no es automática. [Política de mantenimiento](./CATALOG-MAINTENANCE.md).
 
@@ -91,6 +88,7 @@ Cada proyecto tiene su propia guía de instalación y explica las opciones dispo
 
 | Proyecto | Qué hace |
 | --- | --- |
+| [Integración Moonraker MCP](https://github.com/sergey08/moonraker-mcp-integration) | **Vía recomendada** para conectar una impresora 3D Moonraker/Klipper con clientes MCP, instalable desde Marketplace/HACS. 31 herramientas: perfiles de solo lectura y controles Safe Print con permisos fail-closed. Sustituye a la aplicación Moonraker MCP retirada de este catálogo. |
 | [Integración Obsidian MCP](https://github.com/sergey08/obsidian-mcp-integration) | **Vía recomendada** para conectar una bóveda de Obsidian con clientes MCP, instalable desde Marketplace/HACS. Permite conectar una bóveda Markdown a ChatGPT u otro cliente MCP compatible desde Home Assistant Core. Admite archivos locales y Self-hosted LiveSync. |
 | [VE Builder Card](https://github.com/sergey08/ve-builder-card) | Monta un panel para tu coche eléctrico con un editor visual. Combina ubicación, batería, autonomía, controles de carga, presión de neumáticos y costes usando las entidades de tus integraciones. |
 | [Snapmaker U1 Card](https://github.com/sergey08/snapmaker-u1-card) | Sigue una impresión, abre la cámara, comprueba qué hay cargado en los cuatro cabezales y consulta el consumo eléctrico. Puede mostrar datos de filamento de Spoolman si está disponible. |

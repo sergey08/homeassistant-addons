@@ -1,5 +1,15 @@
 # Moonraker MCP for Home Assistant
 
+> **DEPRECATED / RETIRED:** This app has been removed from the catalog and
+> is no longer maintained. Use the native integration instead:
+> [sergey08/moonraker-mcp-integration](https://github.com/sergey08/moonraker-mcp-integration)
+> (Marketplace/HACS). The source below is kept as history only.
+>
+> **DEPRECADA / RETIRADA:** Esta aplicación se ha retirado del catálogo y
+> ya no se mantiene. Usa la integración nativa:
+> [sergey08/moonraker-mcp-integration](https://github.com/sergey08/moonraker-mcp-integration)
+> (Marketplace/HACS). El código siguiente se conserva solo como histórico.
+
 **Version 0.2.0 candidate · AMD64 and ARM64 · Read-only MCP bridge by default**
 
 Moonraker MCP connects an OpenAI-compatible MCP client (optionally ChatGPT through a **Secure MCP Tunnel**) to a 3D printer's **Moonraker API**. The app runs in Home Assistant OS / Supervised, but connects **directly to Moonraker**, not through Home Assistant printer entities. The initial installation builds the container locally from pinned sources.
