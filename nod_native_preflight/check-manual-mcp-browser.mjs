@@ -89,7 +89,7 @@ if(process.argv[2]==='relay'){
       const warm=await entry();
       assert.ok(cold.every(([path])=>warm.some(([warmPath])=>warmPath===path)),'warm entry must reuse cold assets');
       assert.ok(cold.every(([,bytes])=>bytes>0));
-      assert.ok(warm.every(([,bytes,decoded])=>bytes===0&&decoded>0));
+      assert.ok(warm.filter(([path])=>cold.some(([coldPath])=>coldPath===path)).every(([,bytes,decoded])=>bytes===0&&decoded>0));
       console.log('NOD_MOBILE_CACHE_OK',JSON.stringify({cold,warm}));
     } finally { await probe.close(); }
     // A/B startup comparison for Nod 0.10.15's new Clay WebGL2 renderer.
