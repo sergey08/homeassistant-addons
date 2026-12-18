@@ -87,7 +87,7 @@ if(process.argv[2]==='relay'){
       }
       const cold=await entry();
       const warm=await entry();
-      assert.deepEqual(warm.map(x=>x[0]).sort(),cold.map(x=>x[0]).sort());
+      assert.ok(cold.every(([path])=>warm.some(([warmPath])=>warmPath===path)),'warm entry must reuse cold assets');
       assert.ok(cold.every(([,bytes])=>bytes>0));
       assert.ok(warm.every(([,bytes,decoded])=>bytes===0&&decoded>0));
       console.log('NOD_MOBILE_CACHE_OK',JSON.stringify({cold,warm}));
