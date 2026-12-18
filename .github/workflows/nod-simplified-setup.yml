@@ -114,7 +114,7 @@ jobs:
             if [ "$attempt" -eq 15 ]; then exit 1; fi
             sleep 1
           done
-          xvfb-run -a node "$browser_dir/check-manual-mcp-browser.mjs"
+          xvfb-run -a node "$browser_dir/check-manual-mcp-browser.mjs" 2>&1 | tee "$RUNNER_TEMP/browser-check.log" || { tail -n 25 "$RUNNER_TEMP/browser-check.log" | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
           docker rm -f nod-ci-browser-relay
           pairing_id=000000000000000000000000000000aa
           printf '{"version":1,"id":"%s","pairings":{"browser":{"enabled":true,"host":"test-nod-browser-preflight","key":"%064d"}}}\n' "$pairing_id" 1 |
