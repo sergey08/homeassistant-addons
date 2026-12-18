@@ -81,10 +81,10 @@ writeFileSync(sessionPath, "import { nodApiPath } from './nod-api-path';\n" + se
 const sessionHookPath = '/app/src/web/hooks/use-session.ts';
 let sessionHook = readFileSync(sessionHookPath, 'utf8');
 const focusAnchor = "    window.addEventListener('focus', focus);";
-const cleanupAnchor = "      window.removeEventListener('focus', focus);";
+const cleanupAnchor = "    return () => window.removeEventListener('focus', focus);";
 if (sessionHook.split(focusAnchor).length !== 2 || sessionHook.split(cleanupAnchor).length !== 2) throw Error('Unexpected session focus hook');
 sessionHook = sessionHook.replace(focusAnchor, () => focusAnchor + "\n    const visible = () => { if (!document.hidden && nodApiPath('/api/session', window.location.pathname) !== '/api/session') focus(); };\n    document.addEventListener('visibilitychange', visible);");
-sessionHook = sessionHook.replace(cleanupAnchor, () => cleanupAnchor + "\n      document.removeEventListener('visibilitychange', visible);");
+sessionHook = sessionHook.replace(cleanupAnchor, () => "    return () => { window.removeEventListener('focus', focus); document.removeEventListener('visibilitychange', visible); };");
 writeFileSync(sessionHookPath, "import { nodApiPath } from '../lib/nod-api-path';\n" + sessionHook);
 
 const recoveryApp = '/app/src/web/app.tsx';
@@ -213,17 +213,20 @@ writeFileSync(botAvatarPath, "import { panelPath } from '../lib/panel-path.js';\
 // versus 171 ms with WebGL2 unavailable. Keep uploaded image avatars working;
 // use Nod's native non-WebGL glyph fallback only inside the HA Ingress mount.
 // Do not affect the original Nod app outside Home Assistant.
-const clayRendererPath='/app/src/web/lib/clay/clay.js';
-let clayRenderer=readFileSync(clayRendererPath,'utf8');
-const clayInitAnchor="function scheduleInit() {\n  if (state !== 'untried') return;";
-if(clayRenderer.split(clayInitAnchor).length!==2)throw Error('Unexpected upstream Clay initializer');
-clayRenderer=clayRenderer.replace(clayInitAnchor,clayInitAnchor+
-  "\n  if (/^\\/api\\/hassio_ingress\\/[A-Za-z0-9_-]+(?:\\/|$)/.test(window.location.pathname)) {\n    setState('failed');\n    return;\n  }");
-writeFileSync(clayRendererPath,clayRenderer);
+// Upstream 0.11 moved rendering to a worker, but keep the measured-safe
+// Ingress behaviour until the beta proves the worker path in HA Chromium.
+const clayAvatarPath='/app/src/web/lib/clay/avatar.js';
+let clayAvatar=readFileSync(clayAvatarPath,'utf8');
+const claySubscribeAnchor="export function subscribeClayAvailability(listener) {\n  if (";
+if(clayAvatar.split(claySubscribeAnchor).length!==2)throw Error('Unexpected upstream Clay initializer');
+clayAvatar=clayAvatar.replace(claySubscribeAnchor,
+  "export function subscribeClayAvailability(listener) {\n  if (/^\\/api\\/hassio_ingress\\/[A-Za-z0-9_-]+(?:\\/|$)/.test(window.location.pathname)) return () => {};\n  if (");
+writeFileSync(clayAvatarPath,clayAvatar);
  // Use the same secure UUID generator for all request and UI identifiers on HTTP.
 writeFileSync('/app/src/web/lib/request-uuid.mjs', readFileSync('/tmp/request-uuid.mjs'));
 const uuidSites = [
-  ['app.tsx', './lib/request-uuid.mjs', 2],
+  ['workspace.tsx', './lib/request-uuid.mjs', 2],
+  ['lib/analytics.ts', './request-uuid.mjs', 1],
   ['lib/print.ts', './request-uuid.mjs', 1],
   ['pages/chat.tsx', '../lib/request-uuid.mjs', 2],
   ['pages/schedule.tsx', '../lib/request-uuid.mjs', 1],
@@ -257,7 +260,7 @@ const artifactSites = [
   ['components/attachment-status.tsx', [["href={item.downloadUrl}", "href={artifactRequestUrl(item.downloadUrl)}"]]],
   ['components/attachment-data.tsx', [["fetch(item.url, {", "fetch(artifactRequestUrl(item.url), {"], ['<a href={link.href} target="_blank" rel="noopener noreferrer">', "<a href={link.kind === 'artifact' ? artifactRequestUrl(link.href) : link.href} target=\"_blank\" rel=\"noopener noreferrer\">"]]],
   ['components/attachment-images.tsx', [["src={image.url}", "src={artifactRequestUrl(image.url)}"]]],
-  ['components/artifact-drawer.tsx', [["src={item.url}", "src={artifactRequestUrl(item.url)}"], ["const url = link?.getAttribute('href');", "const href = link?.getAttribute('href');\n          const url = href?.replace(/^\\/api\\/hassio_ingress\\/[A-Za-z0-9_-]+(?=\\/|$)/, '');"]]],
+  ['components/artifact-drawer.tsx', [['src={item.url}', 'src={artifactRequestUrl(item.url)}']]],
   ['components/attachment-video.tsx', [["src={item.url}", "src={artifactRequestUrl(item.url)}"]]],
   ['components/audio-player.tsx', [["src={visible ? item.url : undefined}", "src={visible ? artifactRequestUrl(item.url) : undefined}"], ["href={item.url}", "href={artifactRequestUrl(item.url)}"]]],
   ['components/attachment-pdf.tsx', [["return pdf.getDocument({\n    url,", "return pdf.getDocument({\n    url: artifactRequestUrl(url),"]]],
@@ -435,7 +438,8 @@ writeFileSync(dialogFile,dialog);
   const path = '/app/src/web/components/bots.tsx';
   let source = readFileSync(path, 'utf8');
   for (const [before, after] of [
-    ["const sidebarFootPaths = new Set(['/apps', '/channels', '/artifacts']);", "const sidebarFootPaths = new Set(['/apps', '/channels', '/artifacts', '/tasks']);"],
+    ["  '/artifacts': FileText,\n};", "  '/artifacts': FileText,\n  '/tasks': CalendarClock,\n};"],
+    ["  Blocks,\n  FileText,", "  Blocks,\n  CalendarClock,\n  FileText,"],
     ['href="/"', "href={panelPath('/')}"],
     ['href={botPath(bot.id)}', 'href={panelPath(botPath(bot.id))}'],
     ['href={item.path}', 'href={panelPath(item.path)}'],
