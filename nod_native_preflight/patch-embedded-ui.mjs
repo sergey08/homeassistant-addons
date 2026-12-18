@@ -449,3 +449,19 @@ writeFileSync(dialogFile,dialog);
   }
   writeFileSync(path, "import { panelPath } from '../lib/panel-path.js';\n" + source);
 }
+
+// Upstream 0.11 startup-asset budgets assume an absolute base. HA Ingress
+// builds with --base=./ and the HA patches add a few hundred Brotli bytes.
+{
+  const vitePath = '/app/vite.config.ts';
+  let vite = readFileSync(vitePath, 'utf8');
+  const entryAnchor = 'if (html.source.includes(`src="/${chunk.fileName}"`)) files.add(chunk.fileName);';
+  if (vite.split(entryAnchor).length !== 2) throw Error('Unexpected Vite startup entry anchor');
+  vite = vite.replace(entryAnchor, () =>
+    'if (html.source.includes(`src="/${chunk.fileName}"`) || html.source.includes(`src="./${chunk.fileName}"`) || html.source.includes(`src="../../${chunk.fileName}"`)) files.add(chunk.fileName);');
+  const budgetAnchor = "await measure('chat with surveys', files, 2_350_000, 640_000);";
+  if (vite.split(budgetAnchor).length !== 2) throw Error('Unexpected Vite startup budget anchor');
+  vite = vite.replace(budgetAnchor, () =>
+    "await measure('chat with surveys', files, 2_350_000, 645_000); // HA Ingress patches");
+  writeFileSync(vitePath, vite);
+}
