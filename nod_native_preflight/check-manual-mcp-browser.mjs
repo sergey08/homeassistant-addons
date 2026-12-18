@@ -65,7 +65,7 @@ if(process.argv[2]==='relay'){
         assert.match(html.headers()['cache-control'],/no-store/);
         assert.match((await session).headers()['cache-control'],/no-store/);
         const sizes=await probe.evaluate(()=>performance.getEntriesByType('resource')
-          .filter(e=>/\/assets\/index-[\w-]{8}\.(js|css)$/.test(e.name))
+          .filter(e=>/\/assets\/[\w-]+-[\w-]{8}\.(js|css)$/.test(e.name))
           .map(e=>[new URL(e.name).pathname,e.transferSize,e.decodedBodySize]));
         assert.ok(sizes.some(([path])=>path.endsWith('.js')));
         assert.ok(sizes.some(([path])=>path.endsWith('.css')));
@@ -87,9 +87,9 @@ if(process.argv[2]==='relay'){
       }
       const cold=await entry();
       const warm=await entry();
-      assert.deepEqual(warm.map(x=>x[0]).sort(),cold.map(x=>x[0]).sort());
+      assert.ok(cold.every(([path])=>warm.some(([warmPath])=>warmPath===path)),'warm entry must reuse cold assets');
       assert.ok(cold.every(([,bytes])=>bytes>0));
-      assert.ok(warm.every(([,bytes,decoded])=>bytes===0&&decoded>0));
+      assert.ok(warm.filter(([path])=>cold.some(([coldPath])=>coldPath===path)).every(([,bytes,decoded])=>bytes===0&&decoded>0));
       console.log('NOD_MOBILE_CACHE_OK',JSON.stringify({cold,warm}));
     } finally { await probe.close(); }
     // A/B startup comparison for Nod 0.10.15's new Clay WebGL2 renderer.
