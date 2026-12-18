@@ -211,7 +211,19 @@ jobs:
             ($result.Secrets[]? | select(.Severity == "CRITICAL") | {rule: .RuleID, target: $result.Target})
           ]' nod-critical-findings.json > nod-unresolved-critical.json
           cat nod-unresolved-critical.json
+          if [ "$(jq 'length' nod-unresolved-critical.json)" != "0" ]; then
+            echo "::error::Unresolved critical findings in ${{ matrix.role }} ${{ matrix.arch }}: $(jq -c . nod-unresolved-critical.json)"
+          fi
           jq -e 'length == 0' nod-unresolved-critical.json >/dev/null
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nod-critical-${{ matrix.role }}-${{ matrix.arch }}
+          path: |
+            nod-critical-findings.json
+            nod-unresolved-critical.json
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Save the exact audited image
         run: |
           set -euo pipefail
