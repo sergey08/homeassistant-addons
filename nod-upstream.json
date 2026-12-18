@@ -1,10 +1,10 @@
 {
   "repository": "n8n-io/nod",
-  "tag": "nod-v0.10.16",
-  "revision": "b90b9561ba98358f7d8e383f96bc23a18cb8a501",
+  "tag": "nod-v0.11.1",
+  "revision": "ce67fab4cbfc15481c2978f213a762a34e3f6f2b",
   "migrationBaseline": {
-    "serverVersion": "1.5.0",
-    "releaseTag": "nod-apps-v1.5.0",
-    "releaseCommit": "8fc1ffba4ad81000f7766a305d143616df7eba87"
+    "serverVersion": "1.6.0",
+    "releaseTag": "nod-apps-v1.6.0",
+    "releaseCommit": "7048c5fb1069ea86fe216300ec18d316848ea149"
   }
 }
