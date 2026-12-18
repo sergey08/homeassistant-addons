@@ -1,0 +1,286 @@
+name: Audit and publish Nod applications 1.7.0-beta.1 images
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'nod_*_preflight/**'
+      - 'nod-upstream.json'
+      - '.github/workflows/nod-apps-1.7.0-beta.1-audit.yml'
+      - '.github/workflows/nod-libxml2-backport.yml'
+
+permissions:
+  contents: read
+concurrency:
+  group: nod-apps-1.7.0-beta.1-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  audit-node:
+    if: github.repository == 'sergey08/homeassistant-addons' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.number == 213 && github.head_ref == 'feat/nod-upstream-0.11.1' && github.base_ref == 'main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/check-nod-upstream.mjs
+      - name: Audit production JavaScript dependencies pinned by upstream
+        run: |
+          set -euo pipefail
+          revision=$(node -p "require('./nod-upstream.json').revision")
+          git clone --no-checkout --filter=blob:none https://github.com/n8n-io/nod.git "$RUNNER_TEMP/nod-audit"
+          git -C "$RUNNER_TEMP/nod-audit" fetch --depth=1 origin "$revision"
+          git -C "$RUNNER_TEMP/nod-audit" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/nod-audit" rev-parse HEAD)" = "$revision"
+          cd "$RUNNER_TEMP/nod-audit"
+          corepack enable
+          pnpm audit --prod --json > "$RUNNER_TEMP/nod-audit.json" || true
+          node - "$RUNNER_TEMP/nod-audit.json" <<'JS'
+          const fs=require('node:fs');
+          const input=fs.readFileSync(process.argv[2],'utf8');
+          let report;
+          try {report=JSON.parse(input);} catch(e){throw Error('Production audit JSON invalid: '+String(e));}
+          const advisories=Object.values(report.advisories??{});
+          const count=report.metadata?.vulnerabilities;
+          if(!Array.isArray(advisories)||!count||typeof count.critical!=='number')
+            throw Error('Unexpected pnpm audit response; fail closed');
+          const critical=advisories.filter(a=>a.severity==='critical');
+          if(count.critical!==critical.length)throw Error('Critical count mismatch in audit');
+          for(const a of critical){
+            const name=a.module_name;
+            const url=String(a.url??'');
+            if(name!=='cross-spawn'||!url.endsWith('GHSA-ghv9-86vm-4v8m')){
+              throw Error('Non-exempt critical production dependency: '+name+' '+url);
+            }
+            console.log('LINUX_ONLY_ADVISORY_EXCEPTION GHSA-ghv9-86vm-4v8m cross-spawn (Windows cmd.exe batch argument injection)');
+          }
+          console.log('NOD_UPSTREAM_DEPENDENCY_AUDIT_OK',
+             JSON.stringify({moderate:count.moderate,high:count.high,critical:count.critical,
+               ignoredWindowsOnly:critical.length,productionLinuxOnly:true}));
+          JS
+  libxml2:
+    if: github.repository == 'sergey08/homeassistant-addons' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.number == 213 && github.head_ref == 'feat/nod-upstream-0.11.1' && github.base_ref == 'main'
+    uses: ./.github/workflows/nod-libxml2-backport.yml
+  images:
+    needs: libxml2
+    if: github.repository == 'sergey08/homeassistant-addons' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.number == 213 && github.head_ref == 'feat/nod-upstream-0.11.1' && github.base_ref == 'main'
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: amd64, platform: amd64, role: server, folder: native}
+          - {runner: ubuntu-24.04, arch: amd64, platform: amd64, role: browser, folder: browser}
+          - {runner: ubuntu-24.04, arch: amd64, platform: amd64, role: workspace, folder: workspace}
+          - {runner: ubuntu-24.04-arm, arch: aarch64, platform: arm64, role: server, folder: native}
+          - {runner: ubuntu-24.04-arm, arch: aarch64, platform: arm64, role: browser, folder: browser}
+          - {runner: ubuntu-24.04-arm, arch: aarch64, platform: arm64, role: workspace, folder: workspace}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify experimental manifests and canonical upstream pin
+        run: |
+          set -euo pipefail
+          node scripts/check-nod-upstream.mjs
+          python - <<'PY'
+          import yaml
+          for role in ('native','browser','workspace'):
+              m=yaml.safe_load(open(f'nod_{role}_preflight/config.yaml'))
+              assert m['version']=='1.7.0-beta.1' and m['stage']=='experimental'
+              assert set(m['arch'])=={'amd64','aarch64'}
+              assert m['image']=='ghcr.io/sergey08/nod-'+('server' if role=='native' else role)+'-{arch}'
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: nod-libxml2-debian-${{ runner.arch }}
+          path: ${{ runner.temp }}/nod-libxml2
+      - name: Build exact final candidate
+        run: |
+          set -euo pipefail
+          image="ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.7.0-beta.1"
+          base=nod-beta-base:local
+          docker build -t "$base" "nod_${{ matrix.folder }}_preflight"
+          patch_dir="$RUNNER_TEMP/nod-libxml2"
+          (cd "$patch_dir" && sha256sum -c libxml2.deb.sha256)
+          docker build --label "org.opencontainers.image.revision=${{ github.event.pull_request.head.sha }}" -t "$image" -f - "$patch_dir" <<'DOCKERFILE'
+          FROM nod-beta-base:local
+          RUN --mount=type=bind,source=libxml2.deb,target=/tmp/libxml2.deb,readonly <<'VERIFY'
+          set -eu
+          dpkg -i /tmp/libxml2.deb
+          expected=$(mktemp -d)
+          trap 'rm -rf "$expected"' EXIT
+          dpkg-deb -x /tmp/libxml2.deb "$expected"
+          set -- "$expected"/usr/lib/*/libxml2.so.2.*
+          test "$#" -eq 1
+          test -f "$1"
+          installed=${1#"$expected"}
+          cmp "$1" "$installed"
+          test "$(readlink -f "${installed%/*}/libxml2.so.2")" = "$installed"
+          VERIFY
+          DOCKERFILE
+          test "$(docker image inspect -f '{{.Architecture}}' "$image")" = "${{ matrix.platform }}"
+      - name: Record installed security-sensitive libraries and their consumers
+        run: |
+          set -euo pipefail
+          image="ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.7.0-beta.1"
+          docker run --rm --network none --read-only --entrypoint /bin/sh "$image" -ec '
+            dpkg-query -W -f="\${binary:Package}\t\${Version}\t\${Depends}\n" |
+              awk -F "\t" '\''$1 ~ /^(libmbed|librist|libxml2)/ || $3 ~ /lib(mbed|rist|xml2)/ { print }'\''
+            for binary in /usr/bin/ffmpeg /usr/lib/chromium/chromium /usr/lib/postgresql/17/bin/postgres /usr/lib/*/librist.so.4; do
+              if [ -f "$binary" ]; then
+                printf "\n%s\n" "$binary"
+                ldd "$binary"
+              fi
+            done
+          '
+      - name: Produce CycloneDX SBOM
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.7.0-beta.1
+          format: cyclonedx
+          output: nod-${{ matrix.role }}-${{ matrix.arch }}-1.7.0-beta.1.cdx.json
+          exit-code: '0'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nod-sbom-${{ matrix.role }}-${{ matrix.arch }}
+          path: nod-${{ matrix.role }}-${{ matrix.arch }}-1.7.0-beta.1.cdx.json
+          retention-days: 90
+      - name: Collect full Trivy vulnerability inventory for triage
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.7.0-beta.1
+          scanners: vuln
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          vuln-type: os,library
+          exit-code: '0'
+          format: json
+          output: nod-${{ matrix.role }}-${{ matrix.arch }}-1.7.0-beta.1-vulnerabilities.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nod-security-${{ matrix.role }}-${{ matrix.arch }}
+          path: nod-${{ matrix.role }}-${{ matrix.arch }}-1.7.0-beta.1-vulnerabilities.json
+          retention-days: 90
+      - name: Collect critical Trivy findings, including secrets
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.7.0-beta.1
+          scanners: vuln,secret
+          severity: CRITICAL
+          vuln-type: os,library
+          ignore-unfixed: false
+          exit-code: '0'
+          format: json
+          output: nod-critical-findings.json
+      - name: Reject unresolved critical findings
+        run: |
+          set -euo pipefail
+          # The verified, tested Debian rebuild fixes this CVE without changing the package version.
+          jq -e '(.SchemaVersion == 2) and (.ArtifactType == "container_image") and (.Results | type == "array" and length > 0) and any(.Results[]; .Class == "os-pkgs" and .Type == "debian")' nod-critical-findings.json >/dev/null
+          image="ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.7.0-beta.1"
+          mbed_tls_absent=false
+          case "${{ matrix.role }}" in
+            browser|workspace)
+              # These two advisories affect the TLS handshake library, not the separate crypto package.
+              if docker run --rm --network none --read-only --entrypoint /bin/sh "$image" -ec '
+                packages=$(dpkg-query -W -f="\${binary:Package}\t\${Status}\n")
+                files=$(find / -xdev \( -name "libmbedtls.so*" -o -name "libmbedtls.a" \) -print)
+                test -z "$files" && ! printf "%s\n" "$packages" | grep -Eq "^libmbedtls[0-9]+(:[^[:space:]]+)?[[:space:]]+install ok installed$"
+              '; then
+                mbed_tls_absent=true
+              fi
+              ;;
+          esac
+          printf "Mbed TLS protocol library absent: %s\n" "$mbed_tls_absent"
+          jq --argjson mbed_tls_absent "$mbed_tls_absent" '[.Results[] as $result |
+            ($result.Vulnerabilities[]? |
+              select(.Severity == "CRITICAL") |
+              select(($result.Class == "os-pkgs" and $result.Type == "debian" and .VulnerabilityID == "CVE-2026-6653" and .PkgName == "libxml2" and .InstalledVersion == "2.12.7+dfsg+really2.9.14-2.1+deb13u3") | not) |
+              select(($mbed_tls_absent and $result.Class == "os-pkgs" and $result.Type == "debian" and .PkgName == "libmbedcrypto16" and .InstalledVersion == "3.6.6-0.1~deb13u1" and (.VulnerabilityID == "CVE-2026-115490" or .VulnerabilityID == "CVE-2026-116375")) | not) |
+              {id: .VulnerabilityID, package: .PkgName}),
+            ($result.Secrets[]? | select(.Severity == "CRITICAL") | {rule: .RuleID, target: $result.Target})
+          ]' nod-critical-findings.json > nod-unresolved-critical.json
+          cat nod-unresolved-critical.json
+          jq -e 'length == 0' nod-unresolved-critical.json >/dev/null
+      - name: Save the exact audited image
+        run: |
+          set -euo pipefail
+          image="ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.arch }}:1.7.0-beta.1"
+          docker save "$image" | gzip -1 > nod-beta-image.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nod-beta-image-${{ matrix.role }}-${{ matrix.arch }}
+          path: nod-beta-image.tar.gz
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+  publish:
+    needs: [audit-node, images]
+    if: github.repository == 'sergey08/homeassistant-addons' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.number == 213 && github.head_ref == 'feat/nod-upstream-0.11.1' && github.base_ref == 'main'
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [server, browser, workspace]
+        target:
+          - {runner: ubuntu-24.04, arch: amd64, platform: amd64}
+          - {runner: ubuntu-24.04-arm, arch: aarch64, platform: arm64}
+    runs-on: ${{ matrix.target.runner }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nod-beta-image-${{ matrix.role }}-${{ matrix.target.arch }}
+      - name: Require migration and runtime checks for this exact revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          for workflow in nod-upstream-pins nod-simplified-setup nod-runtime-regression nod-arm64-runtime; do
+            for attempt in {1..50}; do
+              status=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow.yml/runs?head_sha=$HEAD_SHA&event=pull_request" --jq '.workflow_runs[0].conclusion // "pending"')
+              if [[ "$status" == success ]]; then break; fi
+              [[ "$status" == pending ]] || exit 1
+              sleep 20
+            done
+            test "$status" = success
+          done
+      - name: Publish and verify the audited beta image by digest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/sergey08/nod-${{ matrix.role }}-${{ matrix.target.arch }}:1.7.0-beta.1"
+          docker load -i nod-beta-image.tar.gz
+          expected="$(docker image inspect -f '{{.Id}}' "$image")"
+          test "$(docker image inspect -f '{{.Architecture}}' "$image")" = "${{ matrix.target.platform }}"
+          test "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "${{ github.event.pull_request.head.sha }}"
+          anonymous="$(mktemp -d)"
+          printf "%s" "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+            docker --config "$anonymous" pull "$image"
+            test "$(docker image inspect -f '{{.Id}}' "$image")" = "$expected"
+          else
+            for attempt in 1 2 3; do
+              if docker push "$image"; then break; fi
+              if [ "$attempt" -eq 3 ]; then exit 1; fi
+              if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then break; fi
+              sleep 10
+            done
+          fi
+          docker --config "$anonymous" pull "$image"
+          test "$(docker image inspect -f '{{.Id}}' "$image")" = "$expected"
+          echo "VERIFIED $image $(docker image inspect -f '{{index .RepoDigests 0}}' "$image")"
