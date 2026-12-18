@@ -65,7 +65,7 @@ if(process.argv[2]==='relay'){
         assert.match(html.headers()['cache-control'],/no-store/);
         assert.match((await session).headers()['cache-control'],/no-store/);
         const sizes=await probe.evaluate(()=>performance.getEntriesByType('resource')
-          .filter(e=>/\/assets\/index-[\w-]{8}\.(js|css)$/.test(e.name))
+          .filter(e=>/\/assets\/[\w-]+-[\w-]{8}\.(js|css)$/.test(e.name))
           .map(e=>[new URL(e.name).pathname,e.transferSize,e.decodedBodySize]));
         assert.ok(sizes.some(([path])=>path.endsWith('.js')));
         assert.ok(sizes.some(([path])=>path.endsWith('.css')));
