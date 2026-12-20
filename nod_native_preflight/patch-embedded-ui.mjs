@@ -249,7 +249,8 @@ for (const [file, module, replacements] of logoPatches) {
     if (!ui.includes(before)) throw Error('Missing logo source in ' + file + ': ' + before);
     ui = ui.replaceAll(before, () => after);
   }
-  writeFileSync(target, "import { panelPath } from '" + module + "';\n" + ui);
+  const panelImport = "import { panelPath } from '" + module + "';\n";
+  writeFileSync(target, ui.includes(panelImport) ? ui : panelImport + ui);
 }
 
 // Bot avatars have canonical artifact URLs, but image reads must use the
@@ -388,7 +389,7 @@ for (const [before, after, count] of [
   if (appsUi.split(before).length !== count + 1) throw Error('Unexpected Apps history anchor: ' + before);
   appsUi = appsUi.replaceAll(before, () => after);
 }
-writeFileSync(appsPage, "import { panelPath } from '../lib/panel-path.js';\n" + appsUi);
+writeFileSync(appsPage, appsUi.includes("import { panelPath } from '../lib/panel-path.js';") ? appsUi : "import { panelPath } from '../lib/panel-path.js';\n" + appsUi);
 
 // Preserve upstream capability expiry, one-use bridge key and ECDSA challenge.
 // Only the dedicated HA proxy can supply the actual HTTPS browser origin.
