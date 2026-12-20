@@ -187,6 +187,59 @@ const logoPatches = [
         "`url(${panelPath(src)})`"
       ]
     ]
+  ],
+  // Clay avatars are disabled inside Ingress (see below), so NodAvatar falls
+  // back to BrandMark. Its absolute /nod-character.png would hit the Home
+  // Assistant root and render as a broken image; keep it under the mount.
+  [
+    "components/brand.tsx",
+    "../lib/panel-path.js",
+    [
+      [
+        "src=\"/nod-character.png\"",
+        "src={panelPath(\"/nod-character.png\")}"
+      ]
+    ]
+  ],
+  [
+    "pages/apps.tsx",
+    "../lib/panel-path.js",
+    [
+      [
+        "src=\"/logos/whatsapp.svg\"",
+        "src={panelPath(\"/logos/whatsapp.svg\")}"
+      ]
+    ]
+  ],
+  [
+    "pages/onboarding/frame.tsx",
+    "../../lib/panel-path.js",
+    [
+      [
+        "src=\"/favicon.png\"",
+        "src={panelPath(\"/favicon.png\")}"
+      ]
+    ]
+  ],
+  [
+    "pages/onboarding/steps/welcome.tsx",
+    "../../../lib/panel-path.js",
+    [
+      [
+        "src=\"/nod-logo.png\"",
+        "src={panelPath(\"/nod-logo.png\")}"
+      ]
+    ]
+  ],
+  [
+    "pages/onboarding/steps/notifications.tsx",
+    "../../../lib/panel-path.js",
+    [
+      [
+        "src=\"/nod-logo.png\"",
+        "src={panelPath(\"/nod-logo.png\")}"
+      ]
+    ]
   ]
 ];
 for (const [file, module, replacements] of logoPatches) {

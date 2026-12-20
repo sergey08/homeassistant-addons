@@ -1,5 +1,15 @@
 # Changelog / Historial de cambios
 
+## 1.7.0-beta.2
+
+### English
+
+**Nod 1.7.0 beta 2 — Avatar fix in Home Assistant.** Same upstream Nod 0.11.1 as beta 1. The main Nod avatar no longer shows as a broken image inside Home Assistant Ingress: its fallback character image now loads through the authenticated Ingress mount instead of the site root. Update Browser and Workspace first, then Server in place; data and pairings are preserved.
+
+### Español
+
+**Nod 1.7.0 beta 2 — Corrección del avatar en Home Assistant.** Mismo Nod upstream 0.11.1 que la beta 1. El avatar principal de Nod ya no sale como imagen rota dentro de Ingress de Home Assistant: su imagen de personaje de reserva carga ahora por el montaje autenticado de Ingress en lugar de la raíz del sitio. Actualiza primero Browser y Workspace y después Server sin desinstalarlo; se conservan datos y emparejamientos.
+
 ## 1.7.0-beta.1
 
 ### English
