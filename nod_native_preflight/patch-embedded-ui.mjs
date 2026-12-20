@@ -40,7 +40,7 @@ const eventPatch='    const embedded = window.self !== window.top && nodApiPath(
 writeFileSync(eventsPath,routeImport + events.replace(eventAnchor,()=>eventPatch));
 
 // Keep upstream route matching independent of the Supervisor mount point.
-writeFileSync('/app/src/web/lib/panel-path.js', "const ingressPrefix = /^\\/api\\/hassio_ingress\\/[A-Za-z0-9_-]+(?=\\/|$)/;\nexport function appPath(path) {\n  return path.replace(ingressPrefix, '') || '/';\n}\nexport function panelPath(path, current = window.location.pathname) {\n  const prefix = current.match(ingressPrefix)?.[0] || '';\n  return path.startsWith('/') && !path.startsWith('//') && !ingressPrefix.test(path) ? prefix + path : path;\n}\n");
+writeFileSync('/app/src/web/lib/panel-path.js', "const ingressPrefix = /^\\/api\\/hassio_ingress\\/[A-Za-z0-9_-]+(?=\\/|$)/;\nexport function appPath(path) {\n  return path.replace(ingressPrefix, '') || '/';\n}\nexport function panelPath(path, current = typeof window === 'undefined' ? '/' : window.location.pathname) {\n  const prefix = current.match(ingressPrefix)?.[0] || '';\n  return path.startsWith('/') && !path.startsWith('//') && !ingressPrefix.test(path) ? prefix + path : path;\n}\n");
 for (const [file, module] of [['app.tsx', './lib/panel-path.js'], ['lib/navigation.ts', './panel-path.js']]) {
   const target = '/app/src/web/' + file;
   let ui = readFileSync(target, 'utf8');
@@ -187,6 +187,59 @@ const logoPatches = [
         "`url(${panelPath(src)})`"
       ]
     ]
+  ],
+  // Clay avatars are disabled inside Ingress (see below), so NodAvatar falls
+  // back to BrandMark. Its absolute /nod-character.png would hit the Home
+  // Assistant root and render as a broken image; keep it under the mount.
+  [
+    "components/brand.tsx",
+    "../lib/panel-path.js",
+    [
+      [
+        "src=\"/nod-character.png\"",
+        "src={panelPath(\"/nod-character.png\")}"
+      ]
+    ]
+  ],
+  [
+    "pages/apps.tsx",
+    "../lib/panel-path.js",
+    [
+      [
+        "src=\"/logos/whatsapp.svg\"",
+        "src={panelPath(\"/logos/whatsapp.svg\")}"
+      ]
+    ]
+  ],
+  [
+    "pages/onboarding/frame.tsx",
+    "../../lib/panel-path.js",
+    [
+      [
+        "src=\"/favicon.png\"",
+        "src={panelPath(\"/favicon.png\")}"
+      ]
+    ]
+  ],
+  [
+    "pages/onboarding/steps/welcome.tsx",
+    "../../../lib/panel-path.js",
+    [
+      [
+        "src=\"/nod-logo.png\"",
+        "src={panelPath(\"/nod-logo.png\")}"
+      ]
+    ]
+  ],
+  [
+    "pages/onboarding/steps/notifications.tsx",
+    "../../../lib/panel-path.js",
+    [
+      [
+        "src=\"/nod-logo.png\"",
+        "src={panelPath(\"/nod-logo.png\")}"
+      ]
+    ]
   ]
 ];
 for (const [file, module, replacements] of logoPatches) {
@@ -196,7 +249,8 @@ for (const [file, module, replacements] of logoPatches) {
     if (!ui.includes(before)) throw Error('Missing logo source in ' + file + ': ' + before);
     ui = ui.replaceAll(before, () => after);
   }
-  writeFileSync(target, "import { panelPath } from '" + module + "';\n" + ui);
+  const panelImport = "import { panelPath } from '" + module + "';\n";
+  writeFileSync(target, ui.includes(panelImport) ? ui : panelImport + ui);
 }
 
 // Bot avatars have canonical artifact URLs, but image reads must use the
@@ -335,7 +389,7 @@ for (const [before, after, count] of [
   if (appsUi.split(before).length !== count + 1) throw Error('Unexpected Apps history anchor: ' + before);
   appsUi = appsUi.replaceAll(before, () => after);
 }
-writeFileSync(appsPage, "import { panelPath } from '../lib/panel-path.js';\n" + appsUi);
+writeFileSync(appsPage, appsUi.includes("import { panelPath } from '../lib/panel-path.js';") ? appsUi : "import { panelPath } from '../lib/panel-path.js';\n" + appsUi);
 
 // Preserve upstream capability expiry, one-use bridge key and ECDSA challenge.
 // Only the dedicated HA proxy can supply the actual HTTPS browser origin.
