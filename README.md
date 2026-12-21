@@ -28,18 +28,18 @@ Install Nod Server and any optional apps manually from the [Nod app catalog](htt
 - **Nod Browser** handles browsing and screenshots in an isolated worker.
 - **Nod Workspace** runs code and creates downloadable documents in an isolated worker.
 
-Nod for Home Assistant runs on Home Assistant OS on `amd64` and `aarch64` (64-bit ARM, including compatible Raspberry Pi and Banana Pi installations). Enable **Start on boot** on each app you use and manage app updates in **Settings → Apps**. [Stable release 1.6.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.6.0)
+Nod for Home Assistant runs on Home Assistant OS on `amd64` and `aarch64` (64-bit ARM, including compatible Raspberry Pi and Banana Pi installations). Enable **Start on boot** on each app you use and manage app updates in **Settings → Apps**. [Stable release 1.7.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.7.0)
 
-**Nod 1.6.0 — Faster replies and clearer scheduled tasks.** Nod 0.10.16 trims long conversations and reuses cached prompts. Questions from scheduled agents stay visible in the sidebar. Back up your apps, update installed Browser and Workspace first, then Server in place. The first startup may take longer while PostgreSQL rebuilds affected indexes.
+**Nod 1.7.0 — Settings as a dialog and longer tasks.** Upstream Nod 0.11.1: Settings open as a dialog with Usage and Vault inside, running tasks are visible with a badge, single-choice answers take one click, and long tasks get a four-hour ceiling. Back up all installed Nod apps together, update Browser and Workspace first, then Server in place.
 
 ### Integrations and dashboard cards
 
-Each project repository has its own installation guide and lists the available Marketplace or HACS options.
+Each project repository has its own installation guide and lists the available Marketplace options.
 
 | Project | What it does |
 | --- | --- |
-| [Moonraker MCP Integration](https://github.com/sergey08/moonraker-mcp-integration) | **Recommended way** to connect a Moonraker/Klipper 3D printer to MCP clients, installable from Marketplace/HACS. 31 tools: read-only profiles plus Safe Print controls behind fail-closed permissions. It replaces the retired Moonraker MCP app from this catalog. |
-| [Obsidian MCP Integration](https://github.com/sergey08/obsidian-mcp-integration) | **Recommended way** to connect an Obsidian vault to MCP clients, installable from Marketplace/HACS. Gives Home Assistant Core users a way to connect a Markdown vault to ChatGPT or another compatible MCP client. It supports local files and Self-hosted LiveSync. |
+| [Moonraker MCP Integration](https://github.com/sergey08/moonraker-mcp-integration) | **Recommended way** to connect a Moonraker/Klipper 3D printer to MCP clients, installable from the Marketplace. 31 tools: read-only profiles plus Safe Print controls behind fail-closed permissions. It replaces the retired Moonraker MCP app from this catalog. |
+| [Obsidian MCP Integration](https://github.com/sergey08/obsidian-mcp-integration) | **Recommended way** to connect an Obsidian vault to MCP clients, installable from the Marketplace. Gives Home Assistant Core users a way to connect a Markdown vault to ChatGPT or another compatible MCP client. It supports local files and Self-hosted LiveSync. |
 | [VE Builder Card](https://github.com/sergey08/ve-builder-card) | Build an EV dashboard with a visual editor. Combine your car's location, charge level, range, charging controls, tyre pressures and costs using entities from your own integrations. |
 | [Snapmaker U1 Card](https://github.com/sergey08/snapmaker-u1-card) | Check a print, open the camera, see what's loaded in the four toolheads and track energy use. It can show filament data from Spoolman when available. |
 | [FBM Card](https://github.com/sergey08/Fbm-card) | Follow teams and competitions from the Madrid Basketball Federation. Browse upcoming games, results, standings, rosters and available player stats. It is an independent community project. |
@@ -78,18 +78,18 @@ Instala Nod Server y las aplicaciones opcionales manualmente desde el [catálogo
 - **Nod Browser** navega y hace capturas en un proceso aislado.
 - **Nod Workspace** ejecuta código y crea documentos descargables en un proceso aislado.
 
-Nod para Home Assistant funciona en Home Assistant OS sobre `amd64` y `aarch64` (ARM de 64 bits, incluidas instalaciones compatibles de Raspberry Pi y Banana Pi). Activa **Iniciar en el arranque** en cada aplicación que uses y actualízalas desde **Configuración → Aplicaciones**. [Versión estable 1.6.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.6.0)
+Nod para Home Assistant funciona en Home Assistant OS sobre `amd64` y `aarch64` (ARM de 64 bits, incluidas instalaciones compatibles de Raspberry Pi y Banana Pi). Activa **Iniciar en el arranque** en cada aplicación que uses y actualízalas desde **Configuración → Aplicaciones**. [Versión estable 1.7.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.7.0)
 
-**Nod 1.6.0 — Respuestas más rápidas y tareas programadas más fáciles de seguir.** Nod 0.10.16 reduce el contexto de los chats largos y reutiliza instrucciones en caché. Las preguntas de los agentes programados permanecen visibles en la barra lateral. Haz una copia de seguridad y actualiza primero Browser y Workspace si los tienes instalados. Después actualiza Server sin desinstalarlo. El primer arranque puede tardar más mientras PostgreSQL reconstruye los índices afectados.
+**Nod 1.7.0 — Ajustes como diálogo y tareas más largas.** Nod upstream 0.11.1: los ajustes se abren como diálogo con Uso y Vault dentro, las tareas en curso se ven con distintivo, las respuestas de opción única van en un clic y las tareas largas tienen un techo de cuatro horas. Haz una copia conjunta de todas las aplicaciones de Nod instaladas, actualiza primero Browser y Workspace y después Server sin desinstalarlo.
 
 ### Integraciones y tarjetas para el panel
 
-Cada proyecto tiene su propia guía de instalación y explica las opciones disponibles en Marketplace o HACS.
+Cada proyecto tiene su propia guía de instalación y explica las opciones disponibles en Marketplace.
 
 | Proyecto | Qué hace |
 | --- | --- |
-| [Integración Moonraker MCP](https://github.com/sergey08/moonraker-mcp-integration) | **Vía recomendada** para conectar una impresora 3D Moonraker/Klipper con clientes MCP, instalable desde Marketplace/HACS. 31 herramientas: perfiles de solo lectura y controles Safe Print con permisos fail-closed. Sustituye a la aplicación Moonraker MCP retirada de este catálogo. |
-| [Integración Obsidian MCP](https://github.com/sergey08/obsidian-mcp-integration) | **Vía recomendada** para conectar una bóveda de Obsidian con clientes MCP, instalable desde Marketplace/HACS. Permite conectar una bóveda Markdown a ChatGPT u otro cliente MCP compatible desde Home Assistant Core. Admite archivos locales y Self-hosted LiveSync. |
+| [Integración Moonraker MCP](https://github.com/sergey08/moonraker-mcp-integration) | **Vía recomendada** para conectar una impresora 3D Moonraker/Klipper con clientes MCP, instalable desde Marketplace. 31 herramientas: perfiles de solo lectura y controles Safe Print con permisos fail-closed. Sustituye a la aplicación Moonraker MCP retirada de este catálogo. |
+| [Integración Obsidian MCP](https://github.com/sergey08/obsidian-mcp-integration) | **Vía recomendada** para conectar una bóveda de Obsidian con clientes MCP, instalable desde Marketplace. Permite conectar una bóveda Markdown a ChatGPT u otro cliente MCP compatible desde Home Assistant Core. Admite archivos locales y Self-hosted LiveSync. |
 | [VE Builder Card](https://github.com/sergey08/ve-builder-card) | Monta un panel para tu coche eléctrico con un editor visual. Combina ubicación, batería, autonomía, controles de carga, presión de neumáticos y costes usando las entidades de tus integraciones. |
 | [Snapmaker U1 Card](https://github.com/sergey08/snapmaker-u1-card) | Sigue una impresión, abre la cámara, comprueba qué hay cargado en los cuatro cabezales y consulta el consumo eléctrico. Puede mostrar datos de filamento de Spoolman si está disponible. |
 | [FBM Card](https://github.com/sergey08/Fbm-card) | Sigue equipos y competiciones de la Federación de Baloncesto de Madrid. Consulta próximos partidos, resultados, clasificaciones, plantillas y estadísticas disponibles de jugadores. Es un proyecto comunitario independiente. |
