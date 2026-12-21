@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   compare-source:
-    if: github.repository == 'sergey08/homeassistant-addons' && (github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'release/nod-apps-1.5.0' || github.head_ref == 'release/nod-apps-1.6.0' || (github.event.pull_request.number == 206 && github.head_ref == 'fix/nod-postgres-collation-upgrade' && github.base_ref == 'main') || (github.event.pull_request.number == 213 && github.head_ref == 'feat/nod-upstream-0.11.1' && github.base_ref == 'main') || ((github.head_ref == 'fix/nod-avatar-ingress-beta2' || github.head_ref == 'fix/nod-avatar-ingress-beta3') && github.base_ref == 'main'))))
+    if: github.repository == 'sergey08/homeassistant-addons' && (github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'release/nod-apps-1.5.0' || github.head_ref == 'release/nod-apps-1.6.0' || github.head_ref == 'release/nod-1.7.0' || (github.event.pull_request.number == 206 && github.head_ref == 'fix/nod-postgres-collation-upgrade' && github.base_ref == 'main') || (github.event.pull_request.number == 213 && github.head_ref == 'feat/nod-upstream-0.11.1' && github.base_ref == 'main') || ((github.head_ref == 'fix/nod-avatar-ingress-beta2' || github.head_ref == 'fix/nod-avatar-ingress-beta3') && github.base_ref == 'main'))))
     strategy:
       fail-fast: false
       matrix:

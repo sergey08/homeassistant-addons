@@ -1,41 +1,21 @@
 # Changelog / Historial de cambios
 
-## 1.7.0-beta.3
+## 1.7.0
 
 ### English
 
-**Nod 1.7.0 beta 3 — Avatar image actually served in Home Assistant.** Same upstream Nod 0.11.1 as beta 1. Beta 2 pointed the main avatar at the authenticated Ingress mount, but the Ingress proxy allowlist did not include the character PNG, so it still returned 404 and showed as a broken image. The proxy now serves the character, logo and favicon PNGs, with an automated check that the avatar asset returns a real PNG through Ingress. Update Browser and Workspace first, then Server in place; data and pairings are preserved.
+**Nod 1.7.0 — Settings as a dialog and longer tasks.** Upstream Nod 0.11.1 (grouped jump from 0.10.16). Settings now open as a dialog with Usage and Vault inside, running tasks are visible with a badge, single-choice answers take one click, and long tasks use an inactivity timeout with a four-hour ceiling instead of the old 30-minute cap. Back up all installed Nod apps together, update Browser and Workspace first, then Server in place. To roll back, restore the matching pre-upgrade backup of all installed Nod apps.
 
-### Español
-
-**Nod 1.7.0 beta 3 — La imagen del avatar se sirve de verdad en Home Assistant.** Mismo Nod upstream 0.11.1 que la beta 1. La beta 2 apuntó el avatar principal al montaje autenticado de Ingress, pero la lista blanca del proxy de Ingress no incluía el PNG del personaje, así que seguía devolviendo 404 y salía como imagen rota. El proxy sirve ahora los PNG del personaje, el logo y el favicon, con una comprobación automática de que el avatar devuelve un PNG real por Ingress. Actualiza primero Browser y Workspace y después Server sin desinstalarlo; se conservan datos y emparejamientos.
-
-## 1.7.0-beta.2
-
-### English
-
-**Nod 1.7.0 beta 2 — Avatar fix in Home Assistant.** Same upstream Nod 0.11.1 as beta 1. The main Nod avatar no longer shows as a broken image inside Home Assistant Ingress: its fallback character image now loads through the authenticated Ingress mount instead of the site root. Update Browser and Workspace first, then Server in place; data and pairings are preserved.
-
-### Español
-
-**Nod 1.7.0 beta 2 — Corrección del avatar en Home Assistant.** Mismo Nod upstream 0.11.1 que la beta 1. El avatar principal de Nod ya no sale como imagen rota dentro de Ingress de Home Assistant: su imagen de personaje de reserva carga ahora por el montaje autenticado de Ingress en lugar de la raíz del sitio. Actualiza primero Browser y Workspace y después Server sin desinstalarlo; se conservan datos y emparejamientos.
-
-## 1.7.0-beta.1
-
-### English
-
-**Nod 1.7.0 beta — Settings as a dialog and longer tasks.** Beta candidate with upstream Nod 0.11.1 (grouped jump from 0.10.16). Settings now open as a dialog with Usage and Vault inside, running tasks are visible with a badge, single-choice answers take one click, and long tasks use an inactivity timeout with a four-hour ceiling instead of the old 30-minute cap. Back up all installed Nod apps together, update Browser and Workspace first, then Server in place. To roll back, restore the matching pre-upgrade backup of all installed Nod apps.
-
-- Multiple Nods take centre stage, with folded-paper avatars and bot removal from each bot's Settings tab.
+- Multiple Nods take centre stage, with folded-paper avatars and bot removal from each bot's Settings tab. The main avatar loads correctly through Home Assistant Ingress.
 - Scheduled follow-ups can be created without an exact deadline, and scheduled runs stay quieter.
 - Browser and Workspace fixes: bounded waits, page evaluation, workspace path resolution and clearer artifact errors.
 - Existing app IDs and data directories are preserved on amd64 and aarch64. The optional Home Assistant integration is unchanged.
 
 ### Español
 
-**Nod 1.7.0 beta — Ajustes como diálogo y tareas más largas.** Candidata beta con Nod upstream 0.11.1 (salto agrupado desde 0.10.16). Los ajustes se abren ahora como diálogo con Uso y Vault dentro, las tareas en curso se ven con distintivo, las respuestas de opción única van en un clic y las tareas largas usan un límite por inactividad con techo de cuatro horas en lugar del antiguo tope de 30 minutos. Haz una copia conjunta de todas las aplicaciones de Nod instaladas, actualiza primero Browser y Workspace y después Server sin desinstalarlo. Para volver atrás, restaura la copia previa de todas las aplicaciones de Nod que uses.
+**Nod 1.7.0 — Ajustes como diálogo y tareas más largas.** Nod upstream 0.11.1 (salto agrupado desde 0.10.16). Los ajustes se abren ahora como diálogo con Uso y Vault dentro, las tareas en curso se ven con distintivo, las respuestas de opción única van en un clic y las tareas largas usan un límite por inactividad con techo de cuatro horas en lugar del antiguo tope de 30 minutos. Haz una copia conjunta de todas las aplicaciones de Nod instaladas, actualiza primero Browser y Workspace y después Server sin desinstalarlo. Para volver atrás, restaura la copia previa de todas las aplicaciones de Nod que uses.
 
-- Los múltiples Nod pasan a primer plano, con avatares de papel plegado y eliminación de un bot desde su pestaña de ajustes.
+- Los múltiples Nod pasan a primer plano, con avatares de papel plegado y eliminación de un bot desde su pestaña de ajustes. El avatar principal carga correctamente por Ingress de Home Assistant.
 - Los seguimientos programados pueden crearse sin fecha exacta y las ejecuciones programadas son más silenciosas.
 - Correcciones de Browser y Workspace: esperas acotadas, evaluación de página, resolución de rutas del workspace y errores de artefactos más claros.
 - Se conservan los identificadores y directorios de datos en amd64 y aarch64. La integración opcional de Home Assistant sigue igual.
