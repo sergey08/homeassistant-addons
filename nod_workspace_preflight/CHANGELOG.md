@@ -1,5 +1,15 @@
 # Changelog / Historial de cambios
 
+## 1.7.0-beta.3
+
+### English
+
+**Nod 1.7.0 beta 3 — Avatar image actually served in Home Assistant.** Same upstream Nod 0.11.1 as beta 1. Beta 2 pointed the main avatar at the authenticated Ingress mount, but the Ingress proxy allowlist did not include the character PNG, so it still returned 404 and showed as a broken image. The proxy now serves the character, logo and favicon PNGs, with an automated check that the avatar asset returns a real PNG through Ingress. Update Browser and Workspace first, then Server in place; data and pairings are preserved.
+
+### Español
+
+**Nod 1.7.0 beta 3 — La imagen del avatar se sirve de verdad en Home Assistant.** Mismo Nod upstream 0.11.1 que la beta 1. La beta 2 apuntó el avatar principal al montaje autenticado de Ingress, pero la lista blanca del proxy de Ingress no incluía el PNG del personaje, así que seguía devolviendo 404 y salía como imagen rota. El proxy sirve ahora los PNG del personaje, el logo y el favicon, con una comprobación automática de que el avatar devuelve un PNG real por Ingress. Actualiza primero Browser y Workspace y después Server sin desinstalarlo; se conservan datos y emparejamientos.
+
 ## 1.7.0-beta.2
 
 ### English

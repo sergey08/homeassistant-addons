@@ -266,7 +266,11 @@ const uiPages = new Set(['/', '/artifacts', '/apps', '/channels', '/tasks', '/se
 function isUiPage(path) {
   return uiPages.has(path) || /^\/bot\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(path);
 }
-const uiFiles = new Set(['/theme-init.js', '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png']);
+// Public build assets referenced by the patched UI through panelPath. The
+// avatar fallback (/nod-character.png), onboarding logo and favicon are PNGs
+// at the dist root; without them here the proxy 404s the Ingress request.
+const uiFiles = new Set(['/theme-init.js', '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png',
+  '/nod-character.png', '/nod-logo.png', '/favicon.png']);
 function isPanelRead(path) {
   return isUiPage(path) || uiFiles.has(path) || isBundleAsset(path) || isBundledLogo(path) || isAppIcon(path) || path === '/api/session';
 }

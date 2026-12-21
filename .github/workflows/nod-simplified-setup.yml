@@ -81,6 +81,18 @@ jobs:
                 }});
                 assert.equal(page.status, 200);
                 assert.match(await page.text(), /<script[^>]+src=/);
+                // Public PNG assets the patched UI loads through Ingress
+                // (avatar fallback, onboarding logo, favicon) must be served
+                // by the proxy allowlist, not 404 as in 1.7.0-beta.2.
+                for (const asset of ["nod-character.png", "nod-logo.png", "favicon.png"]) {
+                  const image = await fetch(url + asset, {headers: {
+                    "x-remote-user-id": "ci-admin", "x-remote-user-groups": "system-admin"
+                  }});
+                  assert.equal(image.status, 200, asset);
+                  assert.match(image.headers.get("content-type") || "", /image\/png/, asset);
+                  const bytes = Buffer.from(await image.arrayBuffer());
+                  assert.deepEqual([...bytes.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], asset);
+                }
               })().catch(error => { console.error(error); process.exitCode = 1; });
             '
           }
