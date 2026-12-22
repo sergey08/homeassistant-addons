@@ -154,8 +154,11 @@ jobs:
                     method + " " + route + " " + reply.status + ": " + reply.body);
                   assert.match(reply.type, /application\/json/, method + " " + route);
                 }
-              })().catch(error => { console.error('::error::check_ingress ' + String(error.message).replace(/\s+/g, ' ').slice(0, 400)); process.exitCode = 1; });
-            '
+              })().catch(error => { console.error('check_ingress ' + String(error.message).replace(/\s+/g, ' ').slice(0, 400)); process.exitCode = 1; });
+            ' > "$RUNNER_TEMP/check-ingress.log" 2>&1 || {
+              sed 's/^/::error::/' "$RUNNER_TEMP/check-ingress.log"
+              return 1
+            }
           }
           write_options nod-fresh '{}'
           start_server nod-server:candidate nod-fresh NOD_NATIVE_STORAGE_CREATED
