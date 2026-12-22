@@ -93,12 +93,76 @@ jobs:
                   const bytes = Buffer.from(await image.arrayBuffer());
                   assert.deepEqual([...bytes.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], asset);
                 }
-              })().catch(error => { console.error(error); process.exitCode = 1; });
-            '
+                // WhatsApp link dialog routes must reach upstream through the
+                // proxy, not 404/405 as in 1.7.0. No channel is linked in CI,
+                // so upstream itself answers JSON (pairing_unavailable or a
+                // link status); that proves the route is proxied without
+                // linking an account. Exact status depends on saved state.
+                const admin = {
+                  "x-remote-user-id": "ci-admin", "x-remote-user-groups": "system-admin"
+                };
+                const pairing = await fetch(url + "api/channel-settings/whatsapp/pairing",
+                  {headers: admin});
+                const pairingBody = await pairing.text();
+                assert.ok(![403, 404, 405, 502].includes(pairing.status),
+                  "whatsapp pairing poll " + pairing.status + ": " + pairingBody);
+                JSON.parse(pairingBody);
+                const write = {...admin, "x-nod-ingress-request": "1",
+                  "content-type": "application/json"};
+                const uuid = "00000000-0000-4000-8000-000000000000";
+                for (const [method, route, body] of [
+                  ["POST", "api/channel-settings/whatsapp/pairing", {pairingId: uuid}],
+                  ["DELETE", "api/channel-settings/whatsapp/pairing", {pairingId: uuid}],
+                  ["POST", "api/channel-settings/telegram/pairing", {}],
+                  ["POST", "api/channel-settings/whatsapp/phone", {}],
+                ]) {
+                  const reply = await fetch(url + route, {method, headers: write,
+                    body: JSON.stringify(body)});
+                  const replyBody = await reply.text();
+                  assert.ok(![403, 404, 405, 502].includes(reply.status),
+                    method + " " + route + " " + reply.status + ": " + replyBody);
+                  assert.match(reply.headers.get("content-type") || "",
+                    /application\/json/, method + " " + route);
+                }
+                // Channel Reconnect/Disconnect are bodyless writes; HA
+                // ingress_stream frames them chunked and the proxy used to
+                // 403 them on the Channels screen. Send them exactly that
+                // way: upstream must answer JSON, never the proxy 403.
+                const http = require("node:http");
+                const chunked = (method, route) => new Promise((resolve, reject) => {
+                  const req = http.request(url + route, {method, headers: {
+                    ...admin, "x-nod-ingress-request": "1",
+                    "transfer-encoding": "chunked",
+                  }}, res => {
+                    let body = "";
+                    res.on("data", chunk => body += chunk);
+                    res.on("end", () => resolve({status: res.statusCode,
+                      type: res.headers["content-type"] || "", body}));
+                  });
+                  req.on("error", reject);
+                  req.end();
+                });
+                // Reconnect only: it fails upstream before mutating anything,
+                // unlike Disconnect, which would dirty the migration snapshot
+                // verified after this check on the upgrade volume.
+                for (const [method, route] of [
+                  ["POST", "api/channel-settings/telegram/reconnect"],
+                  ["POST", "api/channel-settings/whatsapp/reconnect"],
+                ]) {
+                  const reply = await chunked(method, route);
+                  assert.ok(![403, 404, 405, 502].includes(reply.status),
+                    method + " " + route + " " + reply.status + ": " + reply.body);
+                  assert.match(reply.type, /application\/json/, method + " " + route);
+                }
+              })().catch(error => { console.error("check_ingress " + String(error.message).replace(/\s+/g, " ").slice(0, 400)); process.exitCode = 1; });
+            ' > "$RUNNER_TEMP/check-ingress.log" 2>&1 || {
+              sed 's/^/::error::/' "$RUNNER_TEMP/check-ingress.log"
+              return 1
+            }
           }
           write_options nod-fresh '{}'
           start_server nod-server:candidate nod-fresh NOD_NATIVE_STORAGE_CREATED
-          check_ingress
+          check_ingress || { echo '::error::check_ingress failed'; exit 1; }
           # Actual upstream proposal, private credential dialog and Bearer tool discovery.
           docker cp nod_native_preflight/check-manual-mcp-ingress.mjs nod-ci-server:/tmp/nod-ci-mcp.mjs
           docker exec -d nod-ci-server node /tmp/nod-ci-mcp.mjs serve
@@ -156,7 +220,7 @@ jobs:
           snapshot=$(docker exec -i nod-ci-server node --import tsx --input-type=module - seed < nod_native_preflight/check-migration.mjs)
           stop_server
           start_server nod-server:candidate nod-upgrade NOD_NATIVE_STORAGE_REUSED
-          check_ingress
+          check_ingress || { echo '::error::check_ingress failed'; exit 1; }
           docker exec -i nod-ci-server node --import tsx --input-type=module - verify "$snapshot" < nod_native_preflight/check-migration.mjs
           stop_server
 

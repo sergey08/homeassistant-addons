@@ -417,6 +417,15 @@ const settingsRoutes = [
   ['PUT', /^\/api\/channel-settings\/(?:telegram|whatsapp)$/],
   ['DELETE', /^\/api\/channel-settings\/(?:telegram|whatsapp)$/],
   ['POST', /^\/api\/channel-settings\/(?:telegram|whatsapp)\/reconnect$/],
+  // WhatsApp link dialog: QR status poll, restart and cancel. Without these
+  // the proxy 404s the poll and the QR never loads (1.7.0). Upstream checks
+  // the saved channel, pairing UUID and managed state on every call.
+  ['GET', /^\/api\/channel-settings\/whatsapp\/pairing$/],
+  ['POST', /^\/api\/channel-settings\/whatsapp\/pairing$/],
+  ['DELETE', /^\/api\/channel-settings\/whatsapp\/pairing$/],
+  // Pair-your-phone links for an already connected channel.
+  ['POST', /^\/api\/channel-settings\/telegram\/pairing$/],
+  ['POST', /^\/api\/channel-settings\/whatsapp\/phone$/],
   ['GET', /^\/api\/tasks\/[^/]+(?:\/(?:commands|schedule-draft))?$/],
   ['POST', /^\/api\/schedules$/],
   ['POST', /^\/api\/schedules\/[^/]+\/(?:run|preview)$/],
@@ -455,11 +464,12 @@ async function serveChat(req, res, port = 4310) {
       JSON.stringify({error: 'Open Nod through Home Assistant over HTTPS to use the browser handoff.'}));
     return;
   }
-  // ingress_stream can frame bodyless actions as chunked. Validate EOF before forwarding.
+  // ingress_stream can frame bodyless actions as chunked. Validate EOF before
+  // forwarding. This covers every allowlisted write the UI sends without a
+  // body (channel Reconnect/Disconnect, model refresh, artifact delete);
+  // exempting only some of them 403d Reconnect on the Channels screen.
   const artifactDelete = req.method === 'DELETE' && artifactIdPath.test(path);
-  const modelRefresh = req.method === 'POST' &&
-    /^\/api\/models\/connections\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/refresh$/.test(path);
-  const bodylessWrite = (modelRefresh || artifactDelete) && !req.headers['content-type'];
+  const bodylessWrite = write && !req.headers['content-type'];
   if (write && (req.headers['x-nod-ingress-request'] !== '1' ||
       (artifactDelete && !bodylessWrite) ||
       (req.headers['content-type'] && req.headers['content-type'].split(';')[0] !== 'application/json') ||
@@ -499,6 +509,13 @@ async function serveChat(req, res, port = 4310) {
   const headers = { Host: upstreamHost, Cookie: backendCookie };
   if (write && req.headers['content-type']) headers['Content-Type'] = 'application/json';
   if (bodylessWrite) headers['Content-Length'] = '0';
+  else if (write && req.headers['content-length']) {
+    headers['Content-Length'] = req.headers['content-length'];
+  } else if (write && req.headers['content-type']) {
+    // Node does not chunk DELETE bodies by default; without explicit framing
+    // upstream sees a bodyless request and the WhatsApp cancel body is lost.
+    headers['Transfer-Encoding'] = 'chunked';
+  }
   if (req.headers['x-nod-account']) headers['X-Nod-Account'] = req.headers['x-nod-account'];
   const upstream = http.request({ hostname: '127.0.0.1', port, path: req.url,
     method: req.method, headers }, reply => {
