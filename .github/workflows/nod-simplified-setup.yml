@@ -154,7 +154,7 @@ jobs:
                     method + " " + route + " " + reply.status + ": " + reply.body);
                   assert.match(reply.type, /application\/json/, method + " " + route);
                 }
-              })().catch(error => { console.error('::error::check_ingress ' + error.message); process.exitCode = 1; });
+              })().catch(error => { console.error('::error::check_ingress ' + String(error.message).replace(/\s+/g, ' ').slice(0, 400)); process.exitCode = 1; });
             '
           }
           write_options nod-fresh '{}'
