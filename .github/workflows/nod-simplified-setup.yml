@@ -93,6 +93,34 @@ jobs:
                   const bytes = Buffer.from(await image.arrayBuffer());
                   assert.deepEqual([...bytes.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], asset);
                 }
+                // WhatsApp link dialog routes must reach upstream through the
+                // proxy, not 404/405 as in 1.7.0. No channel is linked in CI,
+                // so upstream itself answers 400 JSON pairing_unavailable;
+                // that proves the route is proxied without linking an account.
+                const admin = {
+                  "x-remote-user-id": "ci-admin", "x-remote-user-groups": "system-admin"
+                };
+                const pairing = await fetch(url + "api/channel-settings/whatsapp/pairing",
+                  {headers: admin});
+                assert.equal(pairing.status, 400, "whatsapp pairing poll");
+                assert.match((await pairing.json()).error || "", /no longer available/);
+                const write = {...admin, "x-nod-ingress-request": "1",
+                  "content-type": "application/json"};
+                const uuid = "00000000-0000-4000-8000-000000000000";
+                for (const [method, route, body, expected] of [
+                  ["POST", "api/channel-settings/whatsapp/pairing", {pairingId: uuid}, 400],
+                  // Cancelling an unknown pairing is an upstream no-op 200.
+                  ["DELETE", "api/channel-settings/whatsapp/pairing", {pairingId: uuid}, 200],
+                  ["POST", "api/channel-settings/telegram/pairing", {}, 400],
+                  ["POST", "api/channel-settings/whatsapp/phone", {}, 400],
+                ]) {
+                  const reply = await fetch(url + route, {method, headers: write,
+                    body: JSON.stringify(body)});
+                  assert.equal(reply.status, expected, method + " " + route);
+                  assert.match(reply.headers.get("content-type") || "",
+                    /application\/json/, method + " " + route);
+                  await reply.text();
+                }
               })().catch(error => { console.error(error); process.exitCode = 1; });
             '
           }

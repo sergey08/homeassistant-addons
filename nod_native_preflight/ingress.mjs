@@ -417,6 +417,15 @@ const settingsRoutes = [
   ['PUT', /^\/api\/channel-settings\/(?:telegram|whatsapp)$/],
   ['DELETE', /^\/api\/channel-settings\/(?:telegram|whatsapp)$/],
   ['POST', /^\/api\/channel-settings\/(?:telegram|whatsapp)\/reconnect$/],
+  // WhatsApp link dialog: QR status poll, restart and cancel. Without these
+  // the proxy 404s the poll and the QR never loads (1.7.0). Upstream checks
+  // the saved channel, pairing UUID and managed state on every call.
+  ['GET', /^\/api\/channel-settings\/whatsapp\/pairing$/],
+  ['POST', /^\/api\/channel-settings\/whatsapp\/pairing$/],
+  ['DELETE', /^\/api\/channel-settings\/whatsapp\/pairing$/],
+  // Pair-your-phone links for an already connected channel.
+  ['POST', /^\/api\/channel-settings\/telegram\/pairing$/],
+  ['POST', /^\/api\/channel-settings\/whatsapp\/phone$/],
   ['GET', /^\/api\/tasks\/[^/]+(?:\/(?:commands|schedule-draft))?$/],
   ['POST', /^\/api\/schedules$/],
   ['POST', /^\/api\/schedules\/[^/]+\/(?:run|preview)$/],

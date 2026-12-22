@@ -1,5 +1,15 @@
 # Changelog / Historial de cambios
 
+## 1.7.1-beta.1
+
+### English
+
+**Nod 1.7.1-beta.1 — WhatsApp linking through Ingress.** The Connect WhatsApp dialog polled a pairing route the Home Assistant Ingress proxy did not allow, so it failed with HTTP 404 and the QR code never loaded. The proxy now passes the WhatsApp pairing status, restart and cancel routes, plus the pair-your-phone routes for Telegram and WhatsApp, keeping the existing administrator, account and write-marker guards. Upstream stays at Nod 0.11.1; no account is linked automatically.
+
+### Español
+
+**Nod 1.7.1-beta.1 — Vinculación de WhatsApp por Ingress.** El diálogo Connect WhatsApp consultaba una ruta de emparejamiento que el proxy Ingress de Home Assistant no dejaba pasar, así que fallaba con HTTP 404 y el código QR nunca cargaba. El proxy deja pasar ahora las rutas de estado, reinicio y cancelación del emparejamiento de WhatsApp, además de las de emparejar el teléfono para Telegram y WhatsApp, manteniendo los controles de administrador, cuenta y marcador de escritura. Upstream sigue en Nod 0.11.1; no se vincula ninguna cuenta automáticamente.
+
 ## 1.7.0
 
 ### English
