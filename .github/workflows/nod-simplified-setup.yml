@@ -121,6 +121,34 @@ jobs:
                     /application\/json/, method + " " + route);
                   await reply.text();
                 }
+                // Channel Reconnect/Disconnect are bodyless writes; HA
+                // ingress_stream frames them chunked and the proxy used to
+                // 403 them on the Channels screen. Send them exactly that
+                // way: upstream must answer (400 not-enabled / 200 no-op),
+                // never the proxy 403.
+                const http = require("node:http");
+                const chunked = (method, route) => new Promise((resolve, reject) => {
+                  const req = http.request(url + route, {method, headers: {
+                    ...admin, "x-nod-ingress-request": "1",
+                    "transfer-encoding": "chunked",
+                  }}, res => {
+                    let body = "";
+                    res.on("data", chunk => body += chunk);
+                    res.on("end", () => resolve({status: res.statusCode,
+                      type: res.headers["content-type"] || "", body}));
+                  });
+                  req.on("error", reject);
+                  req.end();
+                });
+                for (const [method, route, expected] of [
+                  ["POST", "api/channel-settings/telegram/reconnect", 400],
+                  ["POST", "api/channel-settings/whatsapp/reconnect", 400],
+                  ["DELETE", "api/channel-settings/telegram", 200],
+                ]) {
+                  const reply = await chunked(method, route);
+                  assert.equal(reply.status, expected, method + " " + route);
+                  assert.match(reply.type, /application\/json/, method + " " + route);
+                }
               })().catch(error => { console.error(error); process.exitCode = 1; });
             '
           }

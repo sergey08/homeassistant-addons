@@ -464,11 +464,12 @@ async function serveChat(req, res, port = 4310) {
       JSON.stringify({error: 'Open Nod through Home Assistant over HTTPS to use the browser handoff.'}));
     return;
   }
-  // ingress_stream can frame bodyless actions as chunked. Validate EOF before forwarding.
+  // ingress_stream can frame bodyless actions as chunked. Validate EOF before
+  // forwarding. This covers every allowlisted write the UI sends without a
+  // body (channel Reconnect/Disconnect, model refresh, artifact delete);
+  // exempting only some of them 403d Reconnect on the Channels screen.
   const artifactDelete = req.method === 'DELETE' && artifactIdPath.test(path);
-  const modelRefresh = req.method === 'POST' &&
-    /^\/api\/models\/connections\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/refresh$/.test(path);
-  const bodylessWrite = (modelRefresh || artifactDelete) && !req.headers['content-type'];
+  const bodylessWrite = write && !req.headers['content-type'];
   if (write && (req.headers['x-nod-ingress-request'] !== '1' ||
       (artifactDelete && !bodylessWrite) ||
       (req.headers['content-type'] && req.headers['content-type'].split(';')[0] !== 'application/json') ||
