@@ -102,8 +102,9 @@ jobs:
                 };
                 const pairing = await fetch(url + "api/channel-settings/whatsapp/pairing",
                   {headers: admin});
-                assert.equal(pairing.status, 400, "whatsapp pairing poll");
-                assert.match((await pairing.json()).error || "", /no longer available/);
+                const pairingBody = await pairing.text();
+                assert.equal(pairing.status, 400, "whatsapp pairing poll: " + pairingBody);
+                assert.match(JSON.parse(pairingBody).error || "", /no longer available/);
                 const write = {...admin, "x-nod-ingress-request": "1",
                   "content-type": "application/json"};
                 const uuid = "00000000-0000-4000-8000-000000000000";
@@ -116,10 +117,10 @@ jobs:
                 ]) {
                   const reply = await fetch(url + route, {method, headers: write,
                     body: JSON.stringify(body)});
-                  assert.equal(reply.status, expected, method + " " + route);
+                  const replyBody = await reply.text();
+                  assert.equal(reply.status, expected, method + " " + route + ": " + replyBody);
                   assert.match(reply.headers.get("content-type") || "",
                     /application\/json/, method + " " + route);
-                  await reply.text();
                 }
                 // Channel Reconnect/Disconnect are bodyless writes; HA
                 // ingress_stream frames them chunked and the proxy used to
@@ -148,10 +149,10 @@ jobs:
                   ["POST", "api/channel-settings/whatsapp/reconnect", 400],
                 ]) {
                   const reply = await chunked(method, route);
-                  assert.equal(reply.status, expected, method + " " + route);
+                  assert.equal(reply.status, expected, method + " " + route + ": " + reply.body);
                   assert.match(reply.type, /application\/json/, method + " " + route);
                 }
-              })().catch(error => { console.error(error); process.exitCode = 1; });
+              })().catch(error => { console.error('::error::check_ingress ' + error.message); process.exitCode = 1; });
             '
           }
           write_options nod-fresh '{}'
