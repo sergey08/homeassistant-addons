@@ -140,10 +140,12 @@ jobs:
                   req.on("error", reject);
                   req.end();
                 });
+                // Reconnect only: it fails upstream before mutating anything,
+                // unlike Disconnect, which would dirty the migration snapshot
+                // verified after this check on the upgrade volume.
                 for (const [method, route, expected] of [
                   ["POST", "api/channel-settings/telegram/reconnect", 400],
                   ["POST", "api/channel-settings/whatsapp/reconnect", 400],
-                  ["DELETE", "api/channel-settings/telegram", 200],
                 ]) {
                   const reply = await chunked(method, route);
                   assert.equal(reply.status, expected, method + " " + route);
