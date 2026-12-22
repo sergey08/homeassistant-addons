@@ -509,6 +509,13 @@ async function serveChat(req, res, port = 4310) {
   const headers = { Host: upstreamHost, Cookie: backendCookie };
   if (write && req.headers['content-type']) headers['Content-Type'] = 'application/json';
   if (bodylessWrite) headers['Content-Length'] = '0';
+  else if (write && req.headers['content-length']) {
+    headers['Content-Length'] = req.headers['content-length'];
+  } else if (write && req.headers['content-type']) {
+    // Node does not chunk DELETE bodies by default; without explicit framing
+    // upstream sees a bodyless request and the WhatsApp cancel body is lost.
+    headers['Transfer-Encoding'] = 'chunked';
+  }
   if (req.headers['x-nod-account']) headers['X-Nod-Account'] = req.headers['x-nod-account'];
   const upstream = http.request({ hostname: '127.0.0.1', port, path: req.url,
     method: req.method, headers }, reply => {
