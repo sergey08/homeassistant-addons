@@ -45,7 +45,7 @@ jobs:
           docker volume create nod-fresh
           docker volume create nod-upgrade
           docker network create --subnet 172.30.32.0/24 nod-ci
-          trap 'docker logs nod-ci-server 2>&1 || true; docker rm -f nod-ci-browser-relay nod-ci-server 2>/dev/null || true' EXIT
+          trap 'docker logs --tail 5 nod-ci-server 2>&1 || true; docker rm -f nod-ci-browser-relay nod-ci-server 2>/dev/null || true' EXIT
 
           start_server() {
             local image="$1" volume="$2" marker="$3"
