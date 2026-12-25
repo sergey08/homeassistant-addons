@@ -25,6 +25,11 @@ try{
     socket.write(JSON.stringify(id==='@recover'?
       {type:'recover',program:manifest.command,...bot}:
       {type:'command',threadId:id,program:manifest.command,...bot})+'\n');
+    // Upstream 0.11.4 waits for the supervisor ready frame before sending
+    // the request, but the broker spawns the supervisor only after it has
+    // validated that request. Emit ready here; the broker swallows the
+    // supervisor's own ready frame so upstream sees exactly one.
+    process.stdout.write('{"type":"ready"}\n');
     process.stdin.pipe(socket);
     socket.pipe(process.stdout,{end:false});
   });

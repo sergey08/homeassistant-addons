@@ -128,7 +128,20 @@ export function openCommandSession(socket,header){
       // A hard wall deadline also covers blocked/spoofed streams and lost peers.
       timer=setTimeout(stop,request.timeoutMs+1000);
       timer.unref();
+      let readySwallowed=false,readyBuffer=Buffer.alloc(0);
       child.stdout.on('data',bytes=>{
+        if(!readySwallowed){
+          readyBuffer=Buffer.concat([readyBuffer,bytes]);
+          const end=readyBuffer.indexOf(10);
+          if(end<0){if(readyBuffer.length>32768){uncertain=true;socket.destroy();}return;}
+          let first;
+          try{first=JSON.parse(readyBuffer.subarray(0,end));}catch{}
+          readySwallowed=true;
+          bytes=first?.type==='ready'&&Object.keys(first).length===1
+            ?readyBuffer.subarray(end+1):readyBuffer;
+          readyBuffer=Buffer.alloc(0);
+          if(!bytes.length)return;
+        }
         stdoutPending+=bytes.toString('utf8');
         let end;
         while((end=stdoutPending.indexOf('\n'))>=0){

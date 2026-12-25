@@ -279,7 +279,9 @@ export async function checkArtifacts(page, base, mount, printDirectory) {
   assert.match(exportedCsv.bytes.toString('utf8'), /Item,Total\r?\nPaper,42/);
   await close();
 
-  await page.getByRole('button', { name: 'Delete ' + reportTitle, exact: true }).click();
+  // Upstream 0.11.4 moved Delete into the card options menu.
+  await page.getByRole('button', { name: 'Options for ' + reportTitle, exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
   const confirmDelete = page.getByRole('alertdialog', { name: 'Delete ' + reportTitle + '?' })
     .getByRole('button', { name: 'Delete', exact: true });
   await confirmDelete.waitFor();

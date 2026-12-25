@@ -45,7 +45,7 @@ jobs:
           docker volume create nod-fresh
           docker volume create nod-upgrade
           docker network create --subnet 172.30.32.0/24 nod-ci
-          trap 'docker logs nod-ci-server 2>&1 || true; docker rm -f nod-ci-browser-relay nod-ci-server 2>/dev/null || true' EXIT
+          trap 'docker logs --tail 5 nod-ci-server 2>&1 || true; docker rm -f nod-ci-browser-relay nod-ci-server 2>/dev/null || true' EXIT
 
           start_server() {
             local image="$1" volume="$2" marker="$3"
@@ -101,6 +101,12 @@ jobs:
                 const admin = {
                   "x-remote-user-id": "ci-admin", "x-remote-user-groups": "system-admin"
                 };
+                // Usage breakdown (upstream 0.11.3+) must reach upstream.
+                const usage = await fetch(url + "api/usage/work", {headers: admin});
+                const usageBody = await usage.text();
+                assert.ok(![403, 404, 405, 502].includes(usage.status),
+                  "usage work " + usage.status + ": " + usageBody);
+                JSON.parse(usageBody);
                 const pairing = await fetch(url + "api/channel-settings/whatsapp/pairing",
                   {headers: admin});
                 const pairingBody = await pairing.text();
@@ -190,7 +196,7 @@ jobs:
             if [ "$attempt" -eq 15 ]; then exit 1; fi
             sleep 1
           done
-          xvfb-run -a node "$browser_dir/check-manual-mcp-browser.mjs" 2>&1 | tee "$RUNNER_TEMP/browser-check.log" || { tail -n 25 "$RUNNER_TEMP/browser-check.log" | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
+          xvfb-run -a node "$browser_dir/check-manual-mcp-browser.mjs" 2>&1 | tee "$RUNNER_TEMP/browser-check.log" || { tail -n 8 "$RUNNER_TEMP/browser-check.log" | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
           docker rm -f nod-ci-browser-relay
           pairing_id=000000000000000000000000000000aa
           printf '{"version":1,"id":"%s","pairings":{"browser":{"enabled":true,"host":"test-nod-browser-preflight","key":"%064d"}}}\n' "$pairing_id" 1 |
