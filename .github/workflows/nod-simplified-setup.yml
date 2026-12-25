@@ -101,6 +101,12 @@ jobs:
                 const admin = {
                   "x-remote-user-id": "ci-admin", "x-remote-user-groups": "system-admin"
                 };
+                // Usage breakdown (upstream 0.11.3+) must reach upstream.
+                const usage = await fetch(url + "api/usage/work", {headers: admin});
+                const usageBody = await usage.text();
+                assert.ok(![403, 404, 405, 502].includes(usage.status),
+                  "usage work " + usage.status + ": " + usageBody);
+                JSON.parse(usageBody);
                 const pairing = await fetch(url + "api/channel-settings/whatsapp/pairing",
                   {headers: admin});
                 const pairingBody = await pairing.text();

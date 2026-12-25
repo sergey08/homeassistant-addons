@@ -1,7 +1,7 @@
 FROM node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 AS voice-test-build
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-RUN git init && git remote add origin https://github.com/n8n-io/nod.git && git fetch --depth=1 origin ce67fab4cbfc15481c2978f213a762a34e3f6f2b && git checkout --detach FETCH_HEAD && test "$(git rev-parse HEAD)" = ce67fab4cbfc15481c2978f213a762a34e3f6f2b
+RUN git init && git remote add origin https://github.com/n8n-io/nod.git && git fetch --depth=1 origin 06ac45b156f514ab4f60ff5d8f19924de22c90ce && git checkout --detach FETCH_HEAD && test "$(git rev-parse HEAD)" = 06ac45b156f514ab4f60ff5d8f19924de22c90ce
 COPY extract-workspace.mjs /tmp/extract-workspace.mjs
 RUN node /tmp/extract-workspace.mjs /app /app/workspace-programs
 COPY workspace-runtime.mjs workspace-launcher.mjs workspace-command-client.mjs /app/
