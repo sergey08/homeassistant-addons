@@ -68,6 +68,21 @@ for (const [before, after] of [
 }
 writeFileSync(vaultPath, "import { appPath, panelPath } from '../lib/panel-path.js';\n" + vaultUi);
 
+// Usage owns its history query navigation like Vault. Without appPath the
+// popstate check never matches under the Ingress mount and Spending history
+// does not open; the CSV export link must stay under the mount too.
+const usagePath = '/app/src/web/pages/usage.tsx';
+let usageUi = readFileSync(usagePath, 'utf8');
+for (const [before, after] of [
+  ["window.location.pathname === '/usage'", "appPath(window.location.pathname) === '/usage'"],
+  ["href: `/api/trust/export${session ? `?session=${session}` : ''}`",
+   "href: panelPath(`/api/trust/export${session ? `?session=${session}` : ''}`)"],
+]) {
+  if (usageUi.split(before).length !== 2) throw Error('Unexpected Usage navigation anchor: ' + before);
+  usageUi = usageUi.replace(before, () => after);
+}
+writeFileSync(usagePath, "import { appPath, panelPath } from '../lib/panel-path.js';\n" + usageUi);
+
 // HA owns the Ingress session. An expired HA session is not a request for
 // the private Nod server token. Keep upstream invalidation and never retry writes.
 const sessionPath = '/app/src/web/lib/session.ts';

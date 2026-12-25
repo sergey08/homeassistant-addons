@@ -107,6 +107,22 @@ jobs:
                 assert.ok(![403, 404, 405, 502].includes(usage.status),
                   "usage work " + usage.status + ": " + usageBody);
                 JSON.parse(usageBody);
+                // Computer use tab also loads personal Chrome status; the
+                // proxy used to 404 it under the desktop hint (1.8.0-beta.1).
+                // Headless upstream answers available:false, never an error.
+                for (const route of ["api/computer-use", "api/chrome-browser"]) {
+                  const reply = await fetch(url + route, {headers: admin});
+                  const body = await reply.text();
+                  assert.equal(reply.status, 200, route + " " + reply.status + ": " + body);
+                  assert.equal(JSON.parse(body).available, false, route);
+                }
+                // Spending history export must stream CSV through the proxy.
+                const trustExport = await fetch(url + "api/trust/export", {headers: admin});
+                assert.equal(trustExport.status, 200, "trust export " + trustExport.status);
+                assert.match(trustExport.headers.get("content-type") || "", /text\/csv/);
+                assert.match(trustExport.headers.get("content-disposition") || "",
+                  /attachment; filename="nod-activity-/);
+                await trustExport.text();
                 const pairing = await fetch(url + "api/channel-settings/whatsapp/pairing",
                   {headers: admin});
                 const pairingBody = await pairing.text();
