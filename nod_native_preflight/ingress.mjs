@@ -379,7 +379,12 @@ const settingsRoutes = [
   ['GET', /^\/api\/artifacts\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/(?:metadata|versions)$/],
   ['DELETE', artifactIdPath],
   // Headless server exposes desktop capability status only, not desktop control.
+  // The Computer use tab also loads personal Chrome status; without it the
+  // proxy 404d and the tab showed an error under the desktop hint (1.8.0).
   ['GET', /^\/api\/computer-use$/],
+  ['GET', /^\/api\/chrome-browser$/],
+  // Spending history CSV export from Usage.
+  ['GET', /^\/api\/trust\/export$/],
   // Upstream validates the exact failed turn and active thread; never clear history.
   ['POST', /^\/api\/conversation\/restart-context$/],
   // Conversation search and focus: upstream checks owner, active thread and visibility.
@@ -526,7 +531,9 @@ async function serveChat(req, res, port = 4310) {
       reply.statusCode === 200 && ['audio/mpeg','audio/mp3','audio/wav','audio/x-wav','audio/ogg','audio/webm','audio/mp4','audio/aac','audio/flac'].includes(type);
     const memoryExport = req.method === 'GET' && path === '/api/memory/export' &&
       reply.statusCode === 200 && type === 'text/markdown';
-    if (!(type === 'application/json' || (events && type === 'text/event-stream') || frames || speechPreview || memoryExport || reply.statusCode === 204)) {
+    const trustExport = req.method === 'GET' && path === '/api/trust/export' &&
+      reply.statusCode === 200 && type === 'text/csv';
+    if (!(type === 'application/json' || (events && type === 'text/event-stream') || frames || speechPreview || memoryExport || trustExport || reply.statusCode === 204)) {
       reply.resume();
       res.writeHead(502).end();
       return;
@@ -534,7 +541,8 @@ async function serveChat(req, res, port = 4310) {
     res.writeHead(reply.statusCode, { 'Content-Type': type || 'application/json',
       'Cache-Control': frames || events ? 'no-store, no-transform' : 'no-store',
       'X-Accel-Buffering': 'no',
-      ...(memoryExport ? {'Content-Disposition':'attachment; filename="nod-memory.md"'} : {}) });
+      ...(memoryExport ? {'Content-Disposition':'attachment; filename="nod-memory.md"'} : {}),
+      ...(trustExport ? {'Content-Disposition': /^attachment; filename="nod-activity-\d{4}-\d{2}-\d{2}\.csv"$/.test(reply.headers['content-disposition'] || '') ? reply.headers['content-disposition'] : 'attachment; filename="nod-activity.csv"'} : {}) });
     res.flushHeaders();
     pipeline(reply, res, () => {});
   });
