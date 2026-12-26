@@ -1,24 +1,14 @@
 # Changelog / Historial de cambios
 
-## 1.8.0-beta.2
+## 1.8.0
 
 ### English
 
-**Nod 1.8.0-beta.2 — Computer use and Spending history through Ingress.** The Computer use settings tab also loads personal Chrome status, a route the Home Assistant Ingress proxy did not allow, so it showed HTTP 404 under the desktop-app hint; the proxy now passes that read-only status, which reports the feature as unavailable on the headless server. Spending history in Usage did not open because its view check did not account for the Ingress mount; it now opens, and its CSV export downloads through Ingress. Upstream stays at Nod 0.11.4; existing data and channel pairings are preserved.
+**Nod 1.8.0 — upstream Nod 0.11.4.** Grouped update from upstream 0.11.1: delegate work to other Nods from the main chat with inline replies, editable memory in Settings, simpler Usage and Vault filtering, daily checks for new provider models, OAuth token revocation when disconnecting apps, and WhatsApp security and stability fixes. Through Home Assistant Ingress, the Computer use settings tab no longer shows HTTP 404 and Spending history in Usage opens with its CSV export. Back up all installed Nod apps together, update Browser and Workspace first, then Server in place. Existing data, channel pairings and app IDs are preserved.
 
 ### Español
 
-**Nod 1.8.0-beta.2 — Computer use y Spending history por Ingress.** La pestaña Computer use de Ajustes también carga el estado de Chrome personal, una ruta que el proxy Ingress de Home Assistant no dejaba pasar, así que mostraba HTTP 404 bajo el aviso de la aplicación de escritorio; el proxy deja pasar ahora ese estado de solo lectura, que indica que la función no está disponible en el servidor sin escritorio. Spending history en Uso no se abría porque su comprobación de vista no tenía en cuenta el montaje Ingress; ahora se abre y su exportación CSV se descarga por Ingress. Upstream sigue en Nod 0.11.4; se conservan datos y emparejamientos de canales.
-
-## 1.8.0-beta.1
-
-### English
-
-**Nod 1.8.0-beta.1 — upstream Nod 0.11.4.** Grouped update from upstream 0.11.1: delegate work to other Nods from the main chat with inline replies, editable memory in Settings, simpler Usage and Vault filtering, daily checks for new provider models, OAuth token revocation when disconnecting apps, and WhatsApp security and stability fixes. Back up all installed Nod apps together, update Browser and Workspace first, then Server in place. Existing data, channel pairings and app IDs are preserved.
-
-### Español
-
-**Nod 1.8.0-beta.1 — Nod upstream 0.11.4.** Actualización agrupada desde upstream 0.11.1: delegación a otros Nod desde el chat principal con respuestas en el hilo, memoria editable en Ajustes, Uso simplificado y filtros en Vault, comprobación diaria de modelos nuevos de proveedores, revocación de tokens OAuth al desconectar aplicaciones y correcciones de seguridad y estabilidad de WhatsApp. Haz una copia conjunta de todas las aplicaciones de Nod instaladas, actualiza primero Browser y Workspace y después Server sin desinstalarlo. Se conservan datos, emparejamientos de canales e identificadores de aplicación.
+**Nod 1.8.0 — Nod upstream 0.11.4.** Actualización agrupada desde upstream 0.11.1: delegación a otros Nod desde el chat principal con respuestas en el hilo, memoria editable en Ajustes, Uso simplificado y filtros en Vault, comprobación diaria de modelos nuevos de proveedores, revocación de tokens OAuth al desconectar aplicaciones y correcciones de seguridad y estabilidad de WhatsApp. Por Ingress de Home Assistant, la pestaña Computer use de Ajustes ya no muestra HTTP 404 y Spending history en Uso se abre con su exportación CSV. Haz una copia conjunta de todas las aplicaciones de Nod instaladas, actualiza primero Browser y Workspace y después Server sin desinstalarlo. Se conservan datos, emparejamientos de canales e identificadores de aplicación.
 
 ## 1.7.1
 
