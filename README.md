@@ -28,9 +28,9 @@ Install Nod Server and any optional apps manually from the [Nod app catalog](htt
 - **Nod Browser** handles browsing and screenshots in an isolated worker.
 - **Nod Workspace** runs code and creates downloadable documents in an isolated worker.
 
-Nod for Home Assistant runs on Home Assistant OS on `amd64` and `aarch64` (64-bit ARM, including compatible Raspberry Pi and Banana Pi installations). Enable **Start on boot** on each app you use and manage app updates in **Settings → Apps**. [Stable release 1.7.1](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.7.1)
+Nod for Home Assistant runs on Home Assistant OS on `amd64` and `aarch64` (64-bit ARM, including compatible Raspberry Pi and Banana Pi installations). Enable **Start on boot** on each app you use and manage app updates in **Settings → Apps**. [Stable release 1.8.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.8.0)
 
-**Nod 1.7.1 — WhatsApp and Telegram channels through Ingress.** Channel fix on upstream Nod 0.11.1: the Connect WhatsApp QR loads again and Reconnect/Disconnect no longer fail through Home Assistant Ingress. Back up all installed Nod apps together, update Browser and Workspace first, then Server in place.
+**Nod 1.8.0 — upstream Nod 0.11.4.** Delegate work to other Nods from the main chat, editable memory in Settings, simpler Usage and Vault filtering, daily checks for new provider models and WhatsApp security and stability fixes. Back up all installed Nod apps together, update Browser and Workspace first, then Server in place.
 
 ### Integrations and dashboard cards
 
@@ -78,9 +78,9 @@ Instala Nod Server y las aplicaciones opcionales manualmente desde el [catálogo
 - **Nod Browser** navega y hace capturas en un proceso aislado.
 - **Nod Workspace** ejecuta código y crea documentos descargables en un proceso aislado.
 
-Nod para Home Assistant funciona en Home Assistant OS sobre `amd64` y `aarch64` (ARM de 64 bits, incluidas instalaciones compatibles de Raspberry Pi y Banana Pi). Activa **Iniciar en el arranque** en cada aplicación que uses y actualízalas desde **Configuración → Aplicaciones**. [Versión estable 1.7.1](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.7.1)
+Nod para Home Assistant funciona en Home Assistant OS sobre `amd64` y `aarch64` (ARM de 64 bits, incluidas instalaciones compatibles de Raspberry Pi y Banana Pi). Activa **Iniciar en el arranque** en cada aplicación que uses y actualízalas desde **Configuración → Aplicaciones**. [Versión estable 1.8.0](https://github.com/sergey08/homeassistant-addons/releases/tag/nod-apps-v1.8.0)
 
-**Nod 1.7.1 — Canales de WhatsApp y Telegram por Ingress.** Corrección de canales sobre Nod upstream 0.11.1: el QR de Connect WhatsApp vuelve a cargar y Reconnect/Disconnect ya no fallan por Ingress de Home Assistant. Haz una copia conjunta de todas las aplicaciones de Nod instaladas, actualiza primero Browser y Workspace y después Server sin desinstalarlo.
+**Nod 1.8.0 — Nod upstream 0.11.4.** Delegación a otros Nod desde el chat principal, memoria editable en Ajustes, Uso simplificado y filtros en Vault, comprobación diaria de modelos nuevos de proveedores y correcciones de seguridad y estabilidad de WhatsApp. Haz una copia conjunta de todas las aplicaciones de Nod instaladas, actualiza primero Browser y Workspace y después Server sin desinstalarlo.
 
 ### Integraciones y tarjetas para el panel
 
